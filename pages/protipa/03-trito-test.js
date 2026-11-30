@@ -819,6 +819,9 @@ function getQuestions(locale) {
     // =========================================================
     // ΘΕΜΑ 9
     // =========================================================
+    // =========================================================
+    // ΘΕΜΑ 9
+    // =========================================================
     {
       id: 9,
       group: groupA,
@@ -836,22 +839,72 @@ function getQuestions(locale) {
       explain: isEn ? (
         <div className="space-y-3 text-xs sm:text-sm">
           <div className="bg-white/90 p-3 rounded-2xl border border-slate-200/90">
-            <svg viewBox="0 0 600 165" className="w-full h-auto max-w-[600px] mx-auto block select-none font-sans" role="img" aria-label="6-layer square pyramid showing 1 + 4 + 9 + 16 + 25 + 36 = 91 cubes">
+            <svg viewBox="0 0 600 215" className="w-full h-auto max-w-[600px] mx-auto block select-none font-sans" role="img" aria-label="3D isometric cube pyramid of 6 layers showing 1 + 4 + 9 + 16 + 25 + 36 = 91 cubes">
+              {(() => {
+                // Συνάρτηση σχεδίασης ενός ισομετρικού κύβου (3 έδρες)
+                const drawIsoCube = (cx, cy, s, palette, key) => {
+                  const dx = s * 0.866;
+                  const dy = s * 0.5;
+                  const top = `${cx},${cy - s} ${cx + dx},${cy - dy} ${cx},${cy} ${cx - dx},${cy - dy}`;
+                  const left = `${cx - dx},${cy - dy} ${cx},${cy} ${cx},${cy + s} ${cx - dx},${cy + dy}`;
+                  const right = `${cx},${cy} ${cx + dx},${cy - dy} ${cx + dx},${cy + dy} ${cx},${cy + s}`;
+                  return (
+                    <g key={key}>
+                      <polygon points={top} fill={palette.top} stroke={palette.stroke} strokeWidth="1" strokeLinejoin="round" />
+                      <polygon points={left} fill={palette.left} stroke={palette.stroke} strokeWidth="1" strokeLinejoin="round" />
+                      <polygon points={right} fill={palette.right} stroke={palette.stroke} strokeWidth="1" strokeLinejoin="round" />
+                    </g>
+                  );
+                };
+
+                const palettes = [
+                  { top: '#fef08a', left: '#facc15', right: '#eab308', stroke: '#854d0e' }, // 1ο (κορυφή)
+                  { top: '#bae6fd', left: '#38bdf8', right: '#0284c7', stroke: '#075985' }, // 2ο
+                  { top: '#bbf7d0', left: '#4ade80', right: '#16a34a', stroke: '#14532d' }, // 3ο
+                  { top: '#ddd6fe', left: '#a78bfa', right: '#7c3aed', stroke: '#4c1d95' }, // 4ο
+                  { top: '#fed7aa', left: '#fb923c', right: '#ea580c', stroke: '#7c2d12' }, // 5ο
+                  { top: '#93c5fd', left: '#3b82f6', right: '#1d4ed8', stroke: '#1e3a8a' }  // 6ο (βάση)
+                ];
+
+                const s = 13.5;
+                const dx = s * 0.866;
+                const dy = s * 0.5;
+                const apexX = 165;
+                const apexY = 30;
+                const cubes = [];
+
+                // Από κάτω (level 6) προς τα πάνω (level 1) με σωστό painter's algorithm
+                for (let n = 6; n >= 1; n--) {
+                  const layerOffsetY = apexY + (n - 1) * s;
+                  const layerCenterX = apexX - ((n - 1) * 0);
+                  for (let r = 0; r < n; r++) {
+                    for (let c = 0; c < n; c++) {
+                      const cx = layerCenterX + (c - r) * dx;
+                      const cy = layerOffsetY + (c + r - (n - 1)) * dy;
+                      cubes.push(drawIsoCube(cx, cy, s, palettes[n - 1], `${n}-${r}-${c}`));
+                    }
+                  }
+                }
+                return cubes;
+              })()}
+
+              {/* Πίνακας ανάλυσης επιπέδων στα δεξιά */}
               {[
-                { w: 50, label: 'Layer 1 (1×1 ＝ 1)' },
-                { w: 95, label: 'Layer 2 (2×2 ＝ 4)' },
-                { w: 140, label: 'Layer 3 (3×3 ＝ 9)' },
-                { w: 185, label: 'Layer 4 (4×4 ＝ 16)' },
-                { w: 230, label: 'Layer 5 (5×5 ＝ 25)' },
-                { w: 275, label: 'Layer 6 (6×6 ＝ 36)' }
-              ].map((l, idx) => (
-                <g key={idx}>
-                  <rect x={165 - l.w / 2} y={10 + idx * 20} width={l.w} height="17" rx="4" fill={idx % 2 === 0 ? '#3b82f6' : '#60a5fa'} stroke="#1e3a8a" strokeWidth="1.2" />
-                  <text x="345" y={23 + idx * 20} fontSize="11.5" fontWeight="bold" fill="#1e293b">{l.label}</text>
+                { label: 'Layer 1 (1×1 ＝ 1)', color: '#eab308' },
+                { label: 'Layer 2 (2×2 ＝ 4)', color: '#0284c7' },
+                { label: 'Layer 3 (3×3 ＝ 9)', color: '#16a34a' },
+                { label: 'Layer 4 (4×4 ＝ 16)', color: '#7c3aed' },
+                { label: 'Layer 5 (5×5 ＝ 25)', color: '#ea580c' },
+                { label: 'Layer 6 (6×6 ＝ 36)', color: '#1d4ed8' }
+              ].map((item, idx) => (
+                <g key={idx} transform={`translate(345, ${14 + idx * 24})`}>
+                  <rect x="0" y="0" width="14" height="14" rx="3" fill={item.color} />
+                  <text x="22" y="11.5" fontSize="12" fontWeight="bold" fill="#1e293b">{item.label}</text>
                 </g>
               ))}
-              <rect x="130" y="133" width="340" height="26" rx="8" fill="#15803d" />
-              <text x="300" y="151" fontSize="13" fontWeight="black" textAnchor="middle" fill="#ffffff">Total: 1 ＋ 4 ＋ 9 ＋ 16 ＋ 25 ＋ 36 ＝ 91</text>
+
+              <rect x="335" y="166" width="245" height="32" rx="9" fill="#15803d" />
+              <text x="457.5" y="187" fontSize="13" fontWeight="black" textAnchor="middle" fill="#ffffff">Total: 1＋4＋9＋16＋25＋36 ＝ 91</text>
             </svg>
           </div>
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 font-mono text-slate-900 space-y-1.5">
@@ -862,22 +915,69 @@ function getQuestions(locale) {
       ) : (
         <div className="space-y-3 text-xs sm:text-sm">
           <div className="bg-white/90 p-3 rounded-2xl border border-slate-200/90">
-            <svg viewBox="0 0 600 165" className="w-full h-auto max-w-[600px] mx-auto block select-none font-sans" role="img" aria-label="Τετραγωνική πυραμίδα 6 επιπέδων: 1 + 4 + 9 + 16 + 25 + 36 = 91 κύβοι">
+            <svg viewBox="0 0 600 215" className="w-full h-auto max-w-[600px] mx-auto block select-none font-sans" role="img" aria-label="Τρισδιάστατη ισομετρική πυραμίδα 6 επιπέδων από κυβάκια: 1 + 4 + 9 + 16 + 25 + 36 = 91 κύβοι">
+              {(() => {
+                const drawIsoCube = (cx, cy, s, palette, key) => {
+                  const dx = s * 0.866;
+                  const dy = s * 0.5;
+                  const top = `${cx},${cy - s} ${cx + dx},${cy - dy} ${cx},${cy} ${cx - dx},${cy - dy}`;
+                  const left = `${cx - dx},${cy - dy} ${cx},${cy} ${cx},${cy + s} ${cx - dx},${cy + dy}`;
+                  const right = `${cx},${cy} ${cx + dx},${cy - dy} ${cx + dx},${cy + dy} ${cx},${cy + s}`;
+                  return (
+                    <g key={key}>
+                      <polygon points={top} fill={palette.top} stroke={palette.stroke} strokeWidth="1" strokeLinejoin="round" />
+                      <polygon points={left} fill={palette.left} stroke={palette.stroke} strokeWidth="1" strokeLinejoin="round" />
+                      <polygon points={right} fill={palette.right} stroke={palette.stroke} strokeWidth="1" strokeLinejoin="round" />
+                    </g>
+                  );
+                };
+
+                const palettes = [
+                  { top: '#fef08a', left: '#facc15', right: '#eab308', stroke: '#854d0e' }, // 1ο επίπεδο
+                  { top: '#bae6fd', left: '#38bdf8', right: '#0284c7', stroke: '#075985' }, // 2ο επίπεδο
+                  { top: '#bbf7d0', left: '#4ade80', right: '#16a34a', stroke: '#14532d' }, // 3ο επίπεδο
+                  { top: '#ddd6fe', left: '#a78bfa', right: '#7c3aed', stroke: '#4c1d95' }, // 4ο επίπεδο
+                  { top: '#fed7aa', left: '#fb923c', right: '#ea580c', stroke: '#7c2d12' }, // 5ο επίπεδο
+                  { top: '#93c5fd', left: '#3b82f6', right: '#1d4ed8', stroke: '#1e3a8a' }  // 6ο επίπεδο
+                ];
+
+                const s = 13.5;
+                const dx = s * 0.866;
+                const dy = s * 0.5;
+                const apexX = 165;
+                const apexY = 30;
+                const cubes = [];
+
+                for (let n = 6; n >= 1; n--) {
+                  const layerOffsetY = apexY + (n - 1) * s;
+                  for (let r = 0; r < n; r++) {
+                    for (let c = 0; c < n; c++) {
+                      const cx = apexX + (c - r) * dx;
+                      const cy = layerOffsetY + (c + r - (n - 1)) * dy;
+                      cubes.push(drawIsoCube(cx, cy, s, palettes[n - 1], `${n}-${r}-${c}`));
+                    }
+                  }
+                }
+                return cubes;
+              })()}
+
+              {/* Πίνακας ανάλυσης επιπέδων στα δεξιά */}
               {[
-                { w: 50, label: '1ο επίπεδο (1×1 ＝ 1)' },
-                { w: 95, label: '2ο επίπεδο (2×2 ＝ 4)' },
-                { w: 140, label: '3ο επίπεδο (3×3 ＝ 9)' },
-                { w: 185, label: '4ο επίπεδο (4×4 ＝ 16)' },
-                { w: 230, label: '5ο επίπεδο (5×5 ＝ 25)' },
-                { w: 275, label: '6ο επίπεδο (6×6 ＝ 36)' }
-              ].map((l, idx) => (
-                <g key={idx}>
-                  <rect x={165 - l.w / 2} y={10 + idx * 20} width={l.w} height="17" rx="4" fill={idx % 2 === 0 ? '#3b82f6' : '#60a5fa'} stroke="#1e3a8a" strokeWidth="1.2" />
-                  <text x="345" y={23 + idx * 20} fontSize="11.5" fontWeight="bold" fill="#1e293b">{l.label}</text>
+                { label: '1ο επίπεδο (1×1 ＝ 1)', color: '#eab308' },
+                { label: '2ο επίπεδο (2×2 ＝ 4)', color: '#0284c7' },
+                { label: '3ο επίπεδο (3×3 ＝ 9)', color: '#16a34a' },
+                { label: '4ο επίπεδο (4×4 ＝ 16)', color: '#7c3aed' },
+                { label: '5ο επίπεδο (5×5 ＝ 25)', color: '#ea580c' },
+                { label: '6ο επίπεδο (6×6 ＝ 36)', color: '#1d4ed8' }
+              ].map((item, idx) => (
+                <g key={idx} transform={`translate(345, ${14 + idx * 24})`}>
+                  <rect x="0" y="0" width="14" height="14" rx="3" fill={item.color} />
+                  <text x="22" y="11.5" fontSize="12" fontWeight="bold" fill="#1e293b">{item.label}</text>
                 </g>
               ))}
-              <rect x="130" y="133" width="340" height="26" rx="8" fill="#15803d" />
-              <text x="300" y="151" fontSize="13" fontWeight="black" textAnchor="middle" fill="#ffffff">Σύνολο: 1 ＋ 4 ＋ 9 ＋ 16 ＋ 25 ＋ 36 ＝ 91</text>
+
+              <rect x="335" y="166" width="245" height="32" rx="9" fill="#15803d" />
+              <text x="457.5" y="187" fontSize="13" fontWeight="black" textAnchor="middle" fill="#ffffff">Σύνολο: 1＋4＋9＋16＋25＋36 ＝ 91</text>
             </svg>
           </div>
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 font-mono text-slate-900 space-y-1.5">
