@@ -74,7 +74,7 @@ const I18N = {
         desc: 'Προχωρημένο τεστ εξάσκησης με απαιτητικά θέματα άλγεβρας και γεωμετρικών υπολογισμών.',
         questionsCount: 25,
         maxScore: 50,
-        available: false
+        available: true
       },
       {
         id: 4,
