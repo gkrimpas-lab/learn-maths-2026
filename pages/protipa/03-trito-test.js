@@ -74,10 +74,204 @@ function extractPlainText(node, isEn = false) {
   return '';
 }
 
+// 4. Διαδραστικός 3D περιστρεφόμενος κύβος (3x3x3 χωρίς τις 8 κορυφές) για το Θέμα 15
+function InteractiveCornerCube3D({ isEn }) {
+  const [rotY, setRotY] = useState(-36);
+  const [rotX, setRotX] = useState(26);
+  const [autoSpin, setAutoSpin] = useState(true);
+  const draggingRef = useRef(false);
+  const lastPosRef = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    if (!autoSpin) return;
+    const id = setInterval(() => {
+      if (!draggingRef.current) {
+        setRotY((prev) => (prev + 1.2) % 360);
+      }
+    }, 30);
+    return () => clearInterval(id);
+  }, [autoSpin]);
+
+  const handlePointerDown = (e) => {
+    draggingRef.current = true;
+    setAutoSpin(false);
+    lastPosRef.current = { x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const handlePointerMove = (e) => {
+    if (!draggingRef.current) return;
+    const dx = e.clientX - lastPosRef.current.x;
+    const dy = e.clientY - lastPosRef.current.y;
+    lastPosRef.current = { x: e.clientX, y: e.clientY };
+    setRotY((prev) => prev + dx * 0.7);
+    setRotX((prev) => Math.max(-75, Math.min(75, prev - dy * 0.7)));
+  };
+
+  const handlePointerUp = () => {
+    draggingRef.current = false;
+  };
+
+  // Δημιουργία των 19 εναπομεινάντων κυβάκων ενός 3x3x3 (όταν λείπουν και οι 8 γωνίες)
+  const radY = (rotY * Math.PI) / 180;
+  const radX = (rotX * Math.PI) / 180;
+  const cosY = Math.cos(radY);
+  const sinY = Math.sin(radY);
+  const cosX = Math.cos(radX);
+  const sinX = Math.sin(radX);
+
+  const project = (x, y, z) => {
+    // Περιστροφή γύρω από Y
+    const x1 = x * cosY + z * sinY;
+    const z1 = -x * sinY + z * cosY;
+    // Περιστροφή γύρω από X
+    const y2 = y * cosX - z1 * sinX;
+    const z2 = y * sinX + z1 * cosX;
+    return { x: x1, y: -y2, z: z2 };
+  };
+
+  const faces = [];
+  const scale = 28;
+  const cx = 135;
+  const cy = 105;
+
+  const faceDefs = [
+    { dir: [1, 0, 0], corners: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], isOuter: (x) => x === 1 },
+    { dir: [-1, 0, 0], corners: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], isOuter: (x) => x === -1 },
+    { dir: [0, 1, 0], corners: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]], isOuter: (_, y) => y === 1 },
+    { dir: [0, -1, 0], corners: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], isOuter: (_, y) => y === -1 },
+    { dir: [0, 0, 1], corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], isOuter: (_, __, z) => z === 1 },
+    { dir: [0, 0, -1], corners: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], isOuter: (_, __, z) => z === -1 }
+  ];
+
+  const isPresent = (x, y, z) => {
+    if (x < -1 || x > 1 || y < -1 || y > 1 || z < -1 || z > 1) return false;
+    // Αφαιρούμε τις 8 κορυφές όπου |x|=1, |y|=1, |z|=1
+    return !(Math.abs(x) === 1 && Math.abs(y) === 1 && Math.abs(z) === 1);
+  };
+
+  for (let x = -1; x <= 1; x++) {
+    for (let y = -1; y <= 1; y++) {
+      for (let z = -1; z <= 1; z++) {
+        if (!isPresent(x, y, z)) continue;
+
+        faceDefs.forEach((fd, fIdx) => {
+          const [dx, dy, dz] = fd.dir;
+          if (isPresent(x + dx, y + dy, z + dz)) return; // Εσωτερική κρυφή έδρα
+
+          const normal = project(dx, dy, dz);
+          if (normal.z <= 0.02) return; // Back-face culling
+
+          const pts2D = fd.corners.map(([ox, oy, oz]) =>
+            project(x - 0.5 + ox, y - 0.5 + oy, z - 0.5 + oz)
+          );
+          const avgZ = pts2D.reduce((acc, p) => acc + p.z, 0) / 4;
+          const outer = fd.isOuter(x, y, z);
+
+          // Φωτισμός ανάλογα με τον προσανατολισμό
+          const shade = Math.max(0.72, Math.min(1.12, 0.85 + normal.y * -0.18 + normal.x * 0.12));
+          const fill = outer
+            ? normal.y < -0.35
+              ? '#93c5fd'
+              : normal.x > 0.2
+              ? '#3b82f6'
+              : '#60a5fa'
+            : normal.y < -0.35
+            ? '#fef08a'
+            : normal.x > 0.2
+            ? '#eab308'
+            : '#facc15';
+
+          faces.push({
+            key: `${x}-${y}-${z}-${fIdx}`,
+            z: avgZ,
+            outer,
+            shade,
+            fill,
+            points: pts2D
+              .map((p) => `${(cx + p.x * scale).toFixed(1)},${(cy + p.y * scale).toFixed(1)}`)
+              .join(' ')
+          });
+        });
+      }
+    }
+  }
+
+  faces.sort((a, b) => a.z - b.z);
+
+  return (
+    <div className="bg-white/95 p-3 sm:p-4 rounded-2xl border border-slate-200/90 space-y-2.5">
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+        <div className="flex flex-col items-center">
+          <svg
+            viewBox="0 0 270 210"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            className="w-[230px] sm:w-[260px] h-auto touch-none cursor-grab active:cursor-grabbing select-none"
+            role="img"
+            aria-label={
+              isEn
+                ? 'Interactive 3D rotating cube with all 8 corner cubes removed'
+                : 'Διαδραστικός 3D περιστρεφόμενος κύβος χωρίς τις 8 κορυφές'
+            }
+          >
+            {faces.map((f) => (
+              <polygon
+                key={f.key}
+                points={f.points}
+                fill={f.fill}
+                stroke={f.outer ? '#1e3a8a' : '#92400e'}
+                strokeWidth="1.25"
+                strokeLinejoin="round"
+              />
+            ))}
+          </svg>
+
+          <div className="flex items-center gap-2 mt-1">
+            <button
+              type="button"
+              onClick={() => setAutoSpin((s) => !s)}
+              className="px-3 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold transition cursor-pointer"
+            >
+              {autoSpin
+                ? isEn
+                  ? '⏸ Pause Rotation'
+                  : '⏸ Παύση Περιστροφής'
+                : isEn
+                ? '▶ Auto Rotate 360°'
+                : '▶ Αυτόματη Περιστροφή 360°'}
+            </button>
+            <span className="text-[11px] text-slate-500 font-medium">
+              {isEn ? '👆 Drag to rotate' : '👆 Σύρε για περιστροφή'}
+            </span>
+          </div>
+        </div>
+
+        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-center space-y-1.5 max-w-[300px]">
+          <div className="text-xs sm:text-sm font-black text-slate-900">
+            {isEn ? 'At EACH of the 8 vertices:' : 'Σε ΚΑΘΕ μία από τις 8 κορυφές:'}
+          </div>
+          <div className="text-xs font-bold text-rose-600">
+            {isEn ? '－3 outer blue faces removed' : '－3 εξωτερικές μπλε έδρες αφαιρούνται'}
+          </div>
+          <div className="text-xs font-bold text-amber-700">
+            {isEn ? '＋3 inner yellow faces exposed' : '＋3 εσωτερικές κίτρινες εμφανίζονται'}
+          </div>
+          <div className="pt-1 border-t border-slate-200 text-xs sm:text-sm font-black text-emerald-700">
+            {isEn ? '8 × (－3 ＋ 3) ＝ 0 (Unchanged) ⭐' : '8 × (－3 ＋ 3) ＝ 0 (Αμετάβλητη) ⭐'}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const I18N = {
   el: {
     metaTitle: 'Ενδεικτικά Θέματα Προτύπων 2026 – 3ο Τεστ Προσομοίωσης | LearnMaths.gr',
-    metaDesc: '3ο Τεστ Προσομοίωσης με ενδεικτικά θέματα Προτύπων 2026 στα Μαθηματικά: 20 ερωτήσεις πολλαπλής επιλογής, χρονόμετρο 90 λεπτών, βαθμολογία 0–50 και αναλυτικές λύσεις με σχήματα.',
+    metaDesc: '3ο Τεστ Προσομοίωσης με ενδεικτικά θέματα Προτύπων 2026 στα Μαθηματικά: 20 ερωτήσεις πολλαπλής επιλογής, χρονόμετρο 60 λεπτών, βαθμολογία 0–50 και αναλυτικές λύσεις με σχήματα.',
     backText: 'Τεστ Προσομοίωσης 2026',
     heroBadge: 'ΕΝΔΕΙΚΤΙΚΑ ΘΕΜΑΤΑ ΠΡΟΤΥΠΩΝ 2026 • 3Ο ΤΕΣΤ (20 ΘΕΜΑΤΑ)',
     heroTitle: 'Ενδεικτικά Θέματα Προτύπων 2026 – 3ο Τεστ Προσομοίωσης',
@@ -86,7 +280,7 @@ const I18N = {
     of20: 'από 20',
     scoringLabel: 'Βαθμολογία:',
     scoringValue: '2,5 μόρια / σωστό (Άριστα: 50)',
-    timerOn: "⏳ Χρονόμετρο: Ενεργό (90')",
+    timerOn: "⏳ Χρονόμετρο: Ενεργό (60')",
     timerOff: '⏳ Χρονόμετρο: Ανενεργό',
     resultTitle: 'Ολοκλήρωση 3ου Τεστ Προσομοίωσης!',
     finalScoreLabel: 'Τελικό Σκορ',
@@ -126,7 +320,7 @@ const I18N = {
     of20: 'of 20',
     scoringLabel: 'Scoring:',
     scoringValue: '2.5 pts / correct (Max: 50)',
-    timerOn: "⏳ Timer: Active (90')",
+    timerOn: "⏳ Timer: Active (60')",
     timerOff: '⏳ Timer: Disabled',
     resultTitle: 'Mock Test 3 Completed!',
     finalScoreLabel: 'Final Score',
@@ -164,7 +358,7 @@ function getQuestions(locale) {
 
   return [
     // =========================================================
-    // ΘΕΜΑ 1
+    // ΘΕΜΑ 1 (Mobile-friendly line wrapping ανά όρο)
     // =========================================================
     {
       id: 1,
@@ -172,18 +366,30 @@ function getQuestions(locale) {
       prompt: isEn ? (
         <div className="space-y-2">
           <p>Calculate the value of the following numerical expression:</p>
-          <div className="font-mono text-sm sm:text-base flex items-center flex-wrap gap-x-1.5 gap-y-2 pt-0.5">
+          <div className="font-mono text-sm sm:text-base flex items-center flex-wrap gap-x-2 gap-y-2 pt-0.5">
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              A ＝ (<Pow base="2" exp="4" /> － 2 · 3) : 0.5 ＋ (1.5 · 4 － <Pow base="2" exp="2" />) : 0.25 － <Pow base="3" exp="0" />
+              A ＝ (<Pow base="2" exp="4" /> － 2 · 3) : 0.5
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              ＋ (1.5 · 4 － <Pow base="2" exp="2" />) : 0.25
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              － <Pow base="3" exp="0" />
             </span>
           </div>
         </div>
       ) : (
         <div className="space-y-2">
           <p>Υπολογίστε την τιμή της παρακάτω αριθμητικής παράστασης:</p>
-          <div className="font-mono text-sm sm:text-base flex items-center flex-wrap gap-x-1.5 gap-y-2 pt-0.5">
+          <div className="font-mono text-sm sm:text-base flex items-center flex-wrap gap-x-2 gap-y-2 pt-0.5">
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              Α ＝ (<Pow base="2" exp="4" /> － 2 · 3) : 0,5 ＋ (1,5 · 4 － <Pow base="2" exp="2" />) : 0,25 － <Pow base="3" exp="0" />
+              Α ＝ (<Pow base="2" exp="4" /> － 2 · 3) : 0,5
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              ＋ (1,5 · 4 － <Pow base="2" exp="2" />) : 0,25
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              － <Pow base="3" exp="0" />
             </span>
           </div>
         </div>
@@ -256,7 +462,6 @@ function getQuestions(locale) {
         </div>
       )
     },
-
     // =========================================================
     // ΘΕΜΑ 2
     // =========================================================
@@ -816,10 +1021,7 @@ function getQuestions(locale) {
       )
     },
 
-    // =========================================================
-    // ΘΕΜΑ 9
-    // =========================================================
-    // =========================================================
+   // =========================================================
     // ΘΕΜΑ 9
     // =========================================================
     {
@@ -1362,7 +1564,7 @@ function getQuestions(locale) {
     },
 
     // =========================================================
-    // ΘΕΜΑ 15
+    // ΘΕΜΑ 15 (Διαδραστικός 3D περιστρεφόμενος κύβος 360°)
     // =========================================================
     {
       id: 15,
@@ -1376,52 +1578,18 @@ function getQuestions(locale) {
       correct: isEn ? 'Remains unchanged' : 'Παραμένει αμετάβλητη',
       explain: isEn ? (
         <div className="space-y-3 text-xs sm:text-sm">
-          <div className="bg-white/90 p-3 rounded-2xl border border-slate-200/90">
-            <svg viewBox="0 0 600 155" className="w-full h-auto max-w-[600px] mx-auto block select-none font-sans" role="img" aria-label="Corner cut on a cube: 3 outer faces removed and 3 inner faces revealed, net change 0">
-              {/* Κύβος με κομμένη πάνω δεξιά γωνία */}
-              <polygon points="85,45 165,45 165,70 190,70 190,135 85,135" fill="#dbeafe" stroke="#1d4ed8" strokeWidth="2" />
-              <polygon points="85,45 120,22 200,22 165,45" fill="#93c5fd" stroke="#1d4ed8" strokeWidth="2" />
-              <polygon points="190,70 225,47 225,112 190,135" fill="#60a5fa" stroke="#1d4ed8" strokeWidth="2" />
-              {/* Εσωτερική κοιλότητα */}
-              <polygon points="165,45 200,22 200,47 165,70" fill="#fef3c7" stroke="#d97706" strokeWidth="1.8" />
-              <polygon points="165,70 200,47 225,47 190,70" fill="#fde68a" stroke="#d97706" strokeWidth="1.8" />
-              <polygon points="200,22 225,22 225,47 200,47" fill="none" stroke="#dc2626" strokeWidth="1.5" strokeDasharray="3 2" />
-
-              <rect x="255" y="20" width="320" height="115" rx="12" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="2" />
-              <text x="415" y="45" fontSize="12.5" fontWeight="bold" textAnchor="middle" fill="#0f172a">At each of the 8 vertices:</text>
-              <text x="415" y="69" fontSize="12.5" fontWeight="bold" textAnchor="middle" fill="#dc2626">－3 outer faces removed</text>
-              <text x="415" y="92" fontSize="12.5" fontWeight="bold" textAnchor="middle" fill="#d97706">＋3 inner faces exposed</text>
-              <text x="415" y="118" fontSize="14" fontWeight="black" textAnchor="middle" fill="#15803d">Net Change ＝ 0 (Unchanged) ⭐</text>
-            </svg>
-          </div>
+          <InteractiveCornerCube3D isEn={true} />
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 font-mono text-slate-900 space-y-1.5">
-            <div>• Removing a corner cube removes <strong>3 outer square faces</strong>, but exposes <strong>3 identical inner faces</strong>.</div>
-            <div>• Therefore, the surface area at each vertex changes by －3 ＋ 3 ＝ <strong>0</strong>.</div>
+            <div>• Removing a small cube from each of the 8 vertices removes <strong>3 outer square faces</strong>, but exposes <strong>3 identical inner faces</strong> (shown in yellow).</div>
+            <div>• Therefore, at every single vertex the surface area changes by －3 ＋ 3 ＝ <strong>0</strong>.</div>
             <div className="text-emerald-700 font-bold text-base">Total surface area: Remains unchanged</div>
           </div>
         </div>
       ) : (
         <div className="space-y-3 text-xs sm:text-sm">
-          <div className="bg-white/90 p-3 rounded-2xl border border-slate-200/90">
-            <svg viewBox="0 0 600 155" className="w-full h-auto max-w-[600px] mx-auto block select-none font-sans" role="img" aria-label="Αφαίρεση γωνίας κύβου: χάνονται 3 εξωτερικές έδρες και εμφανίζονται 3 εσωτερικές, μεταβολή 0">
-              {/* Κύβος με κομμένη πάνω δεξιά γωνία */}
-              <polygon points="85,45 165,45 165,70 190,70 190,135 85,135" fill="#dbeafe" stroke="#1d4ed8" strokeWidth="2" />
-              <polygon points="85,45 120,22 200,22 165,45" fill="#93c5fd" stroke="#1d4ed8" strokeWidth="2" />
-              <polygon points="190,70 225,47 225,112 190,135" fill="#60a5fa" stroke="#1d4ed8" strokeWidth="2" />
-              {/* Εσωτερική κοιλότητα */}
-              <polygon points="165,45 200,22 200,47 165,70" fill="#fef3c7" stroke="#d97706" strokeWidth="1.8" />
-              <polygon points="165,70 200,47 225,47 190,70" fill="#fde68a" stroke="#d97706" strokeWidth="1.8" />
-              <polygon points="200,22 225,22 225,47 200,47" fill="none" stroke="#dc2626" strokeWidth="1.5" strokeDasharray="3 2" />
-
-              <rect x="255" y="20" width="320" height="115" rx="12" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="2" />
-              <text x="415" y="45" fontSize="12.5" fontWeight="bold" textAnchor="middle" fill="#0f172a">Σε καθεμία από τις 8 κορυφές:</text>
-              <text x="415" y="69" fontSize="12.5" fontWeight="bold" textAnchor="middle" fill="#dc2626">－3 εξωτερικές έδρες αφαιρούνται</text>
-              <text x="415" y="92" fontSize="12.5" fontWeight="bold" textAnchor="middle" fill="#d97706">＋3 εσωτερικές έδρες εμφανίζονται</text>
-              <text x="415" y="118" fontSize="14" fontWeight="black" textAnchor="middle" fill="#15803d">Καθαρή Μεταβολή ＝ 0 (Αμετάβλητη) ⭐</text>
-            </svg>
-          </div>
+          <InteractiveCornerCube3D isEn={false} />
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 font-mono text-slate-900 space-y-1.5">
-            <div>• Αφαιρώντας έναν μικρό κύβο από μια κορυφή, χάνονται <strong>3 εξωτερικά τετραγωνάκια</strong>, αλλά εμφανίζονται <strong>3 ίσα εσωτερικά</strong>.</div>
+            <div>• Αφαιρώντας ένα μικρό κυβάκι από καθεμία από τις 8 κορυφές, χάνονται <strong>3 εξωτερικά τετραγωνάκια</strong>, αλλά εμφανίζονται <strong>3 ίσα εσωτερικά</strong> (με κίτρινο χρώμα).</div>
             <div>• Άρα σε κάθε κορυφή η επιφάνεια μεταβάλλεται κατά －3 ＋ 3 ＝ <strong>0</strong>.</div>
             <div className="text-emerald-700 font-bold text-base">Συνολική επιφάνεια: Παραμένει αμετάβλητη</div>
           </div>
@@ -1488,7 +1656,7 @@ function getQuestions(locale) {
     },
 
     // =========================================================
-    // ΘΕΜΑ 17
+    // ΘΕΜΑ 17 (Ευανάγνωστο διάγραμμα Venn με επεξήγηση βημάτων)
     // =========================================================
     {
       id: 17,
@@ -1500,24 +1668,96 @@ function getQuestions(locale) {
       correct: '24',
       explain: isEn ? (
         <div className="space-y-3 text-xs sm:text-sm">
-          <div className="bg-white/90 p-3 rounded-2xl border border-slate-200/90">
-            <svg viewBox="0 0 600 155" className="w-full h-auto max-w-[600px] mx-auto block select-none font-sans" role="img" aria-label="Venn diagram of 120 students: 60 only English, 24 both, 36 only French">
-              <circle cx="240" cy="78" r="56" fill="#3b82f6" fillOpacity="0.22" stroke="#2563eb" strokeWidth="2.5" />
-              <circle cx="360" cy="78" r="56" fill="#ec4899" fillOpacity="0.22" stroke="#db2777" strokeWidth="2.5" />
+          <div className="bg-white/95 p-3 sm:p-4 rounded-2xl border border-slate-200/90">
+            <svg
+              viewBox="0 0 720 225"
+              className="w-full h-auto max-w-[720px] mx-auto block select-none font-sans"
+              role="img"
+              aria-label="Clear Venn diagram of 120 students: 60 English only, 24 both languages, 36 French only"
+            >
+              {/* Αριστερός κύκλος: Αγγλικά */}
+              <circle
+                cx="175"
+                cy="104"
+                r="72"
+                fill="#3b82f6"
+                fillOpacity="0.18"
+                stroke="#2563eb"
+                strokeWidth="2.5"
+              />
+              {/* Δεξιός κύκλος: Γαλλικά */}
+              <circle
+                cx="285"
+                cy="104"
+                r="72"
+                fill="#ec4899"
+                fillOpacity="0.18"
+                stroke="#db2777"
+                strokeWidth="2.5"
+              />
 
-              <text x="150" y="24" fontSize="12" fontWeight="bold" textAnchor="middle" fill="#1d4ed8">English: 70% (84)</text>
-              <text x="450" y="24" fontSize="12" fontWeight="bold" textAnchor="middle" fill="#be185d">French: 50% (60)</text>
+              {/* Επικεφαλίδες κύκλων */}
+              <text x="155" y="21" fontSize="13" fontWeight="900" textAnchor="middle" fill="#1d4ed8">
+                English: 70% (84)
+              </text>
+              <text x="305" y="21" fontSize="13" fontWeight="900" textAnchor="middle" fill="#be185d">
+                French: 50% (60)
+              </text>
 
-              <text x="208" y="75" fontSize="13" fontWeight="bold" textAnchor="middle" fill="#1e3a8a">60</text>
-              <text x="208" y="91" fontSize="10" textAnchor="middle" fill="#1e3a8a">Only Eng</text>
+              {/* Τιμές περιοχών */}
+              <text x="136" y="99" fontSize="16" fontWeight="900" textAnchor="middle" fill="#1e3a8a">
+                60
+              </text>
+              <text x="136" y="116" fontSize="11" fontWeight="700" textAnchor="middle" fill="#1e40af">
+                English only
+              </text>
 
-              <text x="300" y="75" fontSize="15" fontWeight="black" textAnchor="middle" fill="#15803d">24 ⭐</text>
-              <text x="300" y="92" fontSize="10.5" fontWeight="bold" textAnchor="middle" fill="#166534">Both (20%)</text>
+              <circle cx="230" cy="104" r="27" fill="#dcfce7" stroke="#16a34a" strokeWidth="2" />
+              <text x="230" y="101" fontSize="15" fontWeight="900" textAnchor="middle" fill="#15803d">
+                24 ⭐
+              </text>
+              <text x="230" y="116" fontSize="10" fontWeight="800" textAnchor="middle" fill="#166534">
+                Both (20%)
+              </text>
 
-              <text x="392" y="75" fontSize="13" fontWeight="bold" textAnchor="middle" fill="#831843">36</text>
-              <text x="392" y="91" fontSize="10" textAnchor="middle" fill="#831843">Only Fr</text>
+              <text x="324" y="99" fontSize="16" fontWeight="900" textAnchor="middle" fill="#831843">
+                36
+              </text>
+              <text x="324" y="116" fontSize="11" fontWeight="700" textAnchor="middle" fill="#9d174d">
+                French only
+              </text>
 
-              <text x="300" y="148" fontSize="11.5" fontWeight="bold" textAnchor="middle" fill="#334155">Total ＝ 60 ＋ 24 ＋ 36 ＝ 120 students</text>
+              {/* Συνολικό πλαίσιο κάτω από το διάγραμμα */}
+              <rect x="75" y="186" width="310" height="28" rx="8" fill="#0f172a" />
+              <text x="230" y="205" fontSize="12" fontWeight="800" textAnchor="middle" fill="#ffffff">
+                School Total: 60 ＋ 24 ＋ 36 ＝ 120 students
+              </text>
+
+              {/* Αναλυτικό πλαίσιο υπολογισμού δεξιά */}
+              <rect x="392" y="16" width="308" height="198" rx="14" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.8" />
+              <text x="546" y="42" fontSize="13" fontWeight="900" textAnchor="middle" fill="#0f172a">
+                How We Find the Overlap
+              </text>
+              <line x1="412" y1="53" x2="680" y2="53" stroke="#e2e8f0" strokeWidth="1.5" />
+
+              <text x="412" y="76" fontSize="12" fontWeight="700" fill="#1e293b">
+                1. English: 0.70 × 120 ＝ 84 students
+              </text>
+              <text x="412" y="100" fontSize="12" fontWeight="700" fill="#1e293b">
+                2. French: 0.50 × 120 ＝ 60 students
+              </text>
+              <text x="412" y="124" fontSize="12" fontWeight="700" fill="#1e293b">
+                3. Sum of sets: 84 ＋ 60 ＝ 144
+              </text>
+              <text x="412" y="150" fontSize="12.5" fontWeight="900" fill="#15803d">
+                4. Both: 144 － 120 ＝ 24 students
+              </text>
+              <text x="412" y="176" fontSize="11.5" fontWeight="700" fill="#475569">
+                • English only: 84 － 24 ＝ 60
+              </text>
+              <text x="412" y="196" fontSize="11.5" fontWeight="700" fill="#475569">
+                • French only: 60 － 24 ＝ 36
+              </text>
             </svg>
           </div>
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 font-mono text-slate-900 space-y-1.5">
@@ -1527,24 +1767,96 @@ function getQuestions(locale) {
         </div>
       ) : (
         <div className="space-y-3 text-xs sm:text-sm">
-          <div className="bg-white/90 p-3 rounded-2xl border border-slate-200/90">
-            <svg viewBox="0 0 600 155" className="w-full h-auto max-w-[600px] mx-auto block select-none font-sans" role="img" aria-label="Διάγραμμα Venn 120 μαθητών: 60 μόνο Αγγλικά, 24 και τα δύο, 36 μόνο Γαλλικά">
-              <circle cx="240" cy="78" r="56" fill="#3b82f6" fillOpacity="0.22" stroke="#2563eb" strokeWidth="2.5" />
-              <circle cx="360" cy="78" r="56" fill="#ec4899" fillOpacity="0.22" stroke="#db2777" strokeWidth="2.5" />
+          <div className="bg-white/95 p-3 sm:p-4 rounded-2xl border border-slate-200/90">
+            <svg
+              viewBox="0 0 720 225"
+              className="w-full h-auto max-w-[720px] mx-auto block select-none font-sans"
+              role="img"
+              aria-label="Ευανάγνωστο διάγραμμα Venn 120 μαθητών: 60 μόνο Αγγλικά, 24 και τα δύο, 36 μόνο Γαλλικά"
+            >
+              {/* Αριστερός κύκλος: Αγγλικά */}
+              <circle
+                cx="175"
+                cy="104"
+                r="72"
+                fill="#3b82f6"
+                fillOpacity="0.18"
+                stroke="#2563eb"
+                strokeWidth="2.5"
+              />
+              {/* Δεξιός κύκλος: Γαλλικά */}
+              <circle
+                cx="285"
+                cy="104"
+                r="72"
+                fill="#ec4899"
+                fillOpacity="0.18"
+                stroke="#db2777"
+                strokeWidth="2.5"
+              />
 
-              <text x="150" y="24" fontSize="12" fontWeight="bold" textAnchor="middle" fill="#1d4ed8">Αγγλικά: 70% (84)</text>
-              <text x="450" y="24" fontSize="12" fontWeight="bold" textAnchor="middle" fill="#be185d">Γαλλικά: 50% (60)</text>
+              {/* Επικεφαλίδες κύκλων */}
+              <text x="155" y="21" fontSize="13" fontWeight="900" textAnchor="middle" fill="#1d4ed8">
+                Αγγλικά: 70% (84)
+              </text>
+              <text x="305" y="21" fontSize="13" fontWeight="900" textAnchor="middle" fill="#be185d">
+                Γαλλικά: 50% (60)
+              </text>
 
-              <text x="208" y="75" fontSize="13" fontWeight="bold" textAnchor="middle" fill="#1e3a8a">60</text>
-              <text x="208" y="91" fontSize="10" textAnchor="middle" fill="#1e3a8a">Μόνο Αγγλ.</text>
+              {/* Τιμές περιοχών */}
+              <text x="136" y="99" fontSize="16" fontWeight="900" textAnchor="middle" fill="#1e3a8a">
+                60
+              </text>
+              <text x="136" y="116" fontSize="11" fontWeight="700" textAnchor="middle" fill="#1e40af">
+                Μόνο Αγγλικά
+              </text>
 
-              <text x="300" y="75" fontSize="15" fontWeight="black" textAnchor="middle" fill="#15803d">24 ⭐</text>
-              <text x="300" y="92" fontSize="10.5" fontWeight="bold" textAnchor="middle" fill="#166534">Και τα 2 (20%)</text>
+              <circle cx="230" cy="104" r="28" fill="#dcfce7" stroke="#16a34a" strokeWidth="2" />
+              <text x="230" y="101" fontSize="15" fontWeight="900" textAnchor="middle" fill="#15803d">
+                24 ⭐
+              </text>
+              <text x="230" y="116" fontSize="10" fontWeight="800" textAnchor="middle" fill="#166534">
+                Και τα 2 (20%)
+              </text>
 
-              <text x="392" y="75" fontSize="13" fontWeight="bold" textAnchor="middle" fill="#831843">36</text>
-              <text x="392" y="91" fontSize="10" textAnchor="middle" fill="#831843">Μόνο Γαλλ.</text>
+              <text x="324" y="99" fontSize="16" fontWeight="900" textAnchor="middle" fill="#831843">
+                36
+              </text>
+              <text x="324" y="116" fontSize="11" fontWeight="700" textAnchor="middle" fill="#9d174d">
+                Μόνο Γαλλικά
+              </text>
 
-              <text x="300" y="148" fontSize="11.5" fontWeight="bold" textAnchor="middle" fill="#334155">Σύνολο ＝ 60 ＋ 24 ＋ 36 ＝ 120 μαθητές</text>
+              {/* Συνολικό πλαίσιο κάτω από το διάγραμμα */}
+              <rect x="75" y="186" width="310" height="28" rx="8" fill="#0f172a" />
+              <text x="230" y="205" fontSize="12" fontWeight="800" textAnchor="middle" fill="#ffffff">
+                Σύνολο Σχολείου: 60 ＋ 24 ＋ 36 ＝ 120 μαθητές
+              </text>
+
+              {/* Αναλυτικό πλαίσιο υπολογισμού δεξιά */}
+              <rect x="392" y="16" width="308" height="198" rx="14" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.8" />
+              <text x="546" y="42" fontSize="13" fontWeight="900" textAnchor="middle" fill="#0f172a">
+                Πώς Βρίσκουμε την Τομή
+              </text>
+              <line x1="412" y1="53" x2="680" y2="53" stroke="#e2e8f0" strokeWidth="1.5" />
+
+              <text x="412" y="76" fontSize="12" fontWeight="700" fill="#1e293b">
+                1. Αγγλικά: 70% των 120 ＝ 84 μαθητές
+              </text>
+              <text x="412" y="100" fontSize="12" fontWeight="700" fill="#1e293b">
+                2. Γαλλικά: 50% των 120 ＝ 60 μαθητές
+              </text>
+              <text x="412" y="124" fontSize="12" fontWeight="700" fill="#1e293b">
+                3. Άθροισμα: 84 ＋ 60 ＝ 144 εγγραφές
+              </text>
+              <text x="412" y="150" fontSize="12.5" fontWeight="900" fill="#15803d">
+                4. Και τα δύο: 144 － 120 ＝ 24 μαθητές
+              </text>
+              <text x="412" y="176" fontSize="11.5" fontWeight="700" fill="#475569">
+                • Μόνο Αγγλικά: 84 － 24 ＝ 60
+              </text>
+              <text x="412" y="196" fontSize="11.5" fontWeight="700" fill="#475569">
+                • Μόνο Γαλλικά: 60 － 24 ＝ 36
+              </text>
             </svg>
           </div>
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 font-mono text-slate-900 space-y-1.5">
@@ -1872,7 +2184,7 @@ function getQuestions(locale) {
   ];
 }
 
-const TOTAL_TIME_SECONDS = 90 * 60; // 90 λεπτά
+const TOTAL_TIME_SECONDS = 60 * 60; // 90 λεπτά
 
 export default function TritoTestProsomoiosisPage() {
   const router = useRouter();

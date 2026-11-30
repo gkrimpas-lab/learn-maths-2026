@@ -149,7 +149,7 @@ const I18N = {
         desc: 'Advanced practice test featuring challenging algebra and geometric calculations.',
         questionsCount: 25,
         maxScore: 50,
-        available: false
+        available: true
       },
       {
         id: 4,
