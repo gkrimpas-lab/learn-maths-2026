@@ -69,7 +69,7 @@ const I18N = {
         id: 3,
         title: '3ο ΤΕΣΤ ΠΡΟΣΟΜΟΙΩΣΗΣ',
         slug: '03-trito-test',
-        badge: 'Σύντομα',
+        badge: 'Διαθέσιμο',
         badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
         desc: 'Προχωρημένο τεστ εξάσκησης με απαιτητικά θέματα άλγεβρας και γεωμετρικών υπολογισμών.',
         questionsCount: 25,
@@ -80,12 +80,12 @@ const I18N = {
         id: 4,
         title: '4ο ΤΕΣΤ ΠΡΟΣΟΜΟΙΩΣΗΣ',
         slug: '04-tetarto-test',
-        badge: 'Σύντομα',
+        badge: 'Διαθέσιμο',
         badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
         desc: 'Τελική προσομοίωση συνθηκών εξέτασης για πλήρη έλεγχο ετοιμότητας.',
         questionsCount: 25,
         maxScore: 50,
-        available: false
+        available: true
       }
     ]
   },
@@ -144,7 +144,7 @@ const I18N = {
         id: 3,
         title: 'MOCK TEST 3',
         slug: '03-trito-test',
-        badge: 'Coming Soon',
+        badge: 'Available',
         badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
         desc: 'Advanced practice test featuring challenging algebra and geometric calculations.',
         questionsCount: 25,
@@ -155,12 +155,12 @@ const I18N = {
         id: 4,
         title: 'MOCK TEST 4',
         slug: '04-tetarto-test',
-        badge: 'Coming Soon',
+        badge: 'Available',
         badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
         desc: 'Final exam-condition simulation for a complete readiness check.',
         questionsCount: 25,
         maxScore: 50,
-        available: false
+        available: true
       }
     ]
   }
