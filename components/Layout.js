@@ -11,7 +11,8 @@ export default function Layout({
   children,
   title,
   description,
-  image = "/og-image.png",
+  image = null,
+  imageAlt = null,
   schemaData = null,
   backUrl = null,
   backText,
@@ -81,7 +82,16 @@ export default function Layout({
   const greekUrl = `${SITE_URL}${cleanPath}`;
   const englishUrl = `${SITE_URL}/en${cleanPath}`;
 
-  const ogImageUrl = image.startsWith('http') ? image : `${SITE_URL}${image}`;
+  const defaultImage = locale === 'en' ? '/og-image-en.png' : '/og-image.png';
+  const resolvedImage = image || defaultImage;
+  const ogImageUrl = resolvedImage.startsWith('http')
+    ? resolvedImage
+    : `${SITE_URL}${resolvedImage}`;
+
+  const finalImageAlt = imageAlt || (locale === 'en'
+    ? "LearnMaths.gr - Mathematics Differently"
+    : "LearnMaths.gr - Τα Μαθηματικά Αλλιώς");
+  
 
   const structuredData = {
     "@context": "https://schema.org",
@@ -116,7 +126,7 @@ export default function Layout({
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-800 font-sans flex flex-col justify-between scroll-smooth antialiased">
+   <div className="min-h-screen bg-gradient-to-b from-slate-50 via-blue-50/35 to-gray-100 text-gray-800 font-sans flex flex-col justify-between scroll-smooth antialiased">
       <Head>
         <title>{finalTitle}</title>
         <meta name="description" content={finalDescription} />
@@ -137,9 +147,11 @@ export default function Layout({
         <meta property="og:site_name" content="LearnMaths.gr" />
         <meta property="og:locale" content={locale === 'en' ? 'en_US' : 'el_GR'} />
         <meta property="og:image" content={ogImageUrl} />
+        <meta property="og:image:secure_url" content={ogImageUrl} />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
         <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:alt" content={finalImageAlt} />
 
         {/* Twitter Cards */}
         <meta name="twitter:card" content="summary_large_image" />

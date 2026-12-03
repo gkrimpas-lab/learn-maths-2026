@@ -5,8 +5,8 @@ import { LAYOUT } from '../shared/layout-config';
 
 const I18N = {
   el: {
-    pageTitle: "LearnMaths.gr - Ασκήσεις Μαθηματικών & Θέματα Προτύπων 2026",
-    pageDesc: "Διαδραστικές ασκήσεις μαθηματικών, άλγεβρα και γεωμετρία για Δημοτικό & Γυμνάσιο, θέματα εξετάσεων 2026 και τεστ προσομοίωσης για Πρότυπα.",
+    pageTitle: "LearnMaths.gr - Μαθηματικά & Πρότυπα 2026",
+    pageDesc: "Διαδραστικές ασκήσεις μαθηματικών για Δημοτικό & Γυμνάσιο, προσομοιώσεις και θέματα Προτύπων 2026 με λύσεις.",
     navPrimary: "Δημοτικό",
     navMiddle: "Γυμνάσιο",
     navProtipa: "🎯 Πρότυπα 2026",
@@ -69,8 +69,8 @@ const I18N = {
     faq4A: "Αντί για στείρα αποστήθιση τύπων, οι μαθητές χειρίζονται οπτικά μοντέλα (ράβδους κλασμάτων, ζυγαριές εξισώσεων, καρτεσιανούς άξονες και γεωμετρικά σχήματα), αποκτώντας ουσιαστική μαθηματική αντίληψη."
   },
   en: {
-    pageTitle: "LearnMaths.gr - Mathematics Exercises & Model Schools 2026 Prep",
-    pageDesc: "Interactive math exercises, algebra, geometry (Pythagorean theorem), official 2026 past papers, and mock simulation tests for Model Magnet Schools.",
+    pageTitle: "LearnMaths.gr - Math & Model Schools 2026",
+    pageDesc: "Interactive math exercises, geometry & algebra simulators, and 2026 entrance exam prep for students.",
     navPrimary: "Elementary",
     navMiddle: "Middle School",
     navProtipa: "🎯 Exam Prep 2026",
