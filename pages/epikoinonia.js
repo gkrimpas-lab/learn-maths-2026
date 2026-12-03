@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import Layout from '../components/Layout';
 import { LAYOUT } from '../shared/layout-config';
 
-// 🔑 Access Key από το web3forms.com
-const WEB3FORMS_ACCESS_KEY = "2d4b008c-46ed-47e5-987c-458eed8be84b";
+const MAX_FILES = 3;
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB ανά εικόνα
 
 function toCleanUppercase(str) {
   if (!str) return '';
@@ -15,6 +15,25 @@ function toCleanUppercase(str) {
       return part.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
     })
     .join('');
+}
+
+function formatBytes(bytes) {
+  if (!bytes) return '0 KB';
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+}
+
+function formatWaitTime(seconds, locale = 'el') {
+  const safeSec = Math.max(1, Number(seconds) || 60);
+  if (safeSec < 60) {
+    return locale === 'en'
+      ? `${safeSec} ${safeSec === 1 ? 'second' : 'seconds'}`
+      : `${safeSec} ${safeSec === 1 ? 'δευτερόλεπτο' : 'δευτερόλεπτα'}`;
+  }
+  const minutes = Math.ceil(safeSec / 60);
+  return locale === 'en'
+    ? `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+    : `${minutes} ${minutes === 1 ? 'λεπτό' : 'λεπτά'}`;
 }
 
 const TRANSLATIONS = {
@@ -45,9 +64,15 @@ const TRANSLATIONS = {
     subjectPlaceholder: "π.χ. Ερώτηση για άσκηση / Πρόταση βελτίωσης",
     messageLabel: "Το μηνυμα σας",
     messagePlaceholder: "Γράψτε εδώ την απορία, το σχόλιο ή την παρατήρησή σας...",
+    screenshotsLabel: "Screenshots / Εικονες (προαιρετικο)",
+    screenshotsHelp: "Επιτρέπονται εικόνες (PNG, JPG, WEBP) έως 5 MB η καθεμία, μέχρι 3 αρχεία.",
+    removeFileLabel: "Αφαίρεση",
+    fileTypeError: "Επιτρέπονται μόνο αρχεία εικόνας (π.χ. PNG, JPG, WEBP).",
+    fileSizeError: "Κάθε εικόνα πρέπει να είναι έως 5 MB.",
+    fileCountError: "Μπορείτε να επισυνάψετε έως 3 εικόνες.",
     statusSuccess: "Το μήνυμά σας στάλθηκε με επιτυχία! Θα σας απαντήσω το συντομότερο δυνατό.",
+    statusRateLimit: "Έχουν σταλεί πολλά μηνύματα σε σύντομο χρονικό διάστημα. Παρακαλώ περιμένετε {waitTime} πριν δοκιμάσετε ξανά ή στείλτε απευθείας στο gkrimpas.apps@gmail.com.",
     statusErrorGeneric: "Υπήρξε πρόβλημα στην αποστολή. Παρακαλώ δοκιμάστε ξανά ή στείλτε απευθείας email στο gkrimpas.apps@gmail.com.",
-    statusErrorKey: "Δεν έχει ρυθμιστεί το Access Key. Παρακαλώ βάλτε το κλειδί από το web3forms.com στον κώδικα.",
     statusSending: "Αποστολή μηνύματος...",
     sendBtn: "Αποστολή Μηνύματος",
     sendingBtn: "Αποστολή...",
@@ -81,9 +106,15 @@ const TRANSLATIONS = {
     subjectPlaceholder: "e.g. Question about an exercise / Improvement suggestion",
     messageLabel: "Your Message",
     messagePlaceholder: "Write your inquiry, comment, or observation here...",
+    screenshotsLabel: "Screenshots / Images (optional)",
+    screenshotsHelp: "Image files only (PNG, JPG, WEBP), up to 5 MB each, maximum 3 files.",
+    removeFileLabel: "Remove",
+    fileTypeError: "Only image files are allowed (e.g., PNG, JPG, WEBP).",
+    fileSizeError: "Each image must be 5 MB or smaller.",
+    fileCountError: "You can attach up to 3 images.",
     statusSuccess: "Your message has been sent successfully! I will reply as soon as possible.",
+    statusRateLimit: "Too many messages have been sent in a short time. Please wait {waitTime} before trying again or email gkrimpas.apps@gmail.com directly.",
     statusErrorGeneric: "There was a problem sending your message. Please try again or email directly at gkrimpas.apps@gmail.com.",
-    statusErrorKey: "Access Key is not configured. Please set the key from web3forms.com in the code.",
     statusSending: "Sending message...",
     sendBtn: "Send Message",
     sendingBtn: "Sending...",
@@ -106,11 +137,82 @@ export default function Epikoinonia() {
     botcheck: '' // Honeypot πεδίο
   });
 
+  const [screenshots, setScreenshots] = useState([]);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [status, setStatus] = useState({ state: 'idle', message: '' });
+
+  const screenshotsRef = useRef([]);
+  useEffect(() => {
+    screenshotsRef.current = screenshots;
+  }, [screenshots]);
+
+  useEffect(() => {
+    return () => {
+      screenshotsRef.current.forEach((item) => {
+        if (item.previewUrl) {
+          URL.revokeObjectURL(item.previewUrl);
+        }
+      });
+    };
+  }, []);
+
+  const clearScreenshots = () => {
+    screenshotsRef.current.forEach((item) => {
+      if (item.previewUrl) {
+        URL.revokeObjectURL(item.previewUrl);
+      }
+    });
+    setScreenshots([]);
+    setFileInputKey((k) => k + 1);
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleFilesChange = (e) => {
+    const selectedFiles = Array.from(e.target.files || []);
+    if (!selectedFiles.length) return;
+
+    if (screenshots.length + selectedFiles.length > MAX_FILES) {
+      setStatus({ state: 'error', message: t.fileCountError });
+      return;
+    }
+
+    for (const file of selectedFiles) {
+      if (!file.type || !file.type.startsWith('image/')) {
+        setStatus({ state: 'error', message: t.fileTypeError });
+        return;
+      }
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        setStatus({ state: 'error', message: t.fileSizeError });
+        return;
+      }
+    }
+
+    if (status.state === 'error') {
+      setStatus({ state: 'idle', message: '' });
+    }
+
+    const nextItems = selectedFiles.map((file, idx) => ({
+      id: `${Date.now()}-${idx}-${file.name}`,
+      file,
+      previewUrl: URL.createObjectURL(file)
+    }));
+
+    setScreenshots((prev) => [...prev, ...nextItems]);
+    setFileInputKey((k) => k + 1);
+  };
+
+  const handleRemoveFile = (indexToRemove) => {
+    setScreenshots((prev) => {
+      const target = prev[indexToRemove];
+      if (target?.previewUrl) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      return prev.filter((_, idx) => idx !== indexToRemove);
+    });
   };
 
   const handleSubmit = async (e) => {
@@ -121,45 +223,56 @@ export default function Epikoinonia() {
       return;
     }
 
-    if (!WEB3FORMS_ACCESS_KEY || WEB3FORMS_ACCESS_KEY.includes('ΒΑΛΕ_ΕΔΩ')) {
-      setStatus({
-        state: 'error',
-        message: t.statusErrorKey
-      });
-      return;
-    }
-
     setStatus({ state: 'loading', message: t.statusSending });
 
     try {
-      const response = await fetch('https://api.web3forms.com/submit', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
-        body: JSON.stringify({
-          access_key: WEB3FORMS_ACCESS_KEY,
-          name: formData.name,
-          email: formData.email,
-          subject: formData.subject,
-          message: formData.message,
-          from_name: t.formSourceTag,
-          botcheck: formData.botcheck
-        })
+      const payload = new FormData();
+      payload.append('name', formData.name);
+      payload.append('email', formData.email);
+      payload.append('subject', formData.subject);
+      payload.append('message', formData.message);
+      payload.append('from_name', t.formSourceTag);
+      payload.append('botcheck', formData.botcheck);
+
+      screenshots.forEach((item, index) => {
+        payload.append(`screenshot_${index + 1}`, item.file, item.file.name);
       });
 
-      const result = await response.json();
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        body: payload
+      });
 
-      if (result.success) {
-        setStatus({
-          state: 'success',
-          message: t.statusSuccess
-        });
-        setFormData({ name: '', email: '', subject: '', message: '', botcheck: '' });
-      } else {
-        throw new Error(result.message || t.statusErrorGeneric);
+      let result = {};
+      try {
+        result = await response.json();
+      } catch {
+        result = {};
       }
+
+      if (response.status === 429) {
+        const retryHeader = Number(response.headers.get('Retry-After'));
+        const retrySeconds =
+          Number(result?.retryAfter) ||
+          (Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : 900);
+        const waitText = formatWaitTime(retrySeconds, locale);
+        setStatus({
+          state: 'error',
+          message: t.statusRateLimit.replace('{waitTime}', waitText)
+        });
+        return;
+      }
+
+      if (!response.ok || !result.ok) {
+        throw new Error(result.error || t.statusErrorGeneric);
+      }
+
+      setStatus({
+        state: 'success',
+        message: t.statusSuccess
+      });
+      setFormData({ name: '', email: '', subject: '', message: '', botcheck: '' });
+      clearScreenshots();
     } catch (err) {
       setStatus({
         state: 'error',
@@ -173,7 +286,6 @@ export default function Epikoinonia() {
     : 'https://learnmaths.gr/epikoinonia';
   const homeUrl = locale === 'en' ? 'https://learnmaths.gr/en' : 'https://learnmaths.gr/';
 
-  // Schema.org: ContactPage & Person (E-E-A-T Author Schema)
   const contactSchema = [
     {
       "@type": "BreadcrumbList",
@@ -229,7 +341,7 @@ export default function Epikoinonia() {
     >
       <div className={`${LAYOUT.LESSON_CONTAINER} py-8 md:py-12 space-y-12`}>
         <div className="bg-white rounded-3xl p-6 md:p-12 shadow-sm border border-gray-100">
-          
+
           {/* Header Τίτλος */}
           <div className="text-center mb-10 md:mb-12">
             <h1 className="text-3xl sm:text-4xl font-black text-gray-900 mb-4">{t.headerTitle}</h1>
@@ -240,7 +352,7 @@ export default function Epikoinonia() {
 
           {/* Grid 2 Στηλών */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch w-full">
-            
+
             {/* ΑΡΙΣΤΕΡΗ ΠΛΕΥΡΑ: ΠΛΗΡΟΦΟΡΙΕΣ & ΣΤΟΙΧΕΙΑ ΔΗΜΙΟΥΡΓΟΥ (5 στήλες) */}
             <div className="lg:col-span-5 space-y-6 flex flex-col justify-between">
               <div className="bg-blue-50 rounded-2xl p-6 border border-blue-100 shadow-sm">
@@ -301,7 +413,7 @@ export default function Epikoinonia() {
                 </p>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
-                  
+
                   {/* Honeypot field */}
                   <div className="hidden" aria-hidden="true">
                     <label htmlFor="botcheck">{t.botcheckLabel}</label>
@@ -378,6 +490,53 @@ export default function Epikoinonia() {
                       placeholder={t.messagePlaceholder}
                       className="w-full p-3 rounded-xl border border-gray-300 focus:border-blue-600 focus:ring-1 focus:ring-blue-600 outline-none text-xs sm:text-sm bg-slate-50/50 focus:bg-white transition resize-none"
                     />
+                  </div>
+
+                  <div>
+                    <label htmlFor="screenshots" className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                      {toCleanUppercase(t.screenshotsLabel)}
+                    </label>
+                    <input
+                      key={fileInputKey}
+                      type="file"
+                      id="screenshots"
+                      name="screenshots"
+                      accept="image/*"
+                      multiple
+                      onChange={handleFilesChange}
+                      className="w-full p-2.5 rounded-xl border border-gray-300 text-xs sm:text-sm bg-slate-50/50 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
+                    />
+                    <p className="text-[11px] text-gray-500 mt-1">{t.screenshotsHelp}</p>
+
+                    {screenshots.length > 0 && (
+                      <ul className="mt-2.5 space-y-2">
+                        {screenshots.map((item, idx) => (
+                          <li
+                            key={item.id}
+                            className="flex items-center justify-between gap-3 text-xs bg-slate-50 border border-slate-200 rounded-xl p-2"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <img
+                                src={item.previewUrl}
+                                alt={locale === 'en' ? `Preview of ${item.file.name}` : `Προεπισκόπηση ${item.file.name}`}
+                                className="w-14 h-14 object-cover rounded-lg border border-slate-200 bg-white shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <p className="font-medium text-slate-800 truncate">{item.file.name}</p>
+                                <p className="text-[11px] text-slate-500">{formatBytes(item.file.size)}</p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveFile(idx)}
+                              className="text-rose-600 hover:text-rose-800 font-semibold shrink-0 px-2 py-1 cursor-pointer"
+                            >
+                              {t.removeFileLabel}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
 
                   {status.state !== 'idle' && (
