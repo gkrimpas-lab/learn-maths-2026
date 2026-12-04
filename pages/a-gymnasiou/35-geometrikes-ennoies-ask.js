@@ -4,18 +4,11 @@ import { useRouter } from 'next/router';
 import Layout from '../../components/Layout';
 
 // ============================================================================
-// HELPER ΓΙΑ ΚΑΤΑΚΟΡΥΦΗ ΚΛΑΣΜΑΤΙΚΗ ΜΟΡΦΗ ΣΕ HTML STRINGS
+// HELPER ΓΙΑ ΚΑΤΑΚΟΡΥΦΗ ΚΛΑΣΜΑΤΙΚΗ ΜΟΡΦΗ (inline-grid 3 γραμμών)
 // ============================================================================
-const fracHtml = (num, den, isNeg = false) => {
-  const numStr = String(num);
-  const denStr = String(den);
-  const hasMinus = numStr.startsWith('-') || denStr.startsWith('-') || isNeg;
-  const displayNum = numStr.replace(/^-/, '');
-  const displayDen = denStr.replace(/^-/, '');
-
-  return `<span class="inline-flex items-center gap-0.5 align-middle mx-0.5 sm:mx-1 font-mono text-[0.85em] sm:text-[0.9em] leading-none shrink-0 max-w-full">${
-    hasMinus ? '<span class="font-bold">－</span>' : ''
-  }<span class="inline-flex flex-col items-center justify-center leading-none text-center"><span class="pb-0.5 px-0.5 sm:px-1 border-b-2 border-current w-full text-center break-all">${displayNum}</span><span class="pt-0.5 px-0.5 sm:px-1 w-full text-center break-all">${displayDen}</span></span></span>`;
+const fracHtml = (num, den, small = false) => {
+  const sizeClass = small ? 'text-[0.8em]' : 'text-[0.86em]';
+  return `<span class="inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-0.5 font-mono leading-none ${sizeClass}"><span class="px-1 pb-0.5 leading-none">${num}</span><span aria-hidden="true" class="w-full h-[1.5px] bg-current my-[1px]"></span><span class="px-1 pt-0.5 leading-none">${den}</span></span>`;
 };
 
 // ============================================================================
@@ -31,8 +24,6 @@ function toCleanUppercase(str) {
     })
     .join('');
 }
-
-const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 
 const shuffleArray = (array) => {
   const arr = [...array];
@@ -60,9 +51,9 @@ const makeUniqueOptions = (correct, wrongCandidates) => {
 };
 
 // ============================================================================
-// ΣΥΓΚΕΝΤΡΩΤΙΚΟ ΛΕΞΙΚΟ UI (i18n)
+// ΣΥΓΚΕΝΤΡΩΤΙΚΟ ΑΝΤΙΚΕΙΜΕΝΟ I18N (el / en)
 // ============================================================================
-const DICTIONARY = {
+const I18N = {
   el: {
     pageTitle: "Ασκήσεις: Βασικές Γεωμετρικές Έννοιες | Α' Γυμνασίου",
     pageDesc:
@@ -115,7 +106,6 @@ const DICTIONARY = {
 // 12 ΘΕΜΑΤΙΚΕΣ ΔΕΞΑΜΕΝΕΣ ΕΡΩΤΗΣΕΩΝ (ΜΕ ΠΛΗΡΕΣ el / en)
 // ============================================================================
 
-// Θέση 1: Έννοιες Ευθείας, Ημιευθείας & Σημείου (MCQ)
 const POOL_1_BASIC_LINES = [
   (locale) => ({
     type: 'mcq',
@@ -457,9 +447,8 @@ const POOL_1_BASIC_LINES = [
   }),
 ];
 
-// Θέση 2: Υπολογισμός Μέσου Ευθύγραμμου Τμήματος (Input)
 const POOL_2_MIDPOINT_CALC = Array.from({ length: 10 }, (_, i) => (locale) => {
-  const ab = 8 + i * 2; // 8, 10, ..., 26
+  const ab = 8 + i * 2;
   const am = ab / 2;
   const numFmt = (n) => Number(n).toLocaleString(locale === 'el' ? 'el-GR' : 'en-US');
 
@@ -478,12 +467,12 @@ const POOL_2_MIDPOINT_CALC = Array.from({ length: 10 }, (_, i) => (locale) => {
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Δεδομένα: ΑΒ ＝ ${numFmt(ab)} cm, Μ μέσο του ΑΒ.
           </div>
-          <div class="inline-flex flex-wrap items-center gap-1 max-w-full">
-            <span>Επειδή το Μ είναι το μέσο, χωρίζει το ΑΒ σε δύο ίσα τμήματα: ΑΜ ＝ ΜΒ ＝ </span>
+          <div class="flex flex-wrap items-center gap-1.5 max-w-full">
+            <span>Επειδή το Μ είναι το μέσο, χωρίζει το ΑΒ σε δύο ίσα τμήματα: ΑΜ ＝ ΜΒ ＝</span>
             ${fracHtml('ΑΒ', 2)}
-            <span> ＝ </span>
+            <span>＝</span>
             ${fracHtml(ab, 2)}
-            <span> ＝ <strong>${numFmt(am)} cm</strong>.</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(am)} cm.</strong>
           </div>
         </div>
       `
@@ -492,21 +481,20 @@ const POOL_2_MIDPOINT_CALC = Array.from({ length: 10 }, (_, i) => (locale) => {
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Given: AB ＝ ${numFmt(ab)} cm, M is the midpoint of AB.
           </div>
-          <div class="inline-flex flex-wrap items-center gap-1 max-w-full">
-            <span>Since M is the midpoint: AM ＝ MB ＝ </span>
+          <div class="flex flex-wrap items-center gap-1.5 max-w-full">
+            <span>Since M is the midpoint: AM ＝ MB ＝</span>
             ${fracHtml('AB', 2)}
-            <span> ＝ </span>
+            <span>＝</span>
             ${fracHtml(ab, 2)}
-            <span> ＝ <strong>${numFmt(am)} cm</strong>.</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(am)} cm.</strong>
           </div>
         </div>
       `,
   };
 });
 
-// Θέση 3: Εύρεση Όλου του Τμήματος από το Μισό (Input)
 const POOL_3_FULL_FROM_MID = Array.from({ length: 10 }, (_, i) => (locale) => {
-  const am = 5 + i; // 5, 6, ..., 14
+  const am = 5 + i;
   const ab = 2 * am;
   const numFmt = (n) => Number(n).toLocaleString(locale === 'el' ? 'el-GR' : 'en-US');
 
@@ -525,8 +513,9 @@ const POOL_3_FULL_FROM_MID = Array.from({ length: 10 }, (_, i) => (locale) => {
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Δεδομένα: ΜΒ ＝ ${numFmt(am)} cm, Μ μέσο του ΑΒ.
           </div>
-          <div>
-            Ισχύει ΑΒ ＝ 2 · ΜΒ ➔ ΑΒ ＝ 2 · ${numFmt(am)} ＝ <strong>${numFmt(ab)} cm</strong>.
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>Ισχύει ΑΒ ＝ 2 · ΜΒ ➔ ΑΒ ＝ 2 · ${numFmt(am)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(ab)} cm.</strong>
           </div>
         </div>
       `
@@ -535,15 +524,15 @@ const POOL_3_FULL_FROM_MID = Array.from({ length: 10 }, (_, i) => (locale) => {
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Given: MB ＝ ${numFmt(am)} cm, M is the midpoint of AB.
           </div>
-          <div>
-            Hence AB ＝ 2 · MB ➔ AB ＝ 2 · ${numFmt(am)} ＝ <strong>${numFmt(ab)} cm</strong>.
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>Hence AB ＝ 2 · MB ➔ AB ＝ 2 · ${numFmt(am)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(ab)} cm.</strong>
           </div>
         </div>
       `,
   };
 });
 
-// Θέση 4: Απόσταση Σημείων σε Βαθμολογημένη Ευθεία (Input)
 const POOL_4_COORDINATE_DIST = Array.from({ length: 10 }, (_, i) => (locale) => {
   const a = 2 + (i % 4);
   const dist = 5 + ((i * 3) % 10);
@@ -565,8 +554,9 @@ const POOL_4_COORDINATE_DIST = Array.from({ length: 10 }, (_, i) => (locale) => 
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Θέσεις: Α(${numFmt(a)}), Β(${numFmt(b)}).
           </div>
-          <div>
-            Η απόσταση των δύο σημείων ισούται με τη διαφορά: ΑΒ ＝ ${numFmt(b)} － ${numFmt(a)} ＝ <strong>${numFmt(dist)} cm</strong>.
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>Η απόσταση των δύο σημείων ισούται με τη διαφορά: ΑΒ ＝ ${numFmt(b)} － ${numFmt(a)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(dist)} cm.</strong>
           </div>
         </div>
       `
@@ -575,15 +565,15 @@ const POOL_4_COORDINATE_DIST = Array.from({ length: 10 }, (_, i) => (locale) => 
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Positions: A(${numFmt(a)}), B(${numFmt(b)}).
           </div>
-          <div>
-            The distance between the two points is given by the difference: AB ＝ ${numFmt(b)} － ${numFmt(a)} ＝ <strong>${numFmt(dist)} cm</strong>.
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>The distance between the two points is given by the difference: AB ＝ ${numFmt(b)} － ${numFmt(a)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(dist)} cm.</strong>
           </div>
         </div>
       `,
   };
 });
 
-// Θέση 5: Διαδοχικά Συνευθειακά Τμήματα (Input)
 const POOL_5_COLLINEAR_SUM = Array.from({ length: 10 }, (_, i) => (locale) => {
   const ab = 4 + (i % 6);
   const bc = 3 + ((i * 2) % 6);
@@ -606,8 +596,9 @@ const POOL_5_COLLINEAR_SUM = Array.from({ length: 10 }, (_, i) => (locale) => {
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Συνευθειακά σημεία: Α, Β, Γ, Δ.
           </div>
-          <div>
-            Το συνολικό μήκος ισούται με το άθροισμα: ΑΔ ＝ ΑΒ ＋ ΒΓ ＋ ΓΔ ＝ ${numFmt(ab)} ＋ ${numFmt(bc)} ＋ ${numFmt(cd)} ＝ <strong>${numFmt(total)} cm</strong>.
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>Το συνολικό μήκος ισούται με το άθροισμα: ΑΔ ＝ ΑΒ ＋ ΒΓ ＋ ΓΔ ＝ ${numFmt(ab)} ＋ ${numFmt(bc)} ＋ ${numFmt(cd)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(total)} cm.</strong>
           </div>
         </div>
       `
@@ -616,15 +607,15 @@ const POOL_5_COLLINEAR_SUM = Array.from({ length: 10 }, (_, i) => (locale) => {
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Collinear points: A, B, C, D.
           </div>
-          <div>
-            The total length is the sum of consecutive segments: AD ＝ AB ＋ BC ＋ CD ＝ ${numFmt(ab)} ＋ ${numFmt(bc)} ＋ ${numFmt(cd)} ＝ <strong>${numFmt(total)} cm</strong>.
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>The total length is the sum of consecutive segments: AD ＝ AB ＋ BC ＋ CD ＝ ${numFmt(ab)} ＋ ${numFmt(bc)} ＋ ${numFmt(cd)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(total)} cm.</strong>
           </div>
         </div>
       `,
   };
 });
 
-// Θέση 6: Μήκος Ανοιχτής Τεθλασμένης Γραμμής (Input)
 const POOL_6_POLYLINE_LEN = Array.from({ length: 10 }, (_, i) => (locale) => {
   const s1 = 3 + (i % 5);
   const s2 = 4 + ((i * 2) % 5);
@@ -647,8 +638,9 @@ const POOL_6_POLYLINE_LEN = Array.from({ length: 10 }, (_, i) => (locale) => {
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Τεθλασμένη γραμμή ΑΒΓΔ:
           </div>
-          <div>
-            Μήκος τεθλασμένης L ＝ ΑΒ ＋ ΒΓ ＋ ΓΔ ＝ ${numFmt(s1)} ＋ ${numFmt(s2)} ＋ ${numFmt(s3)} ＝ <strong>${numFmt(sum)} m</strong>.
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>Μήκος τεθλασμένης L ＝ ΑΒ ＋ ΒΓ ＋ ΓΔ ＝ ${numFmt(s1)} ＋ ${numFmt(s2)} ＋ ${numFmt(s3)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(sum)} m.</strong>
           </div>
         </div>
       `
@@ -657,15 +649,15 @@ const POOL_6_POLYLINE_LEN = Array.from({ length: 10 }, (_, i) => (locale) => {
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Polygonal chain ABCD:
           </div>
-          <div>
-            Total path length L ＝ AB ＋ BC ＋ CD ＝ ${numFmt(s1)} ＋ ${numFmt(s2)} ＋ ${numFmt(s3)} ＝ <strong>${numFmt(sum)} m</strong>.
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>Total path length L ＝ AB ＋ BC ＋ CD ＝ ${numFmt(s1)} ＋ ${numFmt(s2)} ＋ ${numFmt(s3)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(sum)} m.</strong>
           </div>
         </div>
       `,
   };
 });
 
-// Θέση 7: Σύγκριση Τεθλασμένης με Ευθύγραμμο Τμήμα (MCQ)
 const POOL_7_SHORTEST_PATH_MCQ = [
   (locale) => ({
     type: 'mcq',
@@ -712,10 +704,8 @@ const POOL_7_SHORTEST_PATH_MCQ = [
         ? 'Μια τεθλασμένη γραμμή ΑΒΓΔ έχει συνολικό μήκος 18 cm. Ποιο από τα παρακάτω <strong>μπορεί</strong> να είναι το μήκος του ευθύγραμμου τμήματος ΑΔ;'
         : 'A polygonal chain ABCD has a total length of 18 cm. Which of the following <strong>could</strong> be the length of the straight line segment AD?',
     options: makeUniqueOptions(
-      locale === 'el' ? '15 cm' : '15 cm',
-      locale === 'el'
-        ? ['18 cm', '21 cm', '24 cm']
-        : ['18 cm', '21 cm', '24 cm']
+      '15 cm',
+      ['18 cm', '21 cm', '24 cm']
     ),
     correctAnswer: '15 cm',
     solution:
@@ -822,7 +812,6 @@ const POOL_7_SHORTEST_PATH_MCQ = [
   }),
 ];
 
-// Θέση 8: Σύνθετος Υπολογισμός με Μέσα Τμημάτων (Input)
 const POOL_8_DOUBLE_MIDPOINT = Array.from({ length: 10 }, (_, i) => (locale) => {
   const ab = 8 + i * 2;
   const bc = 12 + i * 2;
@@ -846,18 +835,19 @@ const POOL_8_DOUBLE_MIDPOINT = Array.from({ length: 10 }, (_, i) => (locale) => 
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Δεδομένα: ΑΒ ＝ ${numFmt(ab)} cm, ΒΓ ＝ ${numFmt(bc)} cm.
           </div>
-          <div class="inline-flex flex-wrap items-center gap-1 max-w-full">
-            <span>1. Το Μ₁ είναι μέσο του ΑΒ, άρα Μ₁Β ＝ </span>
+          <div class="flex flex-wrap items-center gap-1.5 max-w-full">
+            <span>1. Το Μ₁ είναι μέσο του ΑΒ, άρα Μ₁Β ＝</span>
             ${fracHtml(ab, 2)}
-            <span> ＝ ${numFmt(m1b)} cm.</span>
+            <span class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(m1b)} cm.</span>
           </div>
-          <div class="inline-flex flex-wrap items-center gap-1 max-w-full">
-            <span>2. Το Μ₂ είναι μέσο του ΒΓ, άρα ΒΜ₂ ＝ </span>
+          <div class="flex flex-wrap items-center gap-1.5 max-w-full">
+            <span>2. Το Μ₂ είναι μέσο του ΒΓ, άρα ΒΜ₂ ＝</span>
             ${fracHtml(bc, 2)}
-            <span> ＝ ${numFmt(bm2)} cm.</span>
+            <span class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(bm2)} cm.</span>
           </div>
-          <div>
-            3. Απόσταση Μ₁Μ₂ ＝ Μ₁Β ＋ ΒΜ₂ ＝ ${numFmt(m1b)} ＋ ${numFmt(bm2)} ＝ <strong>${numFmt(m1m2)} cm</strong>.
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>3. Απόσταση Μ₁Μ₂ ＝ Μ₁Β ＋ ΒΜ₂ ＝ ${numFmt(m1b)} ＋ ${numFmt(bm2)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(m1m2)} cm.</strong>
           </div>
         </div>
       `
@@ -866,25 +856,25 @@ const POOL_8_DOUBLE_MIDPOINT = Array.from({ length: 10 }, (_, i) => (locale) => 
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Given: AB ＝ ${numFmt(ab)} cm, BC ＝ ${numFmt(bc)} cm.
           </div>
-          <div class="inline-flex flex-wrap items-center gap-1 max-w-full">
-            <span>1. M₁ is midpoint of AB: M₁B ＝ </span>
+          <div class="flex flex-wrap items-center gap-1.5 max-w-full">
+            <span>1. M₁ is midpoint of AB: M₁B ＝</span>
             ${fracHtml(ab, 2)}
-            <span> ＝ ${numFmt(m1b)} cm.</span>
+            <span class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(m1b)} cm.</span>
           </div>
-          <div class="inline-flex flex-wrap items-center gap-1 max-w-full">
-            <span>2. M₂ is midpoint of BC: BM₂ ＝ </span>
+          <div class="flex flex-wrap items-center gap-1.5 max-w-full">
+            <span>2. M₂ is midpoint of BC: BM₂ ＝</span>
             ${fracHtml(bc, 2)}
-            <span> ＝ ${numFmt(bm2)} cm.</span>
+            <span class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(bm2)} cm.</span>
           </div>
-          <div>
-            3. Distance M₁M₂ ＝ M₁B ＋ BM₂ ＝ ${numFmt(m1b)} ＋ ${numFmt(bm2)} ＝ <strong>${numFmt(m1m2)} cm</strong>.
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>3. Distance M₁M₂ ＝ M₁B ＋ BM₂ ＝ ${numFmt(m1b)} ＋ ${numFmt(bm2)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(m1m2)} cm.</strong>
           </div>
         </div>
       `,
   };
 });
 
-// Θέση 9: Σύγκριση Ευθυγράμμων Τμημάτων (MCQ)
 const POOL_9_COMPARISON_MCQ = Array.from({ length: 10 }, (_, i) => (locale) => {
   const len1 = 8 + (i % 5);
   const diff = 1 + (i % 4);
@@ -941,7 +931,6 @@ const POOL_9_COMPARISON_MCQ = Array.from({ length: 10 }, (_, i) => (locale) => {
   };
 });
 
-// Θέση 10: Εύρεση Τμήματος με Αφαίρεση (Input)
 const POOL_10_SUBTRACTION = Array.from({ length: 10 }, (_, i) => (locale) => {
   const ac = 18 + i * 2;
   const ab = 6 + ((i * 2) % 7);
@@ -963,8 +952,9 @@ const POOL_10_SUBTRACTION = Array.from({ length: 10 }, (_, i) => (locale) => {
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Δεδομένα: ΑΓ ＝ ${numFmt(ac)} cm, ΑΒ ＝ ${numFmt(ab)} cm.
           </div>
-          <div>
-            Επειδή το Β είναι ανάμεσα στα Α και Γ: ΒΓ ＝ ΑΓ － ΑΒ ＝ ${numFmt(ac)} － ${numFmt(ab)} ＝ <strong>${numFmt(bc)} cm</strong>.
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>Επειδή το Β είναι ανάμεσα στα Α και Γ: ΒΓ ＝ ΑΓ － ΑΒ ＝ ${numFmt(ac)} － ${numFmt(ab)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(bc)} cm.</strong>
           </div>
         </div>
       `
@@ -973,15 +963,15 @@ const POOL_10_SUBTRACTION = Array.from({ length: 10 }, (_, i) => (locale) => {
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Given: AC ＝ ${numFmt(ac)} cm, AB ＝ ${numFmt(ab)} cm.
           </div>
-          <div>
-            Since B lies between A and C: BC ＝ AC － AB ＝ ${numFmt(ac)} － ${numFmt(ab)} ＝ <strong>${numFmt(bc)} cm</strong>.
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>Since B lies between A and C: BC ＝ AC － AB ＝ ${numFmt(ac)} － ${numFmt(ab)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(bc)} cm.</strong>
           </div>
         </div>
       `,
   };
 });
 
-// Θέση 11: Ρεαλιστικό Πρόβλημα Αυτοκινητοδρόμου & Μέσου (Input)
 const POOL_11_REAL_PROBLEM_HIGHWAY = Array.from({ length: 10 }, (_, i) => (locale) => {
   const ab = 60 + i * 4;
   const bc = 40 + i * 2;
@@ -1005,14 +995,18 @@ const POOL_11_REAL_PROBLEM_HIGHWAY = Array.from({ length: 10 }, (_, i) => (local
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Αρχικά δεδομένα: ΑΒ ＝ ${numFmt(ab)} km, ΒΓ ＝ ${numFmt(bc)} km.
           </div>
-          <div>1. Συνολική απόσταση ΑΓ: ΑΓ ＝ ${numFmt(ab)} ＋ ${numFmt(bc)} ＝ ${numFmt(total)} km.</div>
-          <div class="inline-flex flex-wrap items-center gap-1 max-w-full">
-            <span>2. Το Μ είναι μέσο του ΑΓ: ΑΜ ＝ </span>
-            ${fracHtml(total, 2)}
-            <span> ＝ ${numFmt(am)} km.</span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>1. Συνολική απόσταση ΑΓ: ΑΓ ＝ ${numFmt(ab)} ＋ ${numFmt(bc)}</span>
+            <span class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(total)} km.</span>
           </div>
-          <div>
-            3. Απόσταση από την πόλη Β: ΜΒ ＝ |ΑΒ － ΑΜ| ＝ ${numFmt(ab)} － ${numFmt(am)} ＝ <strong>${numFmt(mb)} km</strong>.
+          <div class="flex flex-wrap items-center gap-1.5 max-w-full">
+            <span>2. Το Μ είναι μέσο του ΑΓ: ΑΜ ＝</span>
+            ${fracHtml(total, 2)}
+            <span class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(am)} km.</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>3. Απόσταση από την πόλη Β: ΜΒ ＝ |ΑΒ － ΑΜ| ＝ ${numFmt(ab)} － ${numFmt(am)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(mb)} km.</strong>
           </div>
         </div>
       `
@@ -1021,21 +1015,24 @@ const POOL_11_REAL_PROBLEM_HIGHWAY = Array.from({ length: 10 }, (_, i) => (local
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Initial data: AB ＝ ${numFmt(ab)} km, BC ＝ ${numFmt(bc)} km.
           </div>
-          <div>1. Total distance AC: AC ＝ ${numFmt(ab)} ＋ ${numFmt(bc)} ＝ ${numFmt(total)} km.</div>
-          <div class="inline-flex flex-wrap items-center gap-1 max-w-full">
-            <span>2. M is midpoint of AC: AM ＝ </span>
-            ${fracHtml(total, 2)}
-            <span> ＝ ${numFmt(am)} km.</span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>1. Total distance AC: AC ＝ ${numFmt(ab)} ＋ ${numFmt(bc)}</span>
+            <span class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(total)} km.</span>
           </div>
-          <div>
-            3. Distance from city B: MB ＝ |AB － AM| ＝ ${numFmt(ab)} － ${numFmt(am)} ＝ <strong>${numFmt(mb)} km</strong>.
+          <div class="flex flex-wrap items-center gap-1.5 max-w-full">
+            <span>2. M is midpoint of AC: AM ＝</span>
+            ${fracHtml(total, 2)}
+            <span class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(am)} km.</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>3. Distance from city B: MB ＝ |AB － AM| ＝ ${numFmt(ab)} － ${numFmt(am)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(mb)} km.</strong>
           </div>
         </div>
       `,
   };
 });
 
-// Θέση 12: Ρεαλιστικό Πρόβλημα Περιμέτρου & Κόστους Τεθλασμένης (Input)
 const POOL_12_REAL_PROBLEM_FENCE = Array.from({ length: 10 }, (_, i) => (locale) => {
   const s1 = 12 + (i % 8);
   const s2 = 15 + ((i * 2) % 9);
@@ -1060,9 +1057,13 @@ const POOL_12_REAL_PROBLEM_FENCE = Array.from({ length: 10 }, (_, i) => (locale)
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Διαστάσεις: ${numFmt(s1)} m, ${numFmt(s2)} m, ${numFmt(s3)} m με κόστος ${numFmt(costPerM)} €/m.
           </div>
-          <div>1. Συνολικό μήκος τεθλασμένης: L ＝ ${numFmt(s1)} ＋ ${numFmt(s2)} ＋ ${numFmt(s3)} ＝ ${numFmt(totalM)} μέτρα.</div>
-          <div>
-            2. Συνολικό κόστος περίφραξης: ${numFmt(totalM)} · ${numFmt(costPerM)} ＝ <strong>${numFmt(totalCost)} €</strong>.
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>1. Συνολικό μήκος τεθλασμένης: L ＝ ${numFmt(s1)} ＋ ${numFmt(s2)} ＋ ${numFmt(s3)}</span>
+            <span class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(totalM)} μέτρα.</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>2. Συνολικό κόστος περίφραξης: ${numFmt(totalM)} · ${numFmt(costPerM)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(totalCost)} €.</strong>
           </div>
         </div>
       `
@@ -1071,16 +1072,19 @@ const POOL_12_REAL_PROBLEM_FENCE = Array.from({ length: 10 }, (_, i) => (locale)
           <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
             Dimensions: ${numFmt(s1)} m, ${numFmt(s2)} m, ${numFmt(s3)} m at ${numFmt(costPerM)} €/m.
           </div>
-          <div>1. Total boundary length: L ＝ ${numFmt(s1)} ＋ ${numFmt(s2)} ＋ ${numFmt(s3)} ＝ ${numFmt(totalM)} meters.</div>
-          <div>
-            2. Total fencing cost: ${numFmt(totalM)} · ${numFmt(costPerM)} ＝ <strong>${numFmt(totalCost)} €</strong>.
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>1. Total boundary length: L ＝ ${numFmt(s1)} ＋ ${numFmt(s2)} ＋ ${numFmt(s3)}</span>
+            <span class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(totalM)} meters.</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span>2. Total fencing cost: ${numFmt(totalM)} · ${numFmt(costPerM)}</span>
+            <strong class="inline-flex items-center gap-1.5 whitespace-nowrap">＝ ${numFmt(totalCost)} €.</strong>
           </div>
         </div>
       `,
   };
 });
 
-// Συγκέντρωση των 12 δεξαμενών
 const POOLS = [
   POOL_1_BASIC_LINES,
   POOL_2_MIDPOINT_CALC,
@@ -1098,15 +1102,14 @@ const POOLS = [
 
 export default function GeometrikesEnnoiesAsk() {
   const router = useRouter();
-  const locale = router?.locale || 'el';
-  const t = DICTIONARY[locale] || DICTIONARY.el;
+  const locale = router?.locale === 'en' ? 'en' : 'el';
+  const t = I18N[locale] || I18N.el;
 
   const [questions, setQuestions] = useState([]);
   const [userAnswers, setUserAnswers] = useState({});
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [score, setScore] = useState(0);
 
-  // Παραγωγή των 12 ασκήσεων (διατήρηση ακριβώς των 12 ερωτήσεων του αρχικού αρχείου)
   const generateQuestions = () => {
     const selected = POOLS.map((pool, idx) => {
       const randomGen = pool[Math.floor(Math.random() * pool.length)];
@@ -1197,6 +1200,7 @@ export default function GeometrikesEnnoiesAsk() {
       actionButton={
         <Link
           href="/a-gymnasiou/35-geometrikes-ennoies"
+          locale={locale}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm transition-all shadow-md shrink-0"
         >
           <span>📖</span>
@@ -1204,7 +1208,7 @@ export default function GeometrikesEnnoiesAsk() {
         </Link>
       }
     >
-      <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 py-6 pb-32 sm:pb-36 space-y-8 overflow-x-hidden box-border">
+      <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 4k:px-24 py-6 pb-32 sm:pb-36 space-y-8 overflow-x-hidden box-border">
         {/* Banner Header */}
         <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-indigo-800 text-white p-5 sm:p-10 shadow-xl border border-indigo-700/50 min-w-0">
           <div className="max-w-4xl space-y-3 min-w-0">

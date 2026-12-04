@@ -4,37 +4,6 @@ import { useRouter } from 'next/router';
 import Layout from '../../components/Layout';
 
 // ============================================================================
-// ΕΠΑΝΑΧΡΗΣΙΜΟΠΟΙΗΣΙΜΟ COMPONENT ΚΛΑΣΜΑΤΟΣ (Πρόσημο πάντα μπροστά από τη γραμμή)
-// ============================================================================
-function Frac({ num, den, isNeg = false, className = '' }) {
-  const numStr = String(num);
-  const denStr = String(den);
-  const hasMinus = numStr.startsWith('-') || denStr.startsWith('-') || isNeg;
-
-  const displayNum = numStr.replace(/^-/, '');
-  const displayDen = denStr.replace(/^-/, '');
-
-  return (
-    <span
-      className={`inline-flex items-center gap-0.5 align-middle mx-0.5 sm:mx-1 font-mono text-[0.85em] sm:text-[0.9em] leading-none shrink-0 max-w-full ${className}`}
-    >
-      {hasMinus && <span className="font-bold">－</span>}
-      <span className="inline-flex flex-col items-center justify-center leading-none text-center">
-        <span
-          className="pb-0.5 px-1 sm:px-1.5 border-b-2 w-full text-center break-all"
-          style={{ borderColor: 'currentColor' }}
-        >
-          {displayNum}
-        </span>
-        <span className="pt-0.5 px-1 sm:px-1.5 w-full text-center break-all">
-          {displayDen}
-        </span>
-      </span>
-    </span>
-  );
-}
-
-// ============================================================================
 // ΚΑΘΑΡΙΣΜΟΣ ΤΟΝΩΝ ΓΙΑ ΚΕΦΑΛΑΙΑ (Διατηρείται μόνο το Α')
 // ============================================================================
 function toCleanUppercase(str) {
@@ -49,9 +18,28 @@ function toCleanUppercase(str) {
 }
 
 // ============================================================================
-// ΣΥΓΚΕΝΤΡΩΤΙΚΟ ΛΕΞΙΚΟ i18n
+// ΕΠΑΝΑΧΡΗΣΙΜΟΠΟΙΗΣΙΜΟ COMPONENT ΚΛΑΣΜΑΤΟΣ (inline-grid 3 γραμμών)
 // ============================================================================
-const DICTIONARY = {
+function Frac({ num, den, small = false, className = '' }) {
+  const sizeClass = small ? 'text-[0.8em]' : 'text-[0.86em]';
+  return (
+    <span
+      className={`inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-0.5 font-mono leading-none ${sizeClass} ${className}`}
+    >
+      <span className="px-1 pb-0.5 leading-none">{num}</span>
+      <span
+        aria-hidden="true"
+        className="w-full h-[1.5px] bg-current my-[1px]"
+      />
+      <span className="px-1 pt-0.5 leading-none">{den}</span>
+    </span>
+  );
+}
+
+// ============================================================================
+// ΣΥΓΚΕΝΤΡΩΤΙΚΟ ΑΝΤΙΚΕΙΜΕΝΟ I18N (el / en)
+// ============================================================================
+const I18N = {
   el: {
     pageTitle: "Βασικές Γεωμετρικές Έννοιες | Α' Γυμνασίου",
     pageDesc:
@@ -93,6 +81,7 @@ const DICTIONARY = {
     lab1Title:
       '🛠️ Εργαστήριο 1: Πάτησε σε κάθε έννοια για να τη δεις να ζωντανεύει πάνω στο Επίπεδο π',
     lab1VisualHeader: 'ΟΠΤΙΚΟΠΟΙΗΣΗ ΣΤΟ ΕΠΙΠΕΔΟ π',
+    svgLab1Aria: 'Διαδραστικό διάγραμμα βασικών γεωμετρικών εννοιών στο επίπεδο π',
     btnPoint: '1. ΣΗΜΕΙΑ (Α, Ο, Β)',
     btnPointDesc: 'Συνευθειακά σημεία',
     btnLine: '2. ΕΥΘΕΙΑ (ε ή ΑΒ)',
@@ -154,8 +143,9 @@ const DICTIONARY = {
     lblPosB: 'ΘΕΣΗ Β (cm)',
     lblLenCD: 'ΜΗΚΟΣ ΓΔ (cm)',
     calcDistAB: 'Απόσταση ΑΒ:',
-    calcMidM: 'Μέσο Μ: Χωρίζει το ΑΒ σε ΑΜ ＝ ΜΒ ＝ ',
+    calcMidM: 'Μέσο Μ: Χωρίζει το ΑΒ σε ΑΜ ＝ ΜΒ ＝',
     lab2VisualHeader: 'ΒΑΘΜΟΝΟΜΗΜΕΝΟΣ ΧΑΡΑΚΑΣ & ΣΥΓΚΡΙΣΗ',
+    svgLab2Aria: 'Βαθμονομημένος χάρακας με μέσο τμήματος Μ και σύγκριση τμημάτων ΑΒ και ΓΔ',
     compEqual: 'ΑΒ ＝ ΓΔ (ΙΣΑ ΤΜΗΜΑΤΑ)',
     compGreater: 'ΑΒ ＞ ΓΔ (ΑΒ ΜΕΓΑΛΥΤΕΡΟ)',
     compLess: 'ΑΒ ＜ ΓΔ (ΑΒ ΜΙΚΡΟΤΕΡΟ)',
@@ -194,12 +184,12 @@ const DICTIONARY = {
     lblSegCD: 'ΓΔ (m)',
     totalPolyLabel: 'Συνολικό μήκος διαδοχικών τμημάτων:',
     lab3VisualHeader: 'ΜΟΡΦΗ ΓΡΑΜΜΗΣ (ΔΥΝΑΜΙΚΗ ΚΛΙΜΑΚΑ)',
+    svgLab3Aria: 'Δυναμική απεικόνιση διαδοχικών τμημάτων και τεθλασμένης γραμμής',
     totalLengthBadge: 'ΜΗΚΟΣ:',
     triangleCannotClose:
       '⚠️ Τα τμήματα δεν μπορούν να κλείσουν σε τρίγωνο!',
     triangleInequalityDesc:
       'Το μεγαλύτερο τμήμα πρέπει να είναι αυστηρά μικρότερο από το άθροισμα των δύο άλλων.',
-    shortestApprox: 'ΑΔ ≈ ',
     infoOpenPoly:
       'Ανοιχτή Τεθλασμένη Γραμμή ΑΒΓΔ: Τα τμήματα ΑΒ, ΒΓ και ΓΔ μεταβάλλονται ζωντανά στο σχήμα! Τα σημεία Α, Β, Γ, Δ λέγονται κορυφές και τα ΑΒ, ΒΓ, ΓΔ πλευρές της τεθλασμένης.',
     infoClosedPolySuccess:
@@ -218,17 +208,18 @@ const DICTIONARY = {
     prob1Desc:
       'Πάνω σε έναν ευθύγραμμο αυτοκινητόδρομο βρίσκονται με τη σειρά οι πόλεις Α, Β και Γ. Η απόσταση ΑΒ είναι 80 km και η ΒΓ είναι 40 km. Αν στο μέσο Μ της συνολικής διαδρομής ΑΓ κατασκευαστεί ένας σταθμός ανεφοδιασμού, πόσο απέχει ο σταθμός Μ από την πόλη Β;',
     solTitle: 'Αναλυτική Λύση:',
-    prob1Step1: '1. Συνολική απόσταση: ΑΓ ＝ ΑΒ ＋ ΒΓ ＝ 80 ＋ 40 ＝ ',
-    prob1Step2Lead: '2. Επειδή το Μ είναι το μέσο του ΑΓ: ΑΜ ＝ ',
-    prob1Step3: '3. Απόσταση από την πόλη Β: ΜΒ ＝ ΑΒ － ΑΜ ＝ 80 － 60 ＝ 20 km.',
+    prob1Step1Lead: '1. Συνολική απόσταση: ΑΓ ＝ ΑΒ ＋ ΒΓ ＝ 80 ＋ 40',
+    prob1Step2Lead: '2. Επειδή το Μ είναι το μέσο του ΑΓ: ΑΜ ＝',
+    prob1Step2Res: '＝ 60 km.',
+    prob1Step3Lead: '3. Απόσταση από την πόλη Β: ΜΒ ＝ ΑΒ － ΑΜ ＝ 80 － 60',
 
     prob2Badge: 'ΠΡΟΒΛΗΜΑ 2: ΤΕΘΛΑΣΜΕΝΗ VS ΕΥΘΥΓΡΑΜΜΟ ΤΜΗΜΑ',
     prob2Title: 'Εξοικονόμηση Καλωδίου Οπτικής Ίνας',
     prob2Desc:
       'Για να συνδεθεί το κτίριο Α με το κτίριο Δ, μια εταιρεία μπορεί είτε να ακολουθήσει την τεθλασμένη διαδρομή των δρόμων ΑΒ ＝ 120 m, ΒΓ ＝ 90 m, ΓΔ ＝ 140 m, είτε να περάσει απευθείας υπόγειο καλώδιο κατά μήκος του ευθύγραμμου τμήματος ΑΔ ＝ 260 m. Αν κάθε μέτρο καλωδίου κοστίζει 8 €, πόσα ευρώ εξοικονομεί με την απευθείας σύνδεση;',
-    prob2Step1: '1. Μήκος τεθλασμένης: L ＝ 120 ＋ 90 ＋ 140 ＝ ',
-    prob2Step2: '2. Μήκος που εξοικονομείται: 350 － 260 ＝ ',
-    prob2Step3: '3. Οικονομικό όφελος: 90 · 8 ＝ 720 €.',
+    prob2Step1Lead: '1. Μήκος τεθλασμένης: L ＝ 120 ＋ 90 ＋ 140',
+    prob2Step2Lead: '2. Μήκος που εξοικονομείται: 350 － 260',
+    prob2Step3Lead: '3. Οικονομικό όφελος: 90 · 8',
   },
   en: {
     pageTitle: 'Basic Geometric Concepts | Grade 7',
@@ -271,6 +262,7 @@ const DICTIONARY = {
     lab1Title:
       '🛠️ Lab 1: Click any concept to see it come to life on Plane π',
     lab1VisualHeader: 'VISUALIZATION ON PLANE π',
+    svgLab1Aria: 'Interactive diagram of basic geometric concepts on plane π',
     btnPoint: '1. POINTS (A, O, B)',
     btnPointDesc: 'Collinear points',
     btnLine: '2. LINE (l or AB)',
@@ -332,8 +324,9 @@ const DICTIONARY = {
     lblPosB: 'POSITION B (cm)',
     lblLenCD: 'LENGTH CD (cm)',
     calcDistAB: 'Distance AB:',
-    calcMidM: 'Midpoint M: Divides AB into AM ＝ MB ＝ ',
+    calcMidM: 'Midpoint M: Divides AB into AM ＝ MB ＝',
     lab2VisualHeader: 'GRADUATED RULER & COMPARISON',
+    svgLab2Aria: 'Graduated ruler showing midpoint M and comparison between segments AB and CD',
     compEqual: 'AB ＝ CD (CONGRUENT SEGMENTS)',
     compGreater: 'AB ＞ CD (AB IS LONGER)',
     compLess: 'AB ＜ CD (AB IS SHORTER)',
@@ -372,12 +365,12 @@ const DICTIONARY = {
     lblSegCD: 'CD (m)',
     totalPolyLabel: 'Total length of consecutive segments:',
     lab3VisualHeader: 'SHAPE VISUALIZATION (DYNAMIC SCALE)',
+    svgLab3Aria: 'Dynamic visualization of consecutive segments and polygonal path',
     totalLengthBadge: 'LENGTH:',
     triangleCannotClose:
       '⚠️ These segments cannot form a closed triangle!',
     triangleInequalityDesc:
       'The longest segment must be strictly smaller than the sum of the other two sides.',
-    shortestApprox: 'AD ≈ ',
     infoOpenPoly:
       'Open Polygonal Path ABCD: Segments AB, BC, and CD update in real-time! Points A, B, C, D are called vertices, and segments AB, BC, CD are the sides.',
     infoClosedPolySuccess:
@@ -396,24 +389,25 @@ const DICTIONARY = {
     prob1Desc:
       'Along a straight highway lie cities A, B, and C in order. The distance AB is 80 km and BC is 40 km. If a refueling station M is built at the midpoint of route AC, what is the distance between station M and city B?',
     solTitle: 'Step-by-Step Solution:',
-    prob1Step1: '1. Total distance: AC ＝ AB ＋ BC ＝ 80 ＋ 40 ＝ ',
-    prob1Step2Lead: '2. Because M is the midpoint of AC: AM ＝ ',
-    prob1Step3: '3. Distance from city B: MB ＝ AB － AM ＝ 80 － 60 ＝ 20 km.',
+    prob1Step1Lead: '1. Total distance: AC ＝ AB ＋ BC ＝ 80 ＋ 40',
+    prob1Step2Lead: '2. Because M is the midpoint of AC: AM ＝',
+    prob1Step2Res: '＝ 60 km.',
+    prob1Step3Lead: '3. Distance from city B: MB ＝ AB － AM ＝ 80 － 60',
 
     prob2Badge: 'PROBLEM 2: POLYGONAL PATH VS DIRECT SEGMENT',
     prob2Title: 'Fiber Optic Cable Savings',
     prob2Desc:
       'To connect building A with building D, a company can either follow city streets along an open path AB ＝ 120 m, BC ＝ 90 m, CD ＝ 140 m, or lay direct underground cable along segment AD ＝ 260 m. If cable costs 8 € per meter, how much money is saved by choosing the direct route?',
-    prob2Step1: '1. Polygonal path length: L ＝ 120 ＋ 90 ＋ 140 ＝ ',
-    prob2Step2: '2. Length saved: 350 － 260 ＝ ',
-    prob2Step3: '3. Total cost savings: 90 · 8 ＝ 720 €.',
+    prob2Step1Lead: '1. Polygonal path length: L ＝ 120 ＋ 90 ＋ 140',
+    prob2Step2Lead: '2. Length saved: 350 － 260',
+    prob2Step3Lead: '3. Total cost savings: 90 · 8',
   },
 };
 
 export default function GeometrikesEnnoiesTheoria() {
   const router = useRouter();
-  const locale = router?.locale || 'el';
-  const t = DICTIONARY[locale] || DICTIONARY.el;
+  const locale = router?.locale === 'en' ? 'en' : 'el';
+  const t = I18N[locale] || I18N.el;
 
   const formatNumber = (num) => {
     return Number(num).toLocaleString(locale === 'el' ? 'el-GR' : 'en-US');
@@ -435,9 +429,9 @@ export default function GeometrikesEnnoiesTheoria() {
   // STATE ΕΡΓΑΣΤΗΡΙΟΥ 3: Διαδοχικά Τμήματα & Τεθλασμένες Γραμμές
   // --------------------------------------------------------------------------
   const [polyMode, setPolyMode] = useState('openPoly');
-  const [seg1, setSeg1] = useState(5); // Μήκος ΑΒ
-  const [seg2, setSeg2] = useState(4); // Μήκος ΒΓ
-  const [seg3, setSeg3] = useState(6); // Μήκος ΓΔ
+  const [seg1, setSeg1] = useState(5);
+  const [seg2, setSeg2] = useState(4);
+  const [seg3, setSeg3] = useState(6);
 
   const handleStep = (setter, val, min, max, e) => {
     if (e) {
@@ -578,6 +572,7 @@ export default function GeometrikesEnnoiesTheoria() {
       actionButton={
         <Link
           href="/a-gymnasiou/35-geometrikes-ennoies-ask"
+          locale={locale}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-sm sm:text-base transition-all shadow-md shrink-0"
         >
           <span>🎯</span>
@@ -585,9 +580,9 @@ export default function GeometrikesEnnoiesTheoria() {
         </Link>
       }
     >
-      <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 py-6 sm:py-10 space-y-10 sm:space-y-16 overflow-x-hidden box-border">
+      <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 4k:px-24 py-6 sm:py-10 space-y-10 sm:space-y-16 overflow-x-hidden box-border">
         {/* Banner Header */}
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-indigo-800 text-white p-5 sm:p-10 lg:p-14 shadow-xl border border-indigo-700/50">
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-indigo-800 text-white p-5 sm:p-10 lg:p-14 shadow-xl border border-indigo-700/50 min-w-0">
           <div className="max-w-4xl space-y-4 min-w-0">
             <span className="inline-block px-3 py-1 rounded-full text-xs sm:text-sm font-bold tracking-wider bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 break-words [overflow-wrap:anywhere]">
               {toCleanUppercase(t.bannerBadge)}
@@ -602,15 +597,15 @@ export default function GeometrikesEnnoiesTheoria() {
         </section>
 
         {/* ====================================================================
-            1. ΣΗΜΕΙΟ, ΕΥΘΕΙΑ, ΗΜΙΕΥΘΕΙΑ, ΕΥΘΥΓΡΑΜΜΟ ΤΜΗΜΑ & ΕΠΙΠΕΔΟ + ΕΡΓΑΣΤΗΡΙΟ 1
+1. ΣΗΜΕΙΟ, ΕΥΘΕΙΑ, ΗΜΙΕΥΘΕΙΑ, ΕΥΘΥΓΡΑΜΜΟ ΤΜΗΜΑ & ΕΠΙΠΕΔΟ + ΕΡΓΑΣΤΗΡΙΟ 1
            ==================================================================== */}
         <section className="bg-white rounded-3xl p-4 sm:p-8 lg:p-10 shadow-sm border border-slate-200/80 space-y-8 min-w-0 overflow-hidden">
-          <div className="border-b border-slate-100 pb-4">
+          <div className="border-b border-slate-100 pb-4 min-w-0">
             <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900 flex items-center gap-3 break-words [overflow-wrap:anywhere]">
               <span className="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 text-indigo-600 font-extrabold text-base sm:text-lg shrink-0">
                 1
               </span>
-              <span>{t.sec1Title}</span>
+              <span className="min-w-0">{t.sec1Title}</span>
             </h2>
           </div>
 
@@ -725,7 +720,9 @@ export default function GeometrikesEnnoiesTheoria() {
                 <div className="w-full max-w-full overflow-hidden bg-slate-950 rounded-xl border border-slate-800 p-2 sm:p-3 flex justify-center">
                   <svg
                     viewBox="0 0 540 210"
-                    className="w-full max-w-[520px] h-auto max-h-[220px]"
+                    role="img"
+                    aria-label={t.svgLab1Aria}
+                    className="w-full max-w-[520px] h-auto max-h-[220px] mx-auto block select-none"
                   >
                     <polygon
                       points="50,25 510,25 480,185 20,185"
@@ -936,15 +933,15 @@ export default function GeometrikesEnnoiesTheoria() {
         </section>
 
         {/* ====================================================================
-            2. ΑΠΟΣΤΑΣΗ 2 ΣΗΜΕΙΩΝ, ΜΕΣΟ ΤΜΗΜΑΤΟΣ & ΣΥΓΚΡΙΣΗ + ΕΡΓΑΣΤΗΡΙΟ 2
+2. ΑΠΟΣΤΑΣΗ 2 ΣΗΜΕΙΩΝ, ΜΕΣΟ ΤΜΗΜΑΤΟΣ & ΣΥΓΚΡΙΣΗ + ΕΡΓΑΣΤΗΡΙΟ 2
            ==================================================================== */}
         <section className="bg-white rounded-3xl p-4 sm:p-8 lg:p-10 shadow-sm border border-slate-200/80 space-y-8 min-w-0 overflow-hidden">
-          <div className="border-b border-slate-100 pb-4">
+          <div className="border-b border-slate-100 pb-4 min-w-0">
             <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900 flex items-center gap-3 break-words [overflow-wrap:anywhere]">
               <span className="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 text-indigo-600 font-extrabold text-base sm:text-lg shrink-0">
                 2
               </span>
-              <span>{t.sec2Title}</span>
+              <span className="min-w-0">{t.sec2Title}</span>
             </h2>
           </div>
 
@@ -968,7 +965,9 @@ export default function GeometrikesEnnoiesTheoria() {
                 {t.midText}
               </p>
               <div className="p-1.5 bg-white rounded-xl border border-amber-200 font-mono text-center font-bold text-amber-950 flex items-center justify-center flex-wrap gap-1">
-                <span>{locale === 'el' ? 'ΑΜ ＝ ΜΒ ＝ ' : 'AM ＝ MB ＝ '}</span>
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  {locale === 'el' ? 'ΑΜ ＝ ΜΒ ＝' : 'AM ＝ MB ＝'}
+                </span>
                 <Frac num={locale === 'el' ? 'ΑΒ' : 'AB'} den="2" />
               </div>
             </div>
@@ -1068,19 +1067,21 @@ export default function GeometrikesEnnoiesTheoria() {
                 </div>
 
                 <div className="sm:col-span-3 p-3.5 bg-white rounded-xl border border-slate-200 text-xs font-mono space-y-2 text-slate-700 min-w-0">
-                  <div className="break-words [overflow-wrap:anywhere]">
-                    • <strong>{t.calcDistAB}</strong> {formatNumber(posB)} －{' '}
-                    {formatNumber(posA)} ＝{' '}
-                    <strong>{formatNumber(lenAB)} cm</strong>
+                  <div className="flex flex-wrap items-center gap-1.5 break-words [overflow-wrap:anywhere]">
+                    <strong>{t.calcDistAB}</strong>
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      {formatNumber(posB)} － {formatNumber(posA)}
+                    </span>
+                    <strong className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      ＝ {formatNumber(lenAB)} cm
+                    </strong>
                   </div>
-                  <div className="inline-flex flex-wrap items-center gap-1 max-w-full">
-                    <span>
-                      • <strong>{t.calcMidM}</strong>
-                    </span>
+                  <div className="flex flex-wrap items-center gap-1.5 max-w-full">
+                    <strong>{t.calcMidM}</strong>
                     <Frac num={formatNumber(lenAB)} den="2" />
-                    <span>
-                      ＝ <strong>{formatNumber(halfLen)} cm</strong>
-                    </span>
+                    <strong className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      ＝ {formatNumber(halfLen)} cm
+                    </strong>
                   </div>
                 </div>
               </div>
@@ -1108,7 +1109,9 @@ export default function GeometrikesEnnoiesTheoria() {
                 <div className="w-full max-w-full overflow-hidden bg-slate-950 rounded-xl border border-slate-800 p-2 sm:p-3 flex justify-center">
                   <svg
                     viewBox="0 0 560 210"
-                    className="w-full max-w-[540px] h-auto max-h-[220px]"
+                    role="img"
+                    aria-label={t.svgLab2Aria}
+                    className="w-full max-w-[540px] h-auto max-h-[220px] mx-auto block select-none"
                   >
                     <rect
                       x="25"
@@ -1140,7 +1143,7 @@ export default function GeometrikesEnnoiesTheoria() {
                             fontWeight="bold"
                             textAnchor="middle"
                           >
-                            {cm}
+                            {formatNumber(cm)}
                           </text>
                         </g>
                       );
@@ -1274,7 +1277,7 @@ export default function GeometrikesEnnoiesTheoria() {
                         fontWeight="bold"
                         textAnchor="middle"
                       >
-                        {locale === 'el' ? 'Δ' : 'D'} ({formatNumber(lenCD)} cm)
+                        {`${locale === 'el' ? 'Δ' : 'D'} (${formatNumber(lenCD)} cm)`}
                       </text>
                     </g>
                   </svg>
@@ -1282,11 +1285,11 @@ export default function GeometrikesEnnoiesTheoria() {
 
                 <div className="p-3.5 bg-white/10 rounded-xl border border-white/10 text-xs sm:text-sm font-sans text-slate-200 leading-relaxed break-words [overflow-wrap:anywhere]">
                   {t.compExpLead}{' '}
-                  <strong>
+                  <strong className="inline-flex items-center gap-1 whitespace-nowrap">
                     {locale === 'el' ? 'ΑΒ' : 'AB'} ({formatNumber(lenAB)} cm)
                   </strong>{' '}
                   {locale === 'el' ? 'και' : 'and'}{' '}
-                  <strong>
+                  <strong className="inline-flex items-center gap-1 whitespace-nowrap">
                     {locale === 'el' ? 'ΓΔ' : 'CD'} ({formatNumber(lenCD)} cm)
                   </strong>
                   {t.compExpMid}{' '}
@@ -1310,15 +1313,15 @@ export default function GeometrikesEnnoiesTheoria() {
         </section>
 
         {/* ====================================================================
-            3. ΔΙΑΔΟΧΙΚΑ ΕΥΘΥΓΡΑΜΜΑ ΤΜΗΜΑΤΑ & ΤΕΘΛΑΣΜΕΝΕΣ ΓΡΑΜΜΕΣ + ΕΡΓΑΣΤΗΡΙΟ 3
+3. ΔΙΑΔΟΧΙΚΑ ΕΥΘΥΓΡΑΜΜΑ ΤΜΗΜΑΤΑ & ΤΕΘΛΑΣΜΕΝΕΣ ΓΡΑΜΜΕΣ + ΕΡΓΑΣΤΗΡΙΟ 3
            ==================================================================== */}
         <section className="bg-white rounded-3xl p-4 sm:p-8 lg:p-10 shadow-sm border border-slate-200/80 space-y-8 min-w-0 overflow-hidden">
-          <div className="border-b border-slate-100 pb-4">
+          <div className="border-b border-slate-100 pb-4 min-w-0">
             <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900 flex items-center gap-3 break-words [overflow-wrap:anywhere]">
               <span className="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 text-indigo-600 font-extrabold text-base sm:text-lg shrink-0">
                 3
               </span>
-              <span>{t.sec3Title}</span>
+              <span className="min-w-0">{t.sec3Title}</span>
             </h2>
           </div>
 
@@ -1468,14 +1471,20 @@ export default function GeometrikesEnnoiesTheoria() {
                   </div>
                 </div>
 
-                <div className="p-3 bg-white rounded-xl border border-slate-200 text-xs font-mono text-slate-700 min-w-0">
+                <div className="p-3 bg-white rounded-xl border border-slate-200 text-xs font-mono text-slate-700 min-w-0 space-y-1">
                   <div className="break-words [overflow-wrap:anywhere]">
                     {t.totalPolyLabel}
                   </div>
-                  <div className="font-bold text-indigo-700 text-sm pt-1 break-words [overflow-wrap:anywhere]">
-                    {locale === 'el' ? 'L ＝ ΑΒ ＋ ΒΓ ＋ ΓΔ ＝ ' : 'L ＝ AB ＋ BC ＋ CD ＝ '}
-                    {formatNumber(seg1)} ＋ {formatNumber(seg2)} ＋ {formatNumber(seg3)} ＝{' '}
-                    {formatNumber(totalPolyLen)} m
+                  <div className="font-bold text-indigo-700 text-sm flex flex-wrap items-center gap-1.5 break-words [overflow-wrap:anywhere]">
+                    <span>
+                      {locale === 'el' ? 'L ＝ ΑΒ ＋ ΒΓ ＋ ΓΔ ＝' : 'L ＝ AB ＋ BC ＋ CD ＝'}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      {formatNumber(seg1)} ＋ {formatNumber(seg2)} ＋ {formatNumber(seg3)}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      ＝ {formatNumber(totalPolyLen)} m
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1486,18 +1495,20 @@ export default function GeometrikesEnnoiesTheoria() {
                   <span className="text-xs uppercase tracking-wider text-indigo-300 font-bold font-sans">
                     {toCleanUppercase(t.lab3VisualHeader)}
                   </span>
-                  <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 font-sans">
-                    {toCleanUppercase(t.totalLengthBadge)} {formatNumber(totalPolyLen)} M
+                  <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 font-sans inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span>{toCleanUppercase(t.totalLengthBadge)}</span>
+                    <span>{formatNumber(totalPolyLen)} M</span>
                   </span>
                 </div>
 
                 <div className="w-full max-w-full overflow-hidden bg-slate-950 rounded-xl border border-slate-800 p-2 sm:p-3 flex justify-center">
                   <svg
                     viewBox="0 0 520 205"
-                    className="w-full max-w-[500px] h-auto max-h-[220px]"
+                    role="img"
+                    aria-label={t.svgLab3Aria}
+                    className="w-full max-w-[500px] h-auto max-h-[220px] mx-auto block select-none"
                   >
                     {polyMode === 'collinear' ? (
-                      /* Διαδοχικά Συνευθειακά Τμήματα με δυναμικά μήκη */
                       <g>
                         <line
                           x1={polyGeometry.colPts.xA}
@@ -1580,7 +1591,7 @@ export default function GeometrikesEnnoiesTheoria() {
                           fontWeight="bold"
                           textAnchor="middle"
                         >
-                          {formatNumber(seg1)} m
+                          {`${formatNumber(seg1)} m`}
                         </text>
                         <text
                           x={(polyGeometry.colPts.xB + polyGeometry.colPts.xC) / 2}
@@ -1590,7 +1601,7 @@ export default function GeometrikesEnnoiesTheoria() {
                           fontWeight="bold"
                           textAnchor="middle"
                         >
-                          {formatNumber(seg2)} m
+                          {`${formatNumber(seg2)} m`}
                         </text>
                         <text
                           x={(polyGeometry.colPts.xC + polyGeometry.colPts.xD) / 2}
@@ -1600,11 +1611,10 @@ export default function GeometrikesEnnoiesTheoria() {
                           fontWeight="bold"
                           textAnchor="middle"
                         >
-                          {formatNumber(seg3)} m
+                          {`${formatNumber(seg3)} m`}
                         </text>
                       </g>
                     ) : polyMode === 'closedPoly' ? (
-                      /* Κλειστή Τεθλασμένη (Τρίγωνο με δυναμικές πλευρές) */
                       polyGeometry.canClose && polyGeometry.closedPts ? (
                         <g>
                           <polygon
@@ -1695,7 +1705,7 @@ export default function GeometrikesEnnoiesTheoria() {
                             fontWeight="bold"
                             textAnchor="end"
                           >
-                            {formatNumber(seg1)} m
+                            {`${formatNumber(seg1)} m`}
                           </text>
                           <text
                             x={(polyGeometry.closedPts.B.x + polyGeometry.closedPts.C.x) / 2 + 14}
@@ -1704,7 +1714,7 @@ export default function GeometrikesEnnoiesTheoria() {
                             fontSize="12"
                             fontWeight="bold"
                           >
-                            {formatNumber(seg2)} m
+                            {`${formatNumber(seg2)} m`}
                           </text>
                           <text
                             x={(polyGeometry.closedPts.A.x + polyGeometry.closedPts.C.x) / 2}
@@ -1714,7 +1724,7 @@ export default function GeometrikesEnnoiesTheoria() {
                             fontWeight="bold"
                             textAnchor="middle"
                           >
-                            {formatNumber(seg3)} m
+                            {`${formatNumber(seg3)} m`}
                           </text>
                         </g>
                       ) : (
@@ -1741,7 +1751,6 @@ export default function GeometrikesEnnoiesTheoria() {
                         </g>
                       )
                     ) : (
-                      /* Ανοιχτή Τεθλασμένη ΑΒΓΔ (+ Συντομότερη Διαδρομή ΑΔ) */
                       <g>
                         {polyMode === 'shortestPath' && (
                           <g>
@@ -1762,8 +1771,7 @@ export default function GeometrikesEnnoiesTheoria() {
                               fontWeight="bold"
                               textAnchor="middle"
                             >
-                              {locale === 'el' ? 'ΑΔ ≈ ' : 'AD ≈ '}
-                              {formatNumber(polyGeometry.directAD)} m (＜ {formatNumber(totalPolyLen)} m)
+                              {`${locale === 'el' ? 'ΑΔ ≈ ' : 'AD ≈ '}${formatNumber(polyGeometry.directAD)} m (＜ ${formatNumber(totalPolyLen)} m)`}
                             </text>
                           </g>
                         )}
@@ -1848,7 +1856,7 @@ export default function GeometrikesEnnoiesTheoria() {
                           fontWeight="bold"
                           textAnchor="end"
                         >
-                          {formatNumber(seg1)} m
+                          {`${formatNumber(seg1)} m`}
                         </text>
                         <text
                           x={(polyGeometry.openPts.B.x + polyGeometry.openPts.C.x) / 2 + 8}
@@ -1857,7 +1865,7 @@ export default function GeometrikesEnnoiesTheoria() {
                           fontSize="12"
                           fontWeight="bold"
                         >
-                          {formatNumber(seg2)} m
+                          {`${formatNumber(seg2)} m`}
                         </text>
                         <text
                           x={(polyGeometry.openPts.C.x + polyGeometry.openPts.D.x) / 2}
@@ -1867,7 +1875,7 @@ export default function GeometrikesEnnoiesTheoria() {
                           fontWeight="bold"
                           textAnchor="middle"
                         >
-                          {formatNumber(seg3)} m
+                          {`${formatNumber(seg3)} m`}
                         </text>
                       </g>
                     )}
@@ -1890,15 +1898,15 @@ export default function GeometrikesEnnoiesTheoria() {
         </section>
 
         {/* ====================================================================
-            4. ΠΑΡΑΔΕΙΓΜΑΤΑ ΜΕ ΡΕΑΛΙΣΤΙΚΑ ΠΡΟΒΛΗΜΑΤΑ
+4. ΠΑΡΑΔΕΙΓΜΑΤΑ ΜΕ ΡΕΑΛΙΣΤΙΚΑ ΠΡΟΒΛΗΜΑΤΑ
            ==================================================================== */}
         <section className="bg-white rounded-3xl p-4 sm:p-8 lg:p-10 shadow-sm border border-slate-200/80 space-y-6 min-w-0 overflow-hidden">
-          <div className="border-b border-slate-100 pb-4">
+          <div className="border-b border-slate-100 pb-4 min-w-0">
             <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900 flex items-center gap-3 break-words [overflow-wrap:anywhere]">
               <span className="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 text-indigo-600 font-extrabold text-base sm:text-lg shrink-0">
                 4
               </span>
-              <span>{t.sec4Title}</span>
+              <span className="min-w-0">{t.sec4Title}</span>
             </h2>
           </div>
 
@@ -1918,19 +1926,24 @@ export default function GeometrikesEnnoiesTheoria() {
                 <div className="font-sans font-bold text-indigo-950">
                   {t.solTitle}
                 </div>
-                <div className="break-words [overflow-wrap:anywhere]">
-                  {t.prob1Step1}
-                  <strong>120 km</strong>.
+                <div className="flex flex-wrap items-center gap-1.5 break-words [overflow-wrap:anywhere]">
+                  <span>{t.prob1Step1Lead}</span>
+                  <strong className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    ＝ 120 km.
+                  </strong>
                 </div>
-                <div className="inline-flex flex-wrap items-center gap-1 max-w-full">
+                <div className="flex flex-wrap items-center gap-1.5 max-w-full">
                   <span>{t.prob1Step2Lead}</span>
                   <Frac num="120" den="2" />
-                  <span>
-                    ＝ <strong>60 km</strong>.
-                  </span>
+                  <strong className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    {t.prob1Step2Res}
+                  </strong>
                 </div>
-                <div className="text-emerald-700 font-bold break-words [overflow-wrap:anywhere]">
-                  {t.prob1Step3}
+                <div className="text-emerald-700 font-bold flex flex-wrap items-center gap-1.5 break-words [overflow-wrap:anywhere]">
+                  <span>{t.prob1Step3Lead}</span>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    ＝ 20 km.
+                  </span>
                 </div>
               </div>
             </div>
@@ -1950,16 +1963,23 @@ export default function GeometrikesEnnoiesTheoria() {
                 <div className="font-sans font-bold text-amber-950">
                   {t.solTitle}
                 </div>
-                <div className="break-words [overflow-wrap:anywhere]">
-                  {t.prob2Step1}
-                  <strong>350 m</strong>.
+                <div className="flex flex-wrap items-center gap-1.5 break-words [overflow-wrap:anywhere]">
+                  <span>{t.prob2Step1Lead}</span>
+                  <strong className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    ＝ 350 m.
+                  </strong>
                 </div>
-                <div className="break-words [overflow-wrap:anywhere]">
-                  {t.prob2Step2}
-                  <strong>90 m</strong>.
+                <div className="flex flex-wrap items-center gap-1.5 break-words [overflow-wrap:anywhere]">
+                  <span>{t.prob2Step2Lead}</span>
+                  <strong className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    ＝ 90 m.
+                  </strong>
                 </div>
-                <div className="text-emerald-700 font-bold break-words [overflow-wrap:anywhere]">
-                  {t.prob2Step3}
+                <div className="text-emerald-700 font-bold flex flex-wrap items-center gap-1.5 break-words [overflow-wrap:anywhere]">
+                  <span>{t.prob2Step3Lead}</span>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    ＝ 720 €.
+                  </span>
                 </div>
               </div>
             </div>
