@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import Head from 'next/head';
 import Layout from '../../components/Layout';
 
 // Καθαρισμός τόνων στα ελληνικά κεφαλαία (διατηρείται μόνο το Α')
@@ -15,241 +16,472 @@ function toCleanUppercase(str) {
     .join('');
 }
 
-// Επαναχρησιμοποιήσιμο component για κατακόρυφη κλασματική μορφή (Mobile safe, no overflow)
-function Frac({ num, den, isNeg = false, className = '' }) {
+// Μετατροπή πλούσιου/JSX περιεχομένου σε καθαρό απλό κείμενο για JSON-LD
+function extractPlainText(node) {
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(extractPlainText).join(' ').replace(/\s+/g, ' ').trim();
+  if (typeof node === 'object' && node.props) {
+    return extractPlainText(node.props.children);
+  }
+  return '';
+}
+
+// Κατακόρυφο κλάσμα (<Frac num="..." den="..." small={false} />)
+function Frac({ num, den, small = false, isNeg = false, className = '' }) {
   const numStr = String(num);
   const denStr = String(den);
   const hasMinus = numStr.startsWith('-') || denStr.startsWith('-') || isNeg;
-
   const displayNum = numStr.replace(/^-/, '');
   const displayDen = denStr.replace(/^-/, '');
+  const sizeClass = small ? 'text-[0.8em]' : 'text-[0.86em]';
 
   return (
-    <span className={`inline-flex items-center gap-0.5 sm:gap-1 align-middle mx-0.5 sm:mx-1 font-mono text-[0.85em] sm:text-[0.9em] leading-none shrink-0 max-w-full ${className}`}>
-      {hasMinus && <span className="font-bold">－</span>}
-      <span className="inline-flex flex-col items-center justify-center leading-none text-center">
-        <span className="pb-0.5 px-0.5 sm:px-1 border-b border-current w-full text-center break-all">
-          {displayNum}
-        </span>
-        <span className="pt-0.5 px-0.5 sm:px-1 w-full text-center break-all">
-          {displayDen}
-        </span>
+    <span
+      className={`inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-0.5 font-mono ${sizeClass} leading-none ${className}`}
+    >
+      {hasMinus && (
+        <span className="row-span-3 self-center pr-1 font-bold">－</span>
+      )}
+      <span className="px-1 pb-0.5 text-center">{displayNum}</span>
+      <span className="w-full border-t border-current my-0.5" aria-hidden="true" />
+      <span className="px-1 pt-0.5 text-center">{displayDen}</span>
+    </span>
+  );
+}
+
+// Σύνθετο κλάσμα (<ComplexFrac num="..." den="..." />)
+function ComplexFrac({ num, den, className = '' }) {
+  return (
+    <span
+      className={`inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-1 font-mono text-[0.88em] leading-none ${className}`}
+    >
+      <span className="px-1.5 pb-1 text-center">{num}</span>
+      <span className="w-full border-t-[2.4px] border-current my-0.5" aria-hidden="true" />
+      <span className="px-1.5 pt-1 text-center">{den}</span>
+    </span>
+  );
+}
+
+// Δύναμη (<Pow base="..." exp="..." />) — χωρίς ^ ή Unicode εκθέτες
+function Pow({ base, exp, className = '' }) {
+  return (
+    <span className={`inline-flex items-baseline whitespace-nowrap align-baseline ${className}`}>
+      <span>{base}</span>
+      <sup className="text-[0.72em] leading-none ml-0.5 font-semibold">{exp}</sup>
+    </span>
+  );
+}
+
+// Τετραγωνική ρίζα (<Radical>...</Radical>) — inline SVG + vinculum
+function Radical({ children, className = '' }) {
+  return (
+    <span className={`inline-flex items-stretch align-middle whitespace-nowrap mx-0.5 ${className}`}>
+      <svg
+        viewBox="0 0 16 28"
+        className="w-3.5 h-[1.25em] shrink-0 self-end text-current"
+        role="img"
+        aria-label="√"
+      >
+        <polyline
+          points="1,16 5,25 11,3 16,3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className="border-t-[1.6px] border-current pt-0.5 px-0.5 leading-none">
+        {children}
       </span>
     </span>
   );
 }
 
-// Συγκεντρωτικό λεξικό όρων & μεταφράσεων (i18n)
-const TRANSLATIONS = {
+const PRESET_EQUATIONS = [
+  { id: 'eq1', a: 2, b: 3, c: 11, candidates: [1, 2, 3, 4, 5] },
+  { id: 'eq2', a: 3, b: -4, c: 11, candidates: [2, 3, 4, 5, 6] },
+  { id: 'eq3', a: 4, b: 2, c: 18, candidates: [2, 3, 4, 5, 6] },
+];
+
+// Συγκεντρωτικό λεξικό I18N (el / en)
+const I18N = {
   el: {
     pageTitle: "Αλγεβρικές Σχέσεις & Εξισώσεις | Α' Γυμνασίου",
-    pageDescription: "Η έννοια της εξίσωσης, ο άγνωστος x, ο συντελεστής του αγνώστου, η επαλήθευση λύσης, η ζυγαριά ισορροπίας και διαδραστικά εργαστήρια.",
+    pageDescription:
+      "Η έννοια της εξίσωσης, ο άγνωστος x, ο συντελεστής του αγνώστου, η ζυγαριά ισορροπίας και η επαλήθευση λύσης με διαδραστικά εργαστήρια για την Α' Γυμνασίου.",
     backText: "Α' Γυμνασίου",
     exercisesBtn: "ΑΣΚΗΣΕΙΣ",
-    chapterBadge: "Α' ΓΥΜΝΑΣΙΟΥ • ΚΕΦΑΛΑΙΟ 27 • ΘΕΩΡΙΑ & ΕΡΓΑΣΤΗΡΙΟ",
+    chapterBadge: "Α' ΓΥΜΝΑΣΙΟΥ • ΚΕΦΑΛΑΙΟ 27 • ΘΕΩΡΙΑ & ΕΡΓΑΣΤΗΡΙΑ",
     mainTitle: "Αλγεβρικές Σχέσεις & Η Έννοια της Εξίσωσης",
-    mainSubtitle: "Μαθαίνουμε τι είναι μια εξίσωση, πώς ορίζεται ο άγνωστος x και ο συντελεστής του, πώς αναπαριστούμε την εξίσωση σαν μια ζυγαριά σε ισορροπία και πώς επαληθεύουμε αν ένας αριθμός είναι λύση της.",
+    mainSubtitle:
+      "Μαθαίνουμε τι είναι μια εξίσωση, πώς ορίζεται ο άγνωστος x και ο συντελεστής του, πώς λειτουργεί η ζυγαριά ισορροπίας και πώς ελέγχουμε αν ένας αριθμός είναι λύση.",
+    breadcrumbHome: "Αρχική",
+    breadcrumbGrade: "Α' Γυμνασίου",
+    breadcrumbCurrent: "Αλγεβρικές Σχέσεις & Εξισώσεις",
 
     // Section 1
     sec1Title: "Τι Είναι η Εξίσωση;",
-    sec1Def: "ονομάζεται μια",
+    sec1DefPrefix: "ονομάζεται μια",
     sec1DefEquality: "ισότητα δύο παραστάσεων",
     sec1DefRest: "(1ο μέλος ＝ 2ο μέλος) που περιέχει τουλάχιστον ένα γράμμα, το οποίο ονομάζεται",
     sec1UnknownWord: "άγνωστος",
     sec1Term1: "1ο Μέλος:",
-    sec1Term1Desc: "Η παράσταση αριστερά από το σύμβολο ίσον (2x ＋ 3).",
+    sec1Term1Desc: "Η παράσταση αριστερά από το σύμβολο του ίσον (π.χ. 2 · x ＋ 3).",
     sec1Term2: "2ο Μέλος:",
-    sec1Term2Desc: "Η παράσταση δεξιά από το σύμβολο ίσον (11).",
+    sec1Term2Desc: "Η παράσταση δεξιά από το σύμβολο του ίσον (π.χ. 11).",
     sec1Term3: "Άγνωστος (x):",
-    sec1Term3Desc: "Ο αριθμός του οποίου την τιμή ψάχνουμε ώστε να αληθεύει η ισότητα.",
+    sec1Term3Desc: "Ο αριθμός του οποίου την τιμή αναζητούμε ώστε να αληθεύει η ισότητα.",
     sec1Term4: "Συντελεστής του Αγνώστου:",
-    sec1Term4Desc: "Ο αριθμός που πολλαπλασιάζει το x (εδώ το 2).",
+    sec1Term4Desc: "Ο αριθμός που πολλαπλασιάζει τον άγνωστο x (στην παράσταση 2 · x ο συντελεστής είναι το 2).",
 
-    // Section 1 Callout
+    // Callout / Solution definition
     calloutTitle: "ΛΥΣΗ (Η ΡΙΖΑ) ΤΗΣ ΕΞΙΣΩΣΗΣ",
     calloutDesc: "μιας εξίσωσης ονομάζεται ο αριθμός που, όταν μπει στη θέση του αγνώστου,",
     calloutVerify: "επαληθεύει την ισότητα",
-    calloutVerifyRest: "(κάνει το 1ο μέλος ίσο με το 2ο).",
-    calloutCheckTitle: "Έλεγχος για την εξίσωση 2x ＋ 3 ＝ 11:",
-    calloutCheckFailPrefix: "Αν βάλουμε x ＝ 3:",
+    calloutVerifyRest: "(κάνει το 1ο μέλος ίσο με το 2ο μέλος).",
+    calloutCheckTitle: "Έλεγχος για την εξίσωση 2 · x ＋ 3 ＝ 11:",
+    calloutCheckFailPrefix: "Αν δοκιμάσουμε x ＝ 3:",
     calloutCheckFailRest: "≠ 11 (το 3",
     calloutNotWord: "δεν",
     calloutCheckFailSuffix: "είναι λύση).",
-    calloutCheckPassPrefix: "Αν βάλουμε x ＝ 4:",
+    calloutCheckPassPrefix: "Αν δοκιμάσουμε x ＝ 4:",
     calloutCheckPassRest: "＝ 11 (το 4",
     calloutIsRootWord: "είναι η λύση",
     calloutCheckPassSuffix: "!).",
 
-    // Section 2
+    // Section 2 - Lab 1 (Balance Scale)
     sec2Title: "Η Εξίσωση ως Ζυγαριά σε Ισορροπία",
-    sec2Desc: "Μπορούμε να φανταστούμε μια εξίσωση σαν μια παραδοσιακή ζυγαριά δύο δίσκων. Το σύμβολο του ίσον (＝) σημαίνει ότι η ζυγαριά βρίσκεται σε τέλεια ισορροπία: το βάρος στον αριστερό δίσκο είναι ακριβώς ίσο με το βάρος στον δεξιό δίσκο.",
-    lab1Heading: "🛠️ Εργαστήριο 1: Διαδραστική Ζυγαριά Ισορροπίας (α · x ＋ β ＝ γ)",
+    sec2Desc:
+      "Μπορούμε να φανταστούμε μια εξίσωση σαν μια ζυγαριά δύο δίσκων. Το σύμβολο του ίσον (＝) σημαίνει ότι ο αριστερός και ο δεξιός δίσκος έχουν ακριβώς το ίδιο βάρος.",
+    lab1Heading: "Εργαστήριο 1: Διαδραστική Ζυγαριά Ισορροπίας",
+    challengeBtn: "Τυχαία Άσκηση Ισορροπίας",
     boxesLabel: "ΚΟΥΤΙΑ x (ΣΥΝΤΕΛΕΣΤΗΣ α)",
     boxSingular: "κουτί",
     boxPlural: "κουτιά",
     ballsLeftLabel: "ΜΠΑΛΕΣ ΑΡΙΣΤΕΡΑ (β)",
     ballsRightLabel: "ΜΠΑΛΕΣ ΔΕΞΙΑ (γ)",
     tryXLabel: "ΔΟΚΙΜΗ x (ΜΠΑΛΕΣ/ΚΟΥΤΙ)",
-    legendBox: "📦 Κουτί x",
-    legendBallsLeft: "🔵 Μπάλες β",
-    legendBallsRight: "🟡 Μπάλες γ",
+    legendBox: "Κουτί x",
+    legendBallsLeft: "Μπάλες β",
+    legendBallsRight: "Μπάλες γ",
     scaleStatusTitle: "ΚΑΤΑΣΤΑΣΗ ΖΥΓΑΡΙΑΣ",
-    balancedStatus: "ΙΣΟΡΡΟΠΙΑ (ΣΩΣΤΗ ΛΥΣΗ)",
-    unbalancedStatus: "ΑΝΙΣΟΡΡΟΠΙΑ (ΚΛΙΣΗ)",
+    balancedStatus: "ΙΣΟΡΡΟΠΙΑ",
+    unbalancedStatus: "ΑΝΙΣΟΡΡΟΠΙΑ",
     ballsUnit: "μπάλες",
     eqLabel: "Εξίσωση:",
-    testAttemptPrefix: "Δοκιμάζουμε",
-    testAttemptSuffix: "μπάλες σε κάθε κουτί:",
+    testAttemptPrefix: "Δοκιμή τιμής",
     leftPanLabel: "Αριστερός δίσκος:",
     rightPanLabel: "Δεξιός δίσκος:",
-    balancedSuccessMsg: (xVal) => `✅ Η ζυγαριά ισορροπεί τέλεια! Ο αριθμός x ＝ ${xVal} είναι η λύση της εξίσωσης.`,
+    balancedSuccessMsg: (xVal) =>
+      `Η ζυγαριά ισορροπεί απόλυτα! Ο αριθμός x ＝ ${xVal} είναι λύση της εξίσωσης.`,
     unbalancedFailMsg: (leftWeight, rightWeight, xVal) =>
-      `❌ Η ζυγαριά γέρνει (${leftWeight > rightWeight ? 'βαρύτερος ο αριστερός δίσκος' : 'βαρύτερος ο δεξιός δίσκος'}). Το ${xVal} δεν είναι λύση.`,
+      `Η ζυγαριά δεν ισορροπεί (${
+        leftWeight > rightWeight ? 'βαρύτερος ο αριστερός δίσκος' : 'βαρύτερος ο δεξιός δίσκος'
+      }). Ο αριθμός x ＝ ${xVal} δεν είναι λύση.`,
+    scaleSvgAria: "Διαδραστική ζυγαριά ισορροπίας για την αναπαράσταση γραμμικής εξίσωσης με κουτιά x και μπάλες",
+    svgLeftPanText: "ΑΡΙΣΤΕΡΟΣ ΔΙΣΚΟΣ",
+    svgRightPanText: "ΔΕΞΙΟΣ ΔΙΣΚΟΣ",
+    svgPivotText: "ΙΣΟΝ (＝)",
 
-    // Section 3
-    sec3Title: "Επαλήθευση Λύσης Εξίσωσης",
+    // Section 3 - Lab 2 (Root Detector & Equality Comparator)
+    sec3Title: "Ανιχνευτής Ρίζας & Έλεγχος Ισότητας",
+    sec3Desc:
+      "Σε αντίθεση με τη ζυγαριά, εδώ ελέγχουμε αλγεβρικά αν μια επιλεγμένη τιμή του x καθιστά το 1ο μέλος ίσο με το 2ο μέλος.",
+    lab2Heading: "Εργαστήριο 2: Εργαστήριο Ελέγχου Ρίζας (Δοκιμή Υποψήφιων Τιμών x)",
+    presetLabel: "ΕΠΙΛΟΓΗ ΕΞΙΣΩΣΗΣ",
+    presetNames: ["Εξίσωση 1", "Εξίσωση 2", "Εξίσωση 3"],
+    quickCandidatesLabel: "ΓΡΗΓΟΡΗ ΔΟΚΙΜΗ ΤΙΜΩΝ x",
     coeffLabel: "ΣΥΝΤΕΛΕΣΤΗΣ (α)",
     constLabel: "ΣΤΑΘΕΡΟΣ (β)",
     side2Label: "2Ο ΜΕΛΟΣ (γ)",
-    testXLabel: "ΔΟΚΙΜΑΣΤΙΚΟ x",
-    verifyTesterTitle: "ΔΟΚΙΜΑΣΤΗΡΙΟ ΕΠΑΛΗΘΕΥΣΗΣ",
-    verifiedStatus: "Η ΙΣΟΤΗΤΑ ΕΠΑΛΗΘΕΥΕΤΑΙ",
-    notVerifiedStatus: "ΔΕΝ ΕΠΑΛΗΘΕΥΕΤΑΙ",
-    calcSide1Title: (xVal) => `Υπολογισμός 1ου μέλους για x ＝ ${xVal}:`,
+    testXLabel: "ΤΙΜΗ x",
+    verifyTesterTitle: "ΕΛΕΓΧΟΣ ΑΝΤΙΚΑΤΑΣΤΑΣΗΣ",
+    verifiedStatus: "ΙΣΟΤΗΤΑ ΑΛΗΘΗΣ",
+    notVerifiedStatus: "ΙΣΟΤΗΤΑ ΨΕΥΔΗΣ",
     side1Label: "1ο μέλος",
     side2ResultLabel: "2ο μέλος",
     verifySuccessMsg: (eqC, userX) =>
-      `Συμπέρασμα: Επειδή 1ο μέλος ＝ 2ο μέλος (και τα δύο ισούνται με ${eqC}), ο αριθμός x ＝ ${userX} είναι η λύση της εξίσωσης!`,
+      `Το x ＝ ${userX} επαληθεύει την εξίσωση, αφού και τα δύο μέλη ισούνται με ${eqC}.`,
     verifyFailMsg: (leftSideVal, eqC, userX) =>
-      `Συμπέρασμα: Επειδή 1ο μέλος (${leftSideVal}) ≠ 2ο μέλος (${eqC}), ο αριθμός x ＝ ${userX} ΔΕΝ είναι λύση της εξίσωσης.`,
+      `Το x ＝ ${userX} δεν είναι λύση, γιατί το 1ο μέλος δίνει ${leftSideVal} ενώ το 2ο μέλος είναι ${eqC}.`,
+    comparatorSvgAria: "Διάγραμμα σύγκρισης του 1ου μέλους και του 2ου μέλους για τη δοκιμαστική τιμή x",
+    svgSide1Box: "1ο ΜΕΛΟΣ",
+    svgSide2Box: "2ο ΜΕΛΟΣ",
+
+    // Summary Table
+    tableTitle: "Συνοπτικός Πίνακας Βασικών Εννοιών",
+    thConcept: "Έννοια",
+    thExample: "Παράδειγμα",
+    thRole: "Ρόλος στην Εξίσωση",
+    rows: [
+      {
+        concept: "Άγνωστος (x)",
+        example: "x",
+        role: "Παριστάνει τον άγνωστο αριθμό που αναζητούμε.",
+      },
+      {
+        concept: "Συντελεστής",
+        example: "2",
+        role: "Δείχνει πόσες φορές πολλαπλασιάζεται ο άγνωστος (2 · x).",
+      },
+      {
+        concept: "Λύση / Ρίζα",
+        example: "x ＝ 4",
+        role: "Η τιμή του x που κάνει το 1ο μέλος ίσο με το 2ο μέλος.",
+      },
+    ],
   },
   en: {
     pageTitle: "Algebraic Relationships & Equations | Grade 7 Math",
-    pageDescription: "The concept of an equation, the unknown x, the coefficient, solution verification, balance scales, and interactive laboratories.",
+    pageDescription:
+      "Understand equations, the unknown x, coefficients, balance scales, and solution verification with interactive Grade 7 math labs.",
     backText: "Grade 7 Math",
     exercisesBtn: "EXERCISES",
-    chapterBadge: "GRADE 7 • CHAPTER 27 • THEORY & LAB",
+    chapterBadge: "GRADE 7 • CHAPTER 27 • THEORY & LABS",
     mainTitle: "Algebraic Relationships & The Concept of an Equation",
-    mainSubtitle: "Learn what an equation is, how to identify the unknown x and its coefficient, how to represent equations using balance scales, and how to verify potential solutions.",
+    mainSubtitle:
+      "Learn what an equation is, how the unknown x and its coefficient work, how balance scales model equality, and how to test candidate solutions.",
+    breadcrumbHome: "Home",
+    breadcrumbGrade: "Grade 7 Math",
+    breadcrumbCurrent: "Algebraic Relationships & Equations",
 
     // Section 1
-    sec1Title: "What is an Equation?",
-    sec1Def: "is an",
-    sec1DefEquality: "equality of two expressions",
-    sec1DefRest: "(Left-hand side ＝ Right-hand side) containing at least one variable letter, referred to as the",
+    sec1Title: "What Is an Equation?",
+    sec1DefPrefix: "is a statement that",
+    sec1DefEquality: "two expressions are equal",
+    sec1DefRest: "(Left-Hand Side ＝ Right-Hand Side) containing at least one variable letter, called the",
     sec1UnknownWord: "unknown",
     sec1Term1: "Left-Hand Side (LHS):",
-    sec1Term1Desc: "The expression on the left of the equal sign (2x ＋ 3).",
+    sec1Term1Desc: "The expression to the left of the equals sign (e.g. 2 · x ＋ 3).",
     sec1Term2: "Right-Hand Side (RHS):",
-    sec1Term2Desc: "The expression on the right of the equal sign (11).",
+    sec1Term2Desc: "The expression to the right of the equals sign (e.g. 11).",
     sec1Term3: "Unknown (x):",
-    sec1Term3Desc: "The numerical value we seek to make the equality true.",
+    sec1Term3Desc: "The number whose value we want to find so the equality holds.",
     sec1Term4: "Coefficient of the Unknown:",
-    sec1Term4Desc: "The numerical factor multiplying x (here 2).",
+    sec1Term4Desc: "The number multiplying the unknown x (in 2 · x the coefficient is 2).",
 
-    // Section 1 Callout
+    // Callout / Solution definition
     calloutTitle: "SOLUTION (OR ROOT) OF AN EQUATION",
     calloutDesc: "of an equation is the number that, when substituted for the unknown,",
     calloutVerify: "satisfies the equality",
     calloutVerifyRest: "(makes the Left-Hand Side equal to the Right-Hand Side).",
-    calloutCheckTitle: "Verification test for equation 2x ＋ 3 ＝ 11:",
-    calloutCheckFailPrefix: "If we substitute x ＝ 3:",
+    calloutCheckTitle: "Check on the equation 2 · x ＋ 3 ＝ 11:",
+    calloutCheckFailPrefix: "Try x ＝ 3:",
     calloutCheckFailRest: "≠ 11 (3 is",
     calloutNotWord: "not",
     calloutCheckFailSuffix: "a solution).",
-    calloutCheckPassPrefix: "If we substitute x ＝ 4:",
+    calloutCheckPassPrefix: "Try x ＝ 4:",
     calloutCheckPassRest: "＝ 11 (4",
-    calloutIsRootWord: "is the true solution",
+    calloutIsRootWord: "is the solution",
     calloutCheckPassSuffix: "!).",
 
-    // Section 2
-    sec2Title: "The Equation as a Balanced Scale",
-    sec2Desc: "We can visualize an equation as a traditional two-pan balance scale. The equal sign (＝) indicates that the scale is in perfect balance: the weight on the left pan matches the weight on the right pan exactly.",
-    lab1Heading: "🛠️ Lab 1: Interactive Balance Scale (a · x ＋ b ＝ c)",
+    // Section 2 - Lab 1 (Balance Scale)
+    sec2Title: "An Equation as a Balanced Scale",
+    sec2Desc:
+      "You can picture an equation like a two-pan scale. The equals sign (＝) means the left pan and the right pan weigh the exact same amount.",
+    lab1Heading: "Lab 1: Interactive Balance Scale",
+    challengeBtn: "Random Balance Challenge",
     boxesLabel: "BOXES x (COEFFICIENT a)",
     boxSingular: "box",
     boxPlural: "boxes",
     ballsLeftLabel: "BALLS ON LEFT (b)",
     ballsRightLabel: "BALLS ON RIGHT (c)",
     tryXLabel: "TEST x (BALLS/BOX)",
-    legendBox: "📦 Box x",
-    legendBallsLeft: "🔵 Balls b",
-    legendBallsRight: "🟡 Balls c",
+    legendBox: "Box x",
+    legendBallsLeft: "Balls b",
+    legendBallsRight: "Balls c",
     scaleStatusTitle: "SCALE STATUS",
-    balancedStatus: "BALANCED (TRUE SOLUTION)",
-    unbalancedStatus: "UNBALANCED (TILTED)",
+    balancedStatus: "BALANCED",
+    unbalancedStatus: "UNBALANCED",
     ballsUnit: "balls",
     eqLabel: "Equation:",
-    testAttemptPrefix: "Testing",
-    testAttemptSuffix: "balls per box:",
-    leftPanLabel: "Left Pan:",
-    rightPanLabel: "Right Pan:",
-    balancedSuccessMsg: (xVal) => `✅ The scale balances perfectly! The value x ＝ ${xVal} is the solution to the equation.`,
+    testAttemptPrefix: "Testing value",
+    leftPanLabel: "Left pan:",
+    rightPanLabel: "Right pan:",
+    balancedSuccessMsg: (xVal) =>
+      `The scale is balanced! The value x ＝ ${xVal} is a solution to the equation.`,
     unbalancedFailMsg: (leftWeight, rightWeight, xVal) =>
-      `❌ The scale tilts (${leftWeight > rightWeight ? 'the left pan is heavier' : 'the right pan is heavier'}). Therefore, ${xVal} is not a solution.`,
+      `The scale is out of balance (${
+        leftWeight > rightWeight ? 'left pan is heavier' : 'right pan is heavier'
+      }). The value x ＝ ${xVal} is not a solution.`,
+    scaleSvgAria: "Interactive balance scale showing boxes x and balls for a linear equation",
+    svgLeftPanText: "LEFT PAN",
+    svgRightPanText: "RIGHT PAN",
+    svgPivotText: "EQUALS (＝)",
 
-    // Section 3
-    sec3Title: "Equation Solution Verification",
+    // Section 3 - Lab 2 (Root Detector & Equality Comparator)
+    sec3Title: "Root Detector & Equality Check",
+    sec3Desc:
+      "Unlike the scale model, here you test candidate values of x algebraically to see whether the Left-Hand Side equals the Right-Hand Side.",
+    lab2Heading: "Lab 2: Root Verification Workbench (Test Candidate Values of x)",
+    presetLabel: "PRESET EQUATION",
+    presetNames: ["Equation 1", "Equation 2", "Equation 3"],
+    quickCandidatesLabel: "QUICK TEST VALUES FOR x",
     coeffLabel: "COEFFICIENT (a)",
     constLabel: "CONSTANT (b)",
-    side2Label: "2ND SIDE (c)",
-    testXLabel: "TEST VALUE x",
-    verifyTesterTitle: "VERIFICATION WORKBENCH",
-    verifiedStatus: "EQUALITY SATISFIED",
-    notVerifiedStatus: "NOT SATISFIED",
-    calcSide1Title: (xVal) => `Computing Left-Hand Side for x ＝ ${xVal}:`,
+    side2Label: "RHS VALUE (c)",
+    testXLabel: "TEST x",
+    verifyTesterTitle: "SUBSTITUTION CHECK",
+    verifiedStatus: "EQUALITY TRUE",
+    notVerifiedStatus: "EQUALITY FALSE",
     side1Label: "LHS",
     side2ResultLabel: "RHS",
     verifySuccessMsg: (eqC, userX) =>
-      `Conclusion: Because LHS ＝ RHS (both equal ${eqC}), the number x ＝ ${userX} is a valid solution!`,
+      `x ＝ ${userX} solves the equation because both sides equal ${eqC}.`,
     verifyFailMsg: (leftSideVal, eqC, userX) =>
-      `Conclusion: Because LHS (${leftSideVal}) ≠ RHS (${eqC}), the number x ＝ ${userX} is NOT a solution.`,
-  }
+      `x ＝ ${userX} is not a solution because LHS equals ${leftSideVal} while RHS is ${eqC}.`,
+    comparatorSvgAria: "Comparison diagram contrasting Left-Hand Side and Right-Hand Side for the selected value of x",
+    svgSide1Box: "LEFT SIDE",
+    svgSide2Box: "RIGHT SIDE",
+
+    // Summary Table
+    tableTitle: "Summary of Key Terms",
+    thConcept: "Term",
+    thExample: "Example",
+    thRole: "Role in the Equation",
+    rows: [
+      {
+        concept: "Unknown (x)",
+        example: "x",
+        role: "Represents the unknown number we are solving for.",
+      },
+      {
+        concept: "Coefficient",
+        example: "2",
+        role: "Shows how many times the unknown is multiplied (2 · x).",
+      },
+      {
+        concept: "Solution / Root",
+        example: "x ＝ 4",
+        role: "The value of x that makes the Left-Hand Side equal the Right-Hand Side.",
+      },
+    ],
+  },
 };
 
 export default function AlgebrikesSxeseisTheoria() {
   const router = useRouter();
   const locale = router?.locale === 'en' ? 'en' : 'el';
-  const t = TRANSLATIONS[locale];
+  const isEn = locale === 'en';
+  const t = I18N[locale];
+  const baseUrl = isEn ? 'https://learnmaths.gr/en' : 'https://learnmaths.gr';
 
   const formatNumber = (num) => {
     if (num === undefined || num === null || isNaN(num)) return '0';
-    return Number(num).toLocaleString(locale === 'el' ? 'el-GR' : 'en-US');
+    return Number(num).toLocaleString(isEn ? 'en-US' : 'el-GR');
   };
 
-  // State για Εργαστήριο 1: Διαδραστική Ζυγαριά (a*x + b = c)
-  const [scaleCoeffA, setScaleCoeffA] = useState(2); // Συντελεστής του x (πλήθος κουτιών)
-  const [scaleConstB, setScaleConstB] = useState(3); // Σταθερός όρος (έξτρα μπάλες αριστερά)
-  const [scaleTargetC, setScaleTargetC] = useState(11); // Βάρος δεξιού δίσκου (μπάλες δεξιά)
-  const [scaleTestX, setScaleTestX] = useState(4); // Δοκιμαστική τιμή x (μπάλες ΜΕΣΑ σε κάθε κουτί)
+  // Lab 1 state: Balance Scale (a * x + b = c)
+  const [scaleCoeffA, setScaleCoeffA] = useState(2);
+  const [scaleConstB, setScaleConstB] = useState(3);
+  const [scaleTargetC, setScaleTargetC] = useState(11);
+  const [scaleTestX, setScaleTestX] = useState(4);
 
-  // State για Εργαστήριο 2: Επαλήθευση Ρίζας Εξίσωσης
-  const [eqA, setEqA] = useState(3);
-  const [eqB, setEqB] = useState(-4);
+  // Lab 2 state: Root Detector & Equality Comparator
+  const [activePresetId, setActivePresetId] = useState('eq1');
+  const [eqA, setEqA] = useState(2);
+  const [eqB, setEqB] = useState(3);
   const [eqC, setEqC] = useState(11);
-  const [userX, setUserX] = useState(5);
+  const [userX, setUserX] = useState(4);
 
-  const handleStep = (setter, val, min, max, e) => {
+  const activePreset = useMemo(
+    () => PRESET_EQUATIONS.find((item) => item.id === activePresetId) || PRESET_EQUATIONS[0],
+    [activePresetId]
+  );
+
+  const handleStep = (setter, delta, min, max, e) => {
     if (e) {
       e.preventDefault();
       e.stopPropagation();
     }
-    setter((prev) => Math.max(min, Math.min(max, prev + val)));
+    setter((prev) => Math.max(min, Math.min(max, prev + delta)));
   };
 
-  // Υπολογισμοί Εργαστηρίου 1 (Ζυγαριά)
-  const leftWeight = useMemo(() => scaleCoeffA * scaleTestX + scaleConstB, [scaleCoeffA, scaleTestX, scaleConstB]);
+  const applyPreset = (preset) => {
+    setActivePresetId(preset.id);
+    setEqA(preset.a);
+    setEqB(preset.b);
+    setEqC(preset.c);
+    setUserX(preset.candidates[0]);
+  };
+
+  const generateRandomBalanceChallenge = () => {
+    const a = Math.floor(Math.random() * 3) + 2; // 2..4
+    const xSol = Math.floor(Math.random() * 5) + 2; // 2..6
+    const b = Math.floor(Math.random() * 5) + 1; // 1..5
+    const c = a * xSol + b;
+    setScaleCoeffA(a);
+    setScaleConstB(b);
+    setScaleTargetC(c);
+    setScaleTestX(Math.max(1, xSol - 1));
+  };
+
+  // Lab 1 calculations
+  const leftWeight = useMemo(
+    () => scaleCoeffA * scaleTestX + scaleConstB,
+    [scaleCoeffA, scaleTestX, scaleConstB]
+  );
   const rightWeight = scaleTargetC;
   const isBalanced = leftWeight === rightWeight;
   const tiltAngle = useMemo(() => {
     if (leftWeight === rightWeight) return 0;
     const diff = leftWeight - rightWeight;
-    return Math.max(-12, Math.min(12, diff * 1.5));
+    return Math.max(-10, Math.min(10, diff * 1.4));
   }, [leftWeight, rightWeight]);
 
-  // Υπολογισμοί Εργαστηρίου 2 (Επαλήθευση)
+  // Lab 2 calculations
   const leftSideVal = useMemo(() => eqA * userX + eqB, [eqA, userX, eqB]);
   const isRootCorrect = leftSideVal === eqC;
+
+  const jsonLdData = useMemo(() => {
+    const breadcrumbList = {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: t.breadcrumbHome,
+          item: `${baseUrl}/`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: t.breadcrumbGrade,
+          item: `${baseUrl}/a-gymnasiou`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
+          name: t.breadcrumbCurrent,
+          item: `${baseUrl}/a-gymnasiou/31-algebrikes-sxeseis`,
+        },
+      ],
+    };
+
+    const learningResource = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'LearningResource',
+          '@id': `${baseUrl}/a-gymnasiou/31-algebrikes-sxeseis#learning-resource`,
+          name: extractPlainText(t.mainTitle),
+          description: extractPlainText(t.pageDescription),
+          inLanguage: locale,
+          educationalLevel: isEn ? 'Grade 7' : "Α' Γυμνασίου",
+          typicalAgeRange: '12-13',
+          isAccessibleForFree: true,
+          provider: {
+            '@id': 'https://learnmaths.gr/#organization',
+          },
+        },
+        breadcrumbList,
+      ],
+    };
+
+    return JSON.stringify(learningResource);
+  }, [baseUrl, isEn, locale, t]);
 
   return (
     <Layout
@@ -261,17 +493,24 @@ export default function AlgebrikesSxeseisTheoria() {
       actionButton={
         <Link
           href="/a-gymnasiou/31-algebrikes-sxeseis-ask"
+          locale={locale}
           className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-xs sm:text-sm md:text-base transition-all shadow-md shrink-0"
         >
-          <span>🎯</span>
           <span>{toCleanUppercase(t.exercisesBtn)}</span>
         </Link>
       }
     >
-      <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 py-6 pb-28 sm:pb-36 overflow-x-hidden space-y-8 sm:space-y-12">
+      <Head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLdData }}
+        />
+      </Head>
+
+      <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 4k:px-24 py-6 pb-28 sm:pb-36 overflow-x-hidden box-border space-y-8 sm:space-y-12">
         {/* Banner Header */}
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-indigo-800 text-white p-5 sm:p-8 lg:p-12 shadow-xl border border-indigo-700/50">
-          <div className="max-w-4xl space-y-3 sm:space-y-4">
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-indigo-800 text-white p-5 sm:p-8 lg:p-12 shadow-xl border border-indigo-700/50 min-w-0">
+          <div className="max-w-4xl space-y-3 sm:space-y-4 min-w-0">
             <span className="inline-block px-3 py-1 rounded-full text-xs sm:text-sm font-bold tracking-wider bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 break-words [overflow-wrap:anywhere]">
               {toCleanUppercase(t.chapterBadge)}
             </span>
@@ -285,7 +524,7 @@ export default function AlgebrikesSxeseisTheoria() {
         </section>
 
         {/* 1. ΤΙ ΕΙΝΑΙ Η ΕΞΙΣΩΣΗ */}
-        <section className="bg-white rounded-3xl p-4 sm:p-8 lg:p-10 shadow-sm border border-slate-200/80 space-y-6">
+        <section className="bg-white rounded-3xl p-4 sm:p-8 lg:p-10 shadow-sm border border-slate-200/80 space-y-6 min-w-0">
           <div className="border-b border-slate-100 pb-4">
             <h2 className="text-lg sm:text-2xl lg:text-3xl font-bold text-slate-900 flex items-center gap-3 break-words [overflow-wrap:anywhere]">
               <span className="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 text-indigo-600 font-extrabold text-base sm:text-lg shrink-0">
@@ -295,15 +534,16 @@ export default function AlgebrikesSxeseisTheoria() {
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10 text-slate-700 text-xs sm:text-sm md:text-base leading-relaxed">
-            <div className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10 text-slate-700 text-xs sm:text-sm md:text-base leading-relaxed min-w-0">
+            <div className="space-y-4 min-w-0">
               <p className="break-words [overflow-wrap:anywhere]">
-                <strong>{locale === 'el' ? 'Εξίσωση' : 'An Equation'}</strong> {t.sec1Def}{' '}
+                <strong>{isEn ? 'Equation' : 'Εξίσωση'}</strong> {t.sec1DefPrefix}{' '}
                 <strong>{t.sec1DefEquality}</strong> {t.sec1DefRest}{' '}
                 <strong>{t.sec1UnknownWord}</strong>.
               </p>
-              <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-950 font-black text-center text-lg sm:text-2xl font-mono shadow-sm inline-flex flex-wrap items-center justify-center gap-1 w-full max-w-full break-words [overflow-wrap:anywhere]">
-                <span>2 · x ＋ 3 ＝ 11</span>
+              <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-950 font-black text-center text-lg sm:text-2xl font-mono shadow-sm flex flex-wrap items-center justify-center gap-1.5 w-full min-w-0">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">2 · x ＋ 3</span>
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">＝ 11</span>
               </div>
               <ul className="list-disc list-inside space-y-2 text-xs sm:text-sm text-slate-600">
                 <li className="break-words [overflow-wrap:anywhere]">
@@ -322,27 +562,31 @@ export default function AlgebrikesSxeseisTheoria() {
             </div>
 
             {/* Λύση / Ρίζα της Εξίσωσης */}
-            <div className="bg-slate-50 p-4 sm:p-6 rounded-2xl border border-slate-200 space-y-3">
+            <div className="bg-slate-50 p-4 sm:p-6 rounded-2xl border border-slate-200 space-y-3 min-w-0">
               <div className="text-xs font-bold uppercase text-slate-500 tracking-wider">
                 {toCleanUppercase(t.calloutTitle)}
               </div>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed break-words [overflow-wrap:anywhere]">
-                <strong>{locale === 'el' ? 'Λύση (ή ρίζα)' : 'A Solution (or Root)'}</strong> {t.calloutDesc}{' '}
+                <strong>{isEn ? 'Solution (or Root)' : 'Λύση (ή ρίζα)'}</strong> {t.calloutDesc}{' '}
                 <strong>{t.calloutVerify}</strong> {t.calloutVerifyRest}
               </p>
               <div className="p-3 bg-white rounded-xl border border-slate-200 font-mono text-xs sm:text-sm space-y-2 break-words [overflow-wrap:anywhere]">
                 <div className="text-indigo-950 font-bold font-sans">
                   {t.calloutCheckTitle}
                 </div>
-                <div className="text-slate-600 inline-flex flex-wrap items-center gap-1">
-                  <span>{t.calloutCheckFailPrefix}</span>
-                  <span>2 · 3 ＋ 3 ＝ 6 ＋ 3 ＝ 9</span>
-                  <span>{t.calloutCheckFailRest} <strong>{t.calloutNotWord}</strong> {t.calloutCheckFailSuffix}</span>
+                <div className="text-slate-600 flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{t.calloutCheckFailPrefix}</span>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">2 · 3 ＋ 3 ＝ 9</span>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    {t.calloutCheckFailRest} <strong>{t.calloutNotWord}</strong> {t.calloutCheckFailSuffix}
+                  </span>
                 </div>
-                <div className="text-emerald-700 font-bold inline-flex flex-wrap items-center gap-1">
-                  <span>{t.calloutCheckPassPrefix}</span>
-                  <span>2 · 4 ＋ 3 ＝ 8 ＋ 3 ＝ 11</span>
-                  <span>{t.calloutCheckPassRest} <strong>{t.calloutIsRootWord}</strong>{t.calloutCheckPassSuffix}</span>
+                <div className="text-emerald-700 font-bold flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{t.calloutCheckPassPrefix}</span>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">2 · 4 ＋ 3 ＝ 11</span>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    {t.calloutCheckPassRest} <strong>{t.calloutIsRootWord}</strong>{t.calloutCheckPassSuffix}
+                  </span>
                 </div>
               </div>
             </div>
@@ -350,30 +594,37 @@ export default function AlgebrikesSxeseisTheoria() {
         </section>
 
         {/* 2. Η ΖΥΓΑΡΙΑ ΙΣΟΡΡΟΠΙΑΣ & ΕΡΓΑΣΤΗΡΙΟ 1 */}
-        <section className="bg-white rounded-3xl p-4 sm:p-8 lg:p-10 shadow-sm border border-slate-200/80 space-y-8">
-          <div className="border-b border-slate-100 pb-4">
+        <section className="bg-white rounded-3xl p-4 sm:p-8 lg:p-10 shadow-sm border border-slate-200/80 space-y-8 min-w-0">
+          <div className="border-b border-slate-100 pb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg sm:text-2xl lg:text-3xl font-bold text-slate-900 flex items-center gap-3 break-words [overflow-wrap:anywhere]">
               <span className="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 text-indigo-600 font-extrabold text-base sm:text-lg shrink-0">
                 2
               </span>
               <span>{t.sec2Title}</span>
             </h2>
+            <button
+              type="button"
+              onClick={generateRandomBalanceChallenge}
+              className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-bold text-xs sm:text-sm transition-all shadow-sm"
+            >
+              {t.challengeBtn}
+            </button>
           </div>
 
           <p className="text-slate-700 text-xs sm:text-sm md:text-base leading-relaxed break-words [overflow-wrap:anywhere]">
             {t.sec2Desc}
           </p>
 
-          {/* ΕΡΓΑΣΤΗΡΙΟ 1: ΔΙΑΔΡΑΣΤΙΚΗ ΖΥΓΑΡΙΑ ΜΕ ΚΟΥΤΙΑ ΚΑΙ ΜΠΑΛΕΣ */}
-          <div className="pt-2 space-y-5">
+          {/* ΕΡΓΑΣΤΗΡΙΟ 1: ΔΙΑΔΡΑΣΤΙΚΗ ΖΥΓΑΡΙΑ */}
+          <div className="pt-2 space-y-5 min-w-0">
             <h3 className="text-sm sm:text-base md:text-lg font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
               {t.lab1Heading}
             </h3>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
               {/* Χειριστήρια Steppers (5 cols) */}
-              <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-slate-50 p-4 sm:p-5 rounded-2xl border border-slate-200">
-                <div className="space-y-1">
+              <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-slate-50 p-4 sm:p-5 rounded-2xl border border-slate-200 min-w-0">
+                <div className="space-y-1 min-w-0">
                   <label className="text-[10px] font-bold text-indigo-900 uppercase block break-words [overflow-wrap:anywhere]">
                     {toCleanUppercase(t.boxesLabel)}
                   </label>
@@ -385,7 +636,7 @@ export default function AlgebrikesSxeseisTheoria() {
                     >
                       －
                     </button>
-                    <div className="h-full flex items-center justify-center bg-indigo-50 rounded-lg border border-indigo-200 font-bold text-xs font-mono text-indigo-950 px-1 text-center">
+                    <div className="h-full flex items-center justify-center bg-indigo-50 rounded-lg border border-indigo-200 font-bold text-xs font-mono text-indigo-950 px-1 text-center whitespace-nowrap">
                       {scaleCoeffA} {scaleCoeffA === 1 ? t.boxSingular : t.boxPlural}
                     </div>
                     <button
@@ -398,7 +649,7 @@ export default function AlgebrikesSxeseisTheoria() {
                   </div>
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-1 min-w-0">
                   <label className="text-[10px] font-bold text-slate-500 uppercase block break-words [overflow-wrap:anywhere]">
                     {toCleanUppercase(t.ballsLeftLabel)}
                   </label>
@@ -410,7 +661,7 @@ export default function AlgebrikesSxeseisTheoria() {
                     >
                       －
                     </button>
-                    <div className="h-full flex items-center justify-center bg-white rounded-lg border border-slate-200 font-bold text-xs font-mono text-slate-800 px-1 text-center">
+                    <div className="h-full flex items-center justify-center bg-white rounded-lg border border-slate-200 font-bold text-xs font-mono text-slate-800 px-1 text-center whitespace-nowrap">
                       ＋{formatNumber(scaleConstB)} {t.ballsUnit}
                     </div>
                     <button
@@ -423,7 +674,7 @@ export default function AlgebrikesSxeseisTheoria() {
                   </div>
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-1 min-w-0">
                   <label className="text-[10px] font-bold text-amber-700 uppercase block break-words [overflow-wrap:anywhere]">
                     {toCleanUppercase(t.ballsRightLabel)}
                   </label>
@@ -435,7 +686,7 @@ export default function AlgebrikesSxeseisTheoria() {
                     >
                       －
                     </button>
-                    <div className="h-full flex items-center justify-center bg-amber-50 rounded-lg border border-amber-200 font-bold text-xs font-mono text-amber-950 px-1 text-center">
+                    <div className="h-full flex items-center justify-center bg-amber-50 rounded-lg border border-amber-200 font-bold text-xs font-mono text-amber-950 px-1 text-center whitespace-nowrap">
                       {formatNumber(scaleTargetC)} {t.ballsUnit}
                     </div>
                     <button
@@ -448,7 +699,7 @@ export default function AlgebrikesSxeseisTheoria() {
                   </div>
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-1 min-w-0">
                   <label className="text-[10px] font-bold text-sky-700 uppercase block break-words [overflow-wrap:anywhere]">
                     {toCleanUppercase(t.tryXLabel)}
                   </label>
@@ -460,7 +711,7 @@ export default function AlgebrikesSxeseisTheoria() {
                     >
                       －
                     </button>
-                    <div className="h-full flex items-center justify-center bg-sky-50 rounded-lg border border-sky-200 font-bold text-xs font-mono text-sky-950 px-1 text-center">
+                    <div className="h-full flex items-center justify-center bg-sky-50 rounded-lg border border-sky-200 font-bold text-xs font-mono text-sky-950 px-1 text-center whitespace-nowrap">
                       x ＝ {formatNumber(scaleTestX)}
                     </div>
                     <button
@@ -473,22 +724,22 @@ export default function AlgebrikesSxeseisTheoria() {
                   </div>
                 </div>
 
-                {/* Υπόμνημα Χρωμάτων */}
-                <div className="sm:col-span-2 pt-2 border-t border-slate-200 grid grid-cols-3 gap-1 text-[10px] font-bold text-center">
-                  <div className="p-1 rounded bg-sky-100 text-sky-900 border border-sky-200 break-words [overflow-wrap:anywhere]">
-                    {t.legendBox} ({formatNumber(scaleTestX)} •)
+                {/* Υπόμνημα */}
+                <div className="sm:col-span-2 pt-2 border-t border-slate-200 grid grid-cols-3 gap-1.5 text-[10px] font-bold text-center">
+                  <div className="p-1.5 rounded bg-sky-100 text-sky-900 border border-sky-200 break-words [overflow-wrap:anywhere]">
+                    {t.legendBox}: {formatNumber(scaleTestX)}
                   </div>
-                  <div className="p-1 rounded bg-indigo-100 text-indigo-900 border border-indigo-200 break-words [overflow-wrap:anywhere]">
-                    {t.legendBallsLeft} ({formatNumber(scaleConstB)})
+                  <div className="p-1.5 rounded bg-indigo-100 text-indigo-900 border border-indigo-200 break-words [overflow-wrap:anywhere]">
+                    {t.legendBallsLeft}: {formatNumber(scaleConstB)}
                   </div>
-                  <div className="p-1 rounded bg-amber-100 text-amber-900 border border-amber-200 break-words [overflow-wrap:anywhere]">
-                    {t.legendBallsRight} ({formatNumber(scaleTargetC)})
+                  <div className="p-1.5 rounded bg-amber-100 text-amber-900 border border-amber-200 break-words [overflow-wrap:anywhere]">
+                    {t.legendBallsRight}: {formatNumber(scaleTargetC)}
                   </div>
                 </div>
               </div>
 
               {/* Οπτική Ζυγαριά σε SVG (7 cols) */}
-              <div className="lg:col-span-7 p-4 sm:p-6 rounded-2xl bg-slate-900 text-white space-y-4 shadow-md font-mono">
+              <div className="lg:col-span-7 p-4 sm:p-6 rounded-2xl bg-slate-900 text-white space-y-4 shadow-md font-mono min-w-0">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <span className="text-[10px] sm:text-xs uppercase tracking-wider text-indigo-300 font-bold font-sans">
                     {toCleanUppercase(t.scaleStatusTitle)}
@@ -504,30 +755,32 @@ export default function AlgebrikesSxeseisTheoria() {
                   </span>
                 </div>
 
-                {/* SVG Ζυγαριά - 740x400 Responsive */}
                 <div className="w-full max-w-full overflow-hidden bg-slate-950 rounded-xl border border-slate-800 p-2 sm:p-3 flex justify-center items-center">
                   <svg
                     viewBox="0 0 740 400"
-                    className="w-full max-w-[680px] h-auto"
+                    role="img"
+                    aria-label={t.scaleSvgAria}
+                    className="w-full max-w-[680px] h-auto mx-auto block select-none"
                     preserveAspectRatio="xMidYMid meet"
                   >
                     {/* Βάση & Κολόνα */}
                     <rect x="310" y="360" width="120" height="20" rx="6" fill="#334155" />
                     <polygon points="370,160 340,360 400,360" fill="#475569" stroke="#1e293b" strokeWidth="2" />
                     <circle cx="370" cy="160" r="12" fill="#f59e0b" />
+                    <text x="370" y="138" fill="#cbd5e1" fontSize="11" fontWeight="bold" textAnchor="middle">
+                      {t.svgPivotText}
+                    </text>
 
                     {/* Κινούμενο σύστημα ζυγού */}
                     <g transform={`rotate(${tiltAngle} 370 160)`} className="transition-transform duration-300">
-                      {/* Κεντρικός βραχίονας */}
                       <line x1="140" y1="160" x2="600" y2="160" stroke="#94a3b8" strokeWidth="6" strokeLinecap="round" />
 
-                      {/* --- ΑΡΙΣΤΕΡΟΣ ΔΙΣΚΟΣ --- */}
+                      {/* Αριστερός δίσκος */}
                       <g transform="translate(140, 160)">
                         <line x1="0" y1="0" x2="-120" y2="140" stroke="#64748b" strokeWidth="2.5" />
                         <line x1="0" y1="0" x2="120" y2="140" stroke="#64748b" strokeWidth="2.5" />
                         <ellipse cx="0" cy="140" rx="130" ry="22" fill="#1e293b" stroke="#38bdf8" strokeWidth="3" />
 
-                        {/* ΚΟΥΤΙΑ x (Συντελεστής α) */}
                         <g transform="translate(-115, 80)">
                           {Array.from({ length: scaleCoeffA }).map((_, boxIdx) => {
                             const bX = boxIdx * 38;
@@ -546,7 +799,6 @@ export default function AlgebrikesSxeseisTheoria() {
                                 <text x={bX + 17} y="13" fill="#38bdf8" fontSize="11" fontWeight="bold" textAnchor="middle">
                                   x
                                 </text>
-                                {/* Μπάλες μέσα στο κουτί */}
                                 {Array.from({ length: Math.min(scaleTestX, 15) }).map((_, bIdx) => (
                                   <circle
                                     key={`bb-${boxIdx}-${bIdx}`}
@@ -561,7 +813,6 @@ export default function AlgebrikesSxeseisTheoria() {
                           })}
                         </g>
 
-                        {/* ΜΠΑΛΕΣ β (Σταθερός όρος) - Διορθωμένο χωρίς συντακτικά προβλήματα */}
                         <g transform={`translate(${-115 + scaleCoeffA * 38 + 10}, 132)`}>
                           {Array.from({ length: scaleConstB }).map((_, bIdx) => (
                             <circle
@@ -576,19 +827,17 @@ export default function AlgebrikesSxeseisTheoria() {
                           ))}
                         </g>
 
-                        {/* Ετικέτα βάρους */}
-                        <text x="0" y="185" fill="#38bdf8" fontSize="13" fontWeight="bold" textAnchor="middle">
-                          {formatNumber(leftWeight)} {t.ballsUnit} ({scaleCoeffA}x ＋ {scaleConstB})
+                        <text x="0" y="180" fill="#38bdf8" fontSize="12" fontWeight="bold" textAnchor="middle">
+                          {t.svgLeftPanText}: {formatNumber(leftWeight)} {t.ballsUnit}
                         </text>
                       </g>
 
-                      {/* --- ΔΕΞΙΟΣ ΔΙΣΚΟΣ --- */}
+                      {/* Δεξιός δίσκος */}
                       <g transform="translate(600, 160)">
                         <line x1="0" y1="0" x2="-120" y2="140" stroke="#64748b" strokeWidth="2.5" />
                         <line x1="0" y1="0" x2="120" y2="140" stroke="#64748b" strokeWidth="2.5" />
                         <ellipse cx="0" cy="140" rx="130" ry="22" fill="#1e293b" stroke="#f59e0b" strokeWidth="3" />
 
-                        {/* ΜΠΑΛΕΣ γ (Δεξιός δίσκος) */}
                         <g transform="translate(-42, 132)">
                           {Array.from({ length: Math.min(scaleTargetC, 25) }).map((_, bIdx) => {
                             const col = bIdx % 7;
@@ -607,9 +856,8 @@ export default function AlgebrikesSxeseisTheoria() {
                           })}
                         </g>
 
-                        {/* Ετικέτα βάρους */}
-                        <text x="0" y="185" fill="#f59e0b" fontSize="13" fontWeight="bold" textAnchor="middle">
-                          {formatNumber(rightWeight)} {t.ballsUnit} (γ)
+                        <text x="0" y="180" fill="#f59e0b" fontSize="12" fontWeight="bold" textAnchor="middle">
+                          {t.svgRightPanText}: {formatNumber(rightWeight)} {t.ballsUnit}
                         </text>
                       </g>
                     </g>
@@ -618,23 +866,37 @@ export default function AlgebrikesSxeseisTheoria() {
 
                 {/* Επεξήγηση αποτελέσματος */}
                 <div className="p-3 sm:p-3.5 bg-white/10 rounded-xl border border-white/10 text-xs sm:text-sm font-sans space-y-2 text-slate-200 break-words [overflow-wrap:anywhere]">
-                  <div className="font-mono text-sm sm:text-base font-bold text-amber-300">
-                    {t.eqLabel} {scaleCoeffA} · x ＋ {scaleConstB} ＝ {scaleTargetC}
+                  <div className="font-mono text-sm sm:text-base font-bold text-amber-300 flex flex-wrap items-center gap-1.5">
+                    <span className="font-sans">{t.eqLabel}</span>
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      {scaleCoeffA} · x ＋ {scaleConstB} ＝ {scaleTargetC}
+                    </span>
                   </div>
                   <div className="space-y-1">
-                    <div>
-                      {t.testAttemptPrefix} <strong>x ＝ {formatNumber(scaleTestX)}</strong> {t.testAttemptSuffix}
+                    <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      <span>{t.testAttemptPrefix}</span>
+                      <strong>x ＝ {formatNumber(scaleTestX)}</strong>
                     </div>
-                    <div className="font-mono text-xs sm:text-sm inline-flex flex-wrap items-center gap-1">
+                    <div className="font-mono text-xs sm:text-sm flex flex-wrap items-center gap-1.5">
                       <span className="font-sans text-slate-300">{t.leftPanLabel}</span>
-                      <span>{scaleCoeffA} · ({scaleTestX}) ＋ {scaleConstB} ＝ <strong>{formatNumber(leftWeight)} {t.ballsUnit}</strong></span>
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        {scaleCoeffA} · {scaleTestX} ＋ {scaleConstB} ＝ <strong>{formatNumber(leftWeight)}</strong>
+                      </span>
                     </div>
-                    <div className="font-mono text-xs sm:text-sm inline-flex flex-wrap items-center gap-1">
+                    <div className="font-mono text-xs sm:text-sm flex flex-wrap items-center gap-1.5">
                       <span className="font-sans text-slate-300">{t.rightPanLabel}</span>
-                      <span><strong>{formatNumber(rightWeight)} {t.ballsUnit}</strong></span>
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <strong>{formatNumber(rightWeight)}</strong>
+                      </span>
                     </div>
                   </div>
-                  <div className={isBalanced ? 'text-emerald-400 font-bold pt-1 break-words [overflow-wrap:anywhere]' : 'text-rose-400 font-bold pt-1 break-words [overflow-wrap:anywhere]'}>
+                  <div
+                    className={
+                      isBalanced
+                        ? 'text-emerald-400 font-bold pt-1 break-words [overflow-wrap:anywhere]'
+                        : 'text-rose-400 font-bold pt-1 break-words [overflow-wrap:anywhere]'
+                    }
+                  >
                     {isBalanced
                       ? t.balancedSuccessMsg(scaleTestX)
                       : t.unbalancedFailMsg(leftWeight, rightWeight, scaleTestX)}
@@ -645,8 +907,8 @@ export default function AlgebrikesSxeseisTheoria() {
           </div>
         </section>
 
-        {/* 3. ΔΟΚΙΜΑΣΤΗΡΙΟ ΕΠΑΛΗΘΕΥΣΗΣ ΕΞΙΣΩΣΗΣ & ΕΡΓΑΣΤΗΡΙΟ 2 */}
-        <section className="bg-white rounded-3xl p-4 sm:p-8 lg:p-10 shadow-sm border border-slate-200/80 space-y-8">
+        {/* 3. ΑΝΙΧΝΕΥΤΗΣ ΡΙΖΑΣ & ΕΛΕΓΧΟΣ ΙΣΟΤΗΤΑΣ (ΕΡΓΑΣΤΗΡΙΟ 2) */}
+        <section className="bg-white rounded-3xl p-4 sm:p-8 lg:p-10 shadow-sm border border-slate-200/80 space-y-6 min-w-0">
           <div className="border-b border-slate-100 pb-4">
             <h2 className="text-lg sm:text-2xl lg:text-3xl font-bold text-slate-900 flex items-center gap-3 break-words [overflow-wrap:anywhere]">
               <span className="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 text-indigo-600 font-extrabold text-base sm:text-lg shrink-0">
@@ -656,10 +918,71 @@ export default function AlgebrikesSxeseisTheoria() {
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            {/* Steppers (5 cols) */}
-            <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 sm:p-5 rounded-2xl border border-slate-200">
-              <div className="space-y-1">
+          <p className="text-slate-700 text-xs sm:text-sm md:text-base leading-relaxed break-words [overflow-wrap:anywhere]">
+            {t.sec3Desc}
+          </p>
+
+          <h3 className="text-sm sm:text-base md:text-lg font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
+            {t.lab2Heading}
+          </h3>
+
+          {/* Επιλογή Έτοιμης Εξίσωσης & Γρήγορων Τιμών x */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200 min-w-0">
+            <div className="space-y-1.5 min-w-0">
+              <div className="text-[10px] font-bold uppercase text-indigo-900 tracking-wider">
+                {toCleanUppercase(t.presetLabel)}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {PRESET_EQUATIONS.map((preset, idx) => {
+                  const active = preset.id === activePresetId;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => applyPreset(preset)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                        active
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                      }`}
+                    >
+                      {t.presetNames[idx]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5 min-w-0">
+              <div className="text-[10px] font-bold uppercase text-sky-800 tracking-wider">
+                {toCleanUppercase(t.quickCandidatesLabel)}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {activePreset.candidates.map((cand) => {
+                  const selected = userX === cand;
+                  return (
+                    <button
+                      key={cand}
+                      type="button"
+                      onClick={() => setUserX(cand)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold border transition-all ${
+                        selected
+                          ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+                          : 'bg-white text-slate-800 border-slate-300 hover:bg-sky-50'
+                      }`}
+                    >
+                      x ＝ {cand}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
+            {/* Ρυθμιστές παραμέτρων (5 cols) */}
+            <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 sm:p-5 rounded-2xl border border-slate-200 min-w-0">
+              <div className="space-y-1 min-w-0">
                 <label className="text-[10px] font-bold text-indigo-900 uppercase block break-words [overflow-wrap:anywhere]">
                   {toCleanUppercase(t.coeffLabel)}
                 </label>
@@ -671,7 +994,7 @@ export default function AlgebrikesSxeseisTheoria() {
                   >
                     －
                   </button>
-                  <div className="h-full flex items-center justify-center bg-white rounded-lg border border-slate-200 font-bold text-xs font-mono text-indigo-950">
+                  <div className="h-full flex items-center justify-center bg-white rounded-lg border border-slate-200 font-bold text-xs font-mono text-indigo-950 whitespace-nowrap">
                     {eqA > 0 ? `＋${eqA}` : eqA}
                   </div>
                   <button
@@ -684,7 +1007,7 @@ export default function AlgebrikesSxeseisTheoria() {
                 </div>
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <label className="text-[10px] font-bold text-slate-500 uppercase block break-words [overflow-wrap:anywhere]">
                   {toCleanUppercase(t.constLabel)}
                 </label>
@@ -696,7 +1019,7 @@ export default function AlgebrikesSxeseisTheoria() {
                   >
                     －
                   </button>
-                  <div className="h-full flex items-center justify-center bg-white rounded-lg border border-slate-200 font-bold text-xs font-mono text-slate-800">
+                  <div className="h-full flex items-center justify-center bg-white rounded-lg border border-slate-200 font-bold text-xs font-mono text-slate-800 whitespace-nowrap">
                     {eqB > 0 ? `＋${eqB}` : eqB}
                   </div>
                   <button
@@ -709,7 +1032,7 @@ export default function AlgebrikesSxeseisTheoria() {
                 </div>
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <label className="text-[10px] font-bold text-amber-700 uppercase block break-words [overflow-wrap:anywhere]">
                   {toCleanUppercase(t.side2Label)}
                 </label>
@@ -721,7 +1044,7 @@ export default function AlgebrikesSxeseisTheoria() {
                   >
                     －
                   </button>
-                  <div className="h-full flex items-center justify-center bg-amber-50 rounded-lg border border-amber-200 font-bold text-xs font-mono text-amber-950">
+                  <div className="h-full flex items-center justify-center bg-amber-50 rounded-lg border border-amber-200 font-bold text-xs font-mono text-amber-950 whitespace-nowrap">
                     {eqC > 0 ? `＋${eqC}` : eqC}
                   </div>
                   <button
@@ -734,7 +1057,7 @@ export default function AlgebrikesSxeseisTheoria() {
                 </div>
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <label className="text-[10px] font-bold text-sky-700 uppercase block break-words [overflow-wrap:anywhere]">
                   {toCleanUppercase(t.testXLabel)}
                 </label>
@@ -746,7 +1069,7 @@ export default function AlgebrikesSxeseisTheoria() {
                   >
                     －
                   </button>
-                  <div className="h-full flex items-center justify-center bg-sky-50 rounded-lg border border-sky-200 font-bold text-xs font-mono text-sky-950">
+                  <div className="h-full flex items-center justify-center bg-sky-50 rounded-lg border border-sky-200 font-bold text-xs font-mono text-sky-950 whitespace-nowrap">
                     x ＝ {userX}
                   </div>
                   <button
@@ -760,8 +1083,8 @@ export default function AlgebrikesSxeseisTheoria() {
               </div>
             </div>
 
-            {/* Αναλυτικός Έλεγχος (7 cols) */}
-            <div className="lg:col-span-7 p-4 sm:p-6 rounded-2xl bg-slate-900 text-white space-y-4 shadow-md font-mono">
+            {/* Οπτικός Συγκριτής Δύο Μελών (7 cols) */}
+            <div className="lg:col-span-7 p-4 sm:p-6 rounded-2xl bg-slate-900 text-white space-y-4 shadow-md font-mono min-w-0">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <span className="text-[10px] sm:text-xs uppercase tracking-wider text-indigo-300 font-bold font-sans">
                   {toCleanUppercase(t.verifyTesterTitle)}
@@ -777,26 +1100,99 @@ export default function AlgebrikesSxeseisTheoria() {
                 </span>
               </div>
 
-              {/* Εμφάνιση Εξίσωσης */}
-              <div className="p-3.5 bg-white/10 rounded-xl border border-white/10 text-center text-lg sm:text-2xl font-black inline-flex flex-wrap items-center justify-center gap-1 w-full max-w-full break-words [overflow-wrap:anywhere]">
-                <span className="text-sky-300">{eqA}x</span>{' '}
-                <span className="text-slate-300">{eqB >= 0 ? `＋ ${eqB}` : `－ ${Math.abs(eqB)}`}</span>{' '}
-                <span className="text-amber-400">＝</span>{' '}
-                <span className="text-emerald-400">{eqC}</span>
+              {/* Εξίσωση */}
+              <div className="p-3.5 bg-white/10 rounded-xl border border-white/10 text-center text-lg sm:text-2xl font-black flex flex-wrap items-center justify-center gap-1.5 w-full min-w-0">
+                <span className="text-sky-300 inline-flex items-center gap-1.5 whitespace-nowrap">
+                  {eqA} · x {eqB >= 0 ? `＋ ${eqB}` : `－ ${Math.abs(eqB)}`}
+                </span>
+                <span className="text-amber-400 inline-flex items-center gap-1.5 whitespace-nowrap">
+                  ＝ {eqC}
+                </span>
               </div>
 
-              {/* Βήματα Υπολογισμού */}
+              {/* SVG Συγκριτής 1ου και 2ου μέλους */}
+              <div className="w-full max-w-full overflow-hidden bg-slate-950 rounded-xl border border-slate-800 p-2 sm:p-3">
+                <svg
+                  viewBox="0 0 640 160"
+                  role="img"
+                  aria-label={t.comparatorSvgAria}
+                  className="w-full max-w-[640px] h-auto mx-auto block select-none"
+                  preserveAspectRatio="xMidYMid meet"
+                >
+                  {/* Κάρτα 1ου μέλους */}
+                  <rect
+                    x="25"
+                    y="20"
+                    width="240"
+                    height="115"
+                    rx="14"
+                    fill="#1e293b"
+                    stroke="#38bdf8"
+                    strokeWidth="2.5"
+                  />
+                  <text x="145" y="45" fill="#7dd3fc" fontSize="12" fontWeight="bold" textAnchor="middle">
+                    {t.svgSide1Box}
+                  </text>
+                  <text x="145" y="92" fill="#ffffff" fontSize="26" fontWeight="bold" textAnchor="middle">
+                    {leftSideVal}
+                  </text>
+
+                  {/* Κεντρικό σύμβολο σύγκρισης */}
+                  <circle
+                    cx="320"
+                    cy="78"
+                    r="34"
+                    fill={isRootCorrect ? '#064e3b' : '#4c0519'}
+                    stroke={isRootCorrect ? '#34d399' : '#fb7185'}
+                    strokeWidth="3"
+                  />
+                  <text
+                    x="320"
+                    y="87"
+                    fill={isRootCorrect ? '#6ee7b7' : '#fda4af'}
+                    fontSize="26"
+                    fontWeight="bold"
+                    textAnchor="middle"
+                  >
+                    {isRootCorrect ? '＝' : '≠'}
+                  </text>
+
+                  {/* Κάρτα 2ου μέλους */}
+                  <rect
+                    x="375"
+                    y="20"
+                    width="240"
+                    height="115"
+                    rx="14"
+                    fill="#1e293b"
+                    stroke="#f59e0b"
+                    strokeWidth="2.5"
+                  />
+                  <text x="495" y="45" fill="#fcd34d" fontSize="12" fontWeight="bold" textAnchor="middle">
+                    {t.svgSide2Box}
+                  </text>
+                  <text x="495" y="92" fill="#ffffff" fontSize="26" fontWeight="bold" textAnchor="middle">
+                    {eqC}
+                  </text>
+                </svg>
+              </div>
+
+              {/* Αναλυτική αντικατάσταση */}
               <div className="p-3.5 bg-white/5 rounded-xl border border-white/10 text-xs sm:text-sm font-sans space-y-2 text-slate-200 break-words [overflow-wrap:anywhere]">
-                <div>
-                  <strong>{t.calcSide1Title(userX)}</strong>
+                <div className="font-mono text-xs sm:text-sm md:text-base text-indigo-200 flex flex-wrap items-center gap-1.5 leading-relaxed">
+                  <span className="font-sans">{t.side1Label}</span>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    ＝ {eqA} · ({userX}) {eqB >= 0 ? `＋ ${eqB}` : `－ ${Math.abs(eqB)}`}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    ＝ <strong>{leftSideVal}</strong>
+                  </span>
                 </div>
-                <div className="font-mono text-xs sm:text-sm md:text-base text-indigo-200 inline-flex flex-wrap items-center gap-1 leading-relaxed">
-                  <span>{t.side1Label} ＝ ({eqA}) · ({userX}) ＋ ({eqB})</span>
-                  <span>＝ {eqA * userX} {eqB >= 0 ? `＋ ${eqB}` : `－ ${Math.abs(eqB)}`}</span>
-                  <span>＝ <strong>{leftSideVal}</strong></span>
-                </div>
-                <div className="font-mono text-xs sm:text-sm md:text-base text-amber-300">
-                  {t.side2ResultLabel} ＝ <strong>{eqC}</strong>
+                <div className="font-mono text-xs sm:text-sm md:text-base text-amber-300 flex flex-wrap items-center gap-1.5">
+                  <span className="font-sans">{t.side2ResultLabel}</span>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    ＝ <strong>{eqC}</strong>
+                  </span>
                 </div>
               </div>
 
@@ -812,6 +1208,45 @@ export default function AlgebrikesSxeseisTheoria() {
                   : t.verifyFailMsg(leftSideVal, eqC, userX)}
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* 4. ΣΥΝΟΠΤΙΚΟΣ ΠΙΝΑΚΑΣ */}
+        <section className="bg-white rounded-3xl p-4 sm:p-8 lg:p-10 shadow-sm border border-slate-200/80 space-y-4 min-w-0">
+          <h2 className="text-lg sm:text-2xl font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
+            {t.tableTitle}
+          </h2>
+          <div className="w-full min-w-0">
+            <table className="w-full table-fixed border-collapse border border-slate-200 text-xs sm:text-sm text-left">
+              <thead>
+                <tr className="bg-slate-100 text-slate-900">
+                  <th className="p-2.5 sm:p-3 border border-slate-200 font-bold break-words [overflow-wrap:anywhere]">
+                    {t.thConcept}
+                  </th>
+                  <th className="p-2.5 sm:p-3 border border-slate-200 font-bold break-words [overflow-wrap:anywhere]">
+                    {t.thExample}
+                  </th>
+                  <th className="p-2.5 sm:p-3 border border-slate-200 font-bold break-words [overflow-wrap:anywhere]">
+                    {t.thRole}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {t.rows.map((row) => (
+                  <tr key={row.concept} className="odd:bg-white even:bg-slate-50/60">
+                    <td className="p-2.5 sm:p-3 border border-slate-200 font-semibold text-slate-900 break-words [overflow-wrap:anywhere]">
+                      {row.concept}
+                    </td>
+                    <td className="p-2.5 sm:p-3 border border-slate-200 font-mono text-indigo-900 break-words [overflow-wrap:anywhere]">
+                      {row.example}
+                    </td>
+                    <td className="p-2.5 sm:p-3 border border-slate-200 text-slate-700 break-words [overflow-wrap:anywhere]">
+                      {row.role}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
       </div>
