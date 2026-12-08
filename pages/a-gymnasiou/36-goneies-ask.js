@@ -1,22 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import Head from 'next/head';
 import Layout from '../../components/Layout';
-
-// ============================================================================
-// HELPER ΓΙΑ ΚΑΤΑΚΟΡΥΦΗ ΚΛΑΣΜΑΤΙΚΗ ΜΟΡΦΗ ΣΕ HTML STRINGS
-// ============================================================================
-const fracHtml = (num, den, isNeg = false) => {
-  const numStr = String(num);
-  const denStr = String(den);
-  const hasMinus = numStr.startsWith('-') || denStr.startsWith('-') || isNeg;
-  const displayNum = numStr.replace(/^-/, '');
-  const displayDen = denStr.replace(/^-/, '');
-
-  return `<span class="inline-flex items-center gap-0.5 align-middle mx-0.5 sm:mx-1 font-mono text-[0.85em] sm:text-[0.9em] leading-none shrink-0 max-w-full">${
-    hasMinus ? '<span class="font-bold">－</span>' : ''
-  }<span class="inline-flex flex-col items-center justify-center leading-none text-center"><span class="pb-0.5 px-0.5 sm:px-1 border-b-2 border-current w-full text-center break-all">${displayNum}</span><span class="pt-0.5 px-0.5 sm:px-1 w-full text-center break-all">${displayDen}</span></span></span>`;
-};
 
 // ============================================================================
 // ΚΑΘΑΡΙΣΜΟΣ ΤΟΝΩΝ ΓΙΑ ΚΕΦΑΛΑΙΑ (Διατηρείται μόνο το Α')
@@ -32,6 +18,118 @@ function toCleanUppercase(str) {
     .join('');
 }
 
+// ============================================================================
+// ΜΕΤΑΤΡΟΠΗ ΠΕΡΙΕΧΟΜΕΝΟΥ ΣΕ ΚΑΘΑΡΟ ΑΠΛΟ ΚΕΙΜΕΝΟ ΓΙΑ JSON-LD
+// ============================================================================
+function extractPlainText(node) {
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') {
+    return String(node).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  if (Array.isArray(node)) {
+    return node.map(extractPlainText).join(' ').replace(/\s+/g, ' ').trim();
+  }
+  if (typeof node === 'object' && node.props) {
+    return extractPlainText(node.props.children);
+  }
+  return '';
+}
+
+// ============================================================================
+// ΜΑΘΗΜΑΤΙΚΑ CUSTOM COMPONENTS (Frac, ComplexFrac, Pow, Radical)
+// ============================================================================
+function Frac({ num, den, small = false, isNeg = false, className = '' }) {
+  const numStr = String(num);
+  const denStr = String(den);
+  const hasMinus = numStr.startsWith('-') || denStr.startsWith('-') || isNeg;
+  const displayNum = numStr.replace(/^-/, '');
+  const displayDen = denStr.replace(/^-/, '');
+  const sizeClass = small ? 'text-[0.8em]' : 'text-[0.86em]';
+
+  return (
+    <span
+      className={`inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-0.5 font-mono ${sizeClass} leading-none ${className}`}
+    >
+      {hasMinus && (
+        <span className="row-span-3 self-center pr-1 font-bold">－</span>
+      )}
+      <span className="px-1 pb-0.5 text-center">{displayNum}</span>
+      <span className="w-full border-t border-current my-0.5" aria-hidden="true" />
+      <span className="px-1 pt-0.5 text-center">{displayDen}</span>
+    </span>
+  );
+}
+
+function ComplexFrac({ num, den, className = '' }) {
+  return (
+    <span
+      className={`inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-1 font-mono text-[0.88em] leading-none ${className}`}
+    >
+      <span className="px-1.5 pb-1 text-center">{num}</span>
+      <span className="w-full border-t-[2.4px] border-current my-0.5" aria-hidden="true" />
+      <span className="px-1.5 pt-1 text-center">{den}</span>
+    </span>
+  );
+}
+
+function Pow({ base, exp, className = '' }) {
+  return (
+    <span className={`inline-flex items-baseline whitespace-nowrap align-baseline ${className}`}>
+      <span>{base}</span>
+      <sup className="text-[0.72em] leading-none ml-0.5 font-semibold">{exp}</sup>
+    </span>
+  );
+}
+
+function Radical({ children, className = '' }) {
+  return (
+    <span className={`inline-flex items-stretch align-middle whitespace-nowrap mx-0.5 ${className}`}>
+      <svg
+        viewBox="0 0 16 28"
+        className="w-3.5 h-[1.25em] shrink-0 self-end text-current"
+        role="img"
+        aria-label="√"
+      >
+        <polyline
+          points="1,16 5,25 11,3 16,3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className="border-t-[1.6px] border-current pt-0.5 px-0.5 leading-none">
+        {children}
+      </span>
+    </span>
+  );
+}
+
+// ============================================================================
+// HELPER ΓΙΑ ΚΑΤΑΚΟΡΥΦΗ ΚΛΑΣΜΑΤΙΚΗ ΜΟΡΦΗ ΣΕ HTML STRINGS
+// ============================================================================
+const fracHtml = (num, den, isNeg = false, small = false) => {
+  const numStr = String(num);
+  const denStr = String(den);
+  const hasMinus = numStr.startsWith('-') || denStr.startsWith('-') || isNeg;
+  const displayNum = numStr.replace(/^-/, '');
+  const displayDen = denStr.replace(/^-/, '');
+  const sizeClass = small ? 'text-[0.8em]' : 'text-[0.86em]';
+
+  return (
+    `<span class="inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-0.5 font-mono ${sizeClass} leading-none">` +
+    (hasMinus ? `<span class="row-span-3 self-center pr-1 font-bold">－</span>` : ``) +
+    `<span class="px-1 pb-0.5 leading-none">${displayNum}</span>` +
+    `<span aria-hidden="true" class="w-full h-[1.5px] bg-current my-[1px]"></span>` +
+    `<span class="px-1 pt-0.5 leading-none">${displayDen}</span>` +
+    `</span>`
+  );
+};
+
+const unitSpanHtml = (text) =>
+  `<span class="inline-flex items-center gap-1.5 whitespace-nowrap">${text}</span>`;
+
 const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 
 const shuffleArray = (array) => {
@@ -46,7 +144,7 @@ const shuffleArray = (array) => {
 const makeUniqueOptions = (correct, wrongCandidates) => {
   const unique = new Set([String(correct)]);
   for (const opt of wrongCandidates) {
-    if (opt !== undefined && opt !== null && opt !== '') {
+    if (opt !== undefined && opt !== null && String(opt).trim() !== '') {
       unique.add(String(opt));
     }
     if (unique.size === 4) break;
@@ -59,25 +157,158 @@ const makeUniqueOptions = (correct, wrongCandidates) => {
     } else {
       unique.add(`${correct} (${count})`);
     }
-    count++;
+    count += 1;
   }
   return shuffleArray(Array.from(unique));
 };
 
 // ============================================================================
-// ΣΥΓΚΕΝΤΡΩΤΙΚΟ ΛΕΞΙΚΟ UI (i18n)
+// ΕΠΕΞΗΓΗΜΑΤΙΚΟ ΣΧΗΜΑ SVG ΣΤΗ ΛΥΣΗ (ΜΟΝΟ ΜΕΤΑ ΤΗΝ ΥΠΟΒΟΛΗ)
 // ============================================================================
-const DICTIONARY = {
+function AngleDiagram({ spec, locale }) {
+  if (!spec) return null;
+  const isEn = locale === 'en';
+  const kind = spec.kind || 'single';
+
+  // Κατακορυφήν γωνίες από δύο τεμνόμενες ευθείες
+  if (kind === 'vertical') {
+    return (
+      <div className="w-full max-w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-950 p-2">
+        <svg
+          viewBox="0 0 620 165"
+          role="img"
+          aria-label={spec.ariaLabel}
+          className="w-full max-w-[580px] h-auto mx-auto block select-none"
+          preserveAspectRatio="xMidYMid meet"
+        >
+          <line x1="140" y1="32" x2="480" y2="132" stroke="#38bdf8" strokeWidth="3" />
+          <line x1="140" y1="132" x2="480" y2="32" stroke="#f59e0b" strokeWidth="3" />
+          <circle cx="310" cy="82" r="5" fill="#ffffff" />
+          <text x="382" y="86" fill="#6ee7b7" fontSize="12" fontWeight="bold" textAnchor="middle">
+            {spec.angLabel}
+          </text>
+          <text x="238" y="86" fill="#fde68a" fontSize="12" fontWeight="bold" textAnchor="middle">
+            {spec.oppLabel}
+          </text>
+          <text x="310" y="152" fill="#7dd3fc" fontSize="11" fontWeight="bold" textAnchor="middle">
+            {spec.summary}
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
+  // Διχοτόμος γωνίας
+  if (kind === 'bisector') {
+    return (
+      <div className="w-full max-w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-950 p-2">
+        <svg
+          viewBox="0 0 620 170"
+          role="img"
+          aria-label={spec.ariaLabel}
+          className="w-full max-w-[580px] h-auto mx-auto block select-none"
+          preserveAspectRatio="xMidYMid meet"
+        >
+          <line x1="180" y1="138" x2="440" y2="138" stroke="#38bdf8" strokeWidth="3" />
+          <line x1="180" y1="138" x2="360" y2="28" stroke="#38bdf8" strokeWidth="3" />
+          <line x1="180" y1="138" x2="425" y2="76" stroke="#34d399" strokeWidth="2.5" strokeDasharray="6 4" />
+          <circle cx="180" cy="138" r="5" fill="#fbbf24" />
+          <text x="164" y="144" fill="#fde68a" fontSize="12" fontWeight="bold" textAnchor="end">
+            {isEn ? 'O' : 'Ο'}
+          </text>
+          <text x="348" y="116" fill="#6ee7b7" fontSize="11" fontWeight="bold" textAnchor="middle">
+            {spec.half1}
+          </text>
+          <text x="355" y="131" fill="#fde68a" fontSize="11" fontWeight="bold" textAnchor="middle">
+            {spec.half2}
+          </text>
+          <text x="310" y="160" fill="#7dd3fc" fontSize="11" fontWeight="bold" textAnchor="middle">
+            {spec.summary}
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
+  // Εφεξής ή διαδοχικές γωνίες πάνω σε ευθεία / ορθή γωνία
+  if (kind === 'pair') {
+    return (
+      <div className="w-full max-w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-950 p-2">
+        <svg
+          viewBox="0 0 620 165"
+          role="img"
+          aria-label={spec.ariaLabel}
+          className="w-full max-w-[580px] h-auto mx-auto block select-none"
+          preserveAspectRatio="xMidYMid meet"
+        >
+          <line x1="140" y1="126" x2="480" y2="126" stroke="#38bdf8" strokeWidth="3" />
+          <line x1="310" y1="126" x2="215" y2="34" stroke="#f59e0b" strokeWidth="3" />
+          {spec.thirdRay && (
+            <line x1="310" y1="126" x2="415" y2="38" stroke="#34d399" strokeWidth="2.5" />
+          )}
+          <circle cx="310" cy="126" r="5" fill="#fbbf24" />
+          <text x="255" y="106" fill="#fde68a" fontSize="11" fontWeight="bold" textAnchor="middle">
+            {spec.part1}
+          </text>
+          <text x="350" y="106" fill="#6ee7b7" fontSize="11" fontWeight="bold" textAnchor="middle">
+            {spec.part2}
+          </text>
+          <text x="310" y="150" fill="#7dd3fc" fontSize="11" fontWeight="bold" textAnchor="middle">
+            {spec.summary}
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
+  // Απλή γωνία / είδος γωνίας
+  return (
+    <div className="w-full max-w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-950 p-2">
+      <svg
+        viewBox="0 0 620 160"
+        role="img"
+        aria-label={spec.ariaLabel}
+        className="w-full max-w-[580px] h-auto mx-auto block select-none"
+        preserveAspectRatio="xMidYMid meet"
+      >
+        <line x1="180" y1="124" x2="450" y2="124" stroke="#38bdf8" strokeWidth="3" />
+        <line
+          x1="180"
+          y1="124"
+          x2={spec.endX || 390}
+          y2={spec.endY || 34}
+          stroke="#f59e0b"
+          strokeWidth="3"
+        />
+        <circle cx="180" cy="124" r="5" fill="#fbbf24" />
+        <text x="164" y="128" fill="#fde68a" fontSize="12" fontWeight="bold" textAnchor="end">
+          {isEn ? 'O' : 'Ο'}
+        </text>
+        <text x="320" y="88" fill="#6ee7b7" fontSize="12" fontWeight="bold" textAnchor="middle">
+          {spec.badge}
+        </text>
+        <text x="310" y="146" fill="#7dd3fc" fontSize="11" fontWeight="bold" textAnchor="middle">
+          {spec.summary}
+        </text>
+      </svg>
+    </div>
+  );
+}
+
+// ============================================================================
+// ΣΥΓΚΕΝΤΡΩΤΙΚΟ ΑΝΤΙΚΕΙΜΕΝΟ I18N (el / en)
+// ============================================================================
+const I18N = {
   el: {
-    pageTitle: "Ασκήσεις: Γωνίες, Είδη & Σχέσεις Γωνιών | Α' Γυμνασίου",
-    pageDesc:
+    metaTitle: "Ασκήσεις: Γωνίες, Είδη & Σχέσεις Γωνιών | Α' Γυμνασίου",
+    metaDesc:
       "12 δυναμικές ασκήσεις και προβλήματα σε είδη γωνιών, εφεξής, συμπληρωματικές, παραπληρωματικές, κατακορυφήν και διχοτόμο για την Α' Γυμνασίου.",
     navGrade: "Α' Γυμνασίου",
     btnTheory: 'ΘΕΩΡΙΑ',
     badge: "Α' ΓΥΜΝΑΣΙΟΥ • ΚΕΦΑΛΑΙΟ ΓΕΩΜΕΤΡΙΑΣ 02 • ΕΞΑΣΚΗΣΗ",
     title: 'Γωνίες: Είδη, Σχέσεις & Προβλήματα',
     subtitle:
-      'Επίλυσε τις παρακάτω 12 επιλεγμένες ασκήσεις σε είδη γωνιών, συμπληρωματικές, παραπληρωματικές, κατακορυφήν και διχοτόμο. Στο τέλος πάτησε «ΕΛΕΓΧΟΣ ΑΠΑΝΤΗΣΕΩΝ».',
+      'Επίλυσε 12 αυτόνομες ασκήσεις σε είδη γωνιών, συμπληρωματικές, παραπληρωματικές, κατακορυφήν και διχοτόμο. Πάτησε «ΕΛΕΓΧΟΣ ΑΠΑΝΤΗΣΕΩΝ» για βαθμολογία και επεξηγηματικά σχήματα.',
     checkBtn: 'ΕΛΕΓΧΟΣ ΑΠΑΝΤΗΣΕΩΝ',
     newBtn: 'ΝΕΕΣ ΑΣΚΗΣΕΙΣ',
     btnCheckShort: 'ΕΛΕΓΧΟΣ',
@@ -90,17 +321,19 @@ const DICTIONARY = {
     wrongLabel: 'ΛΑΘΟΣ',
     correctAnswerLabel: 'ΣΩΣΤΗ ΑΠΑΝΤΗΣΗ:',
     problemBadge: 'ΠΡΟΒΛΗΜΑ',
+    breadcrumbHome: 'Αρχική',
+    breadcrumbCurrent: 'Ασκήσεις: Γωνίες, Είδη & Σχέσεις Γωνιών',
   },
   en: {
-    pageTitle: 'Exercises: Angles, Types & Relations | Grade 7',
-    pageDesc:
+    metaTitle: 'Exercises: Angles, Types & Relations | Grade 7',
+    metaDesc:
       '12 dynamic exercises and problems on angle types, adjacent, complementary, supplementary, vertically opposite angles and bisector for Grade 7.',
     navGrade: 'Grade 7',
     btnTheory: 'THEORY',
     badge: 'GRADE 7 • GEOMETRY CHAPTER 02 • PRACTICE',
     title: 'Angles: Types, Relations & Problems',
     subtitle:
-      'Solve the 12 selected exercises on angle types, complementary, supplementary, vertically opposite angles and bisectors. Click "CHECK ANSWERS" when finished.',
+      'Solve 12 standalone exercises on angle types, complementary, supplementary, vertically opposite angles and bisectors. Click "CHECK ANSWERS" for your score and explanatory diagrams.',
     checkBtn: 'CHECK ANSWERS',
     newBtn: 'NEW EXERCISES',
     btnCheckShort: 'CHECK',
@@ -113,14 +346,15 @@ const DICTIONARY = {
     wrongLabel: 'WRONG',
     correctAnswerLabel: 'CORRECT ANSWER:',
     problemBadge: 'PROBLEM',
+    breadcrumbHome: 'Home',
+    breadcrumbCurrent: 'Exercises: Angles, Types & Relations',
   },
 };
 
 // ============================================================================
-// 12 ΘΕΜΑΤΙΚΕΣ ΔΕΞΑΜΕΝΕΣ ΓΙΑ ΤΙΣ ΓΩΝΙΕΣ (10 ΠΑΡΑΛΛΑΓΕΣ ΑΝΑ ΔΕΞΑΜΕΝΗ ΜΕ i18n)
+// 12 ΔΕΞΑΜΕΝΕΣ ΓΙΑ ΤΙΣ ΓΩΝΙΕΣ (≥10 ΕΚΔΟΣΕΙΣ ΑΝΑ ΔΕΞΑΜΕΝΗ ΜΕ i18n)
 // ============================================================================
 
-// Θέση 1: Έννοιες Γωνίας, Κορυφή, Πλευρές (MCQ)
 const POOL_1_ANGLE_BASICS = [
   (loc) => ({
     type: 'mcq',
@@ -136,20 +370,18 @@ const POOL_1_ANGLE_BASICS = [
         : ['The line segment', 'The straight line', 'The polygonal chain']
     ),
     correctAnswer: loc === 'el' ? 'Η γωνία' : 'The angle',
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100">
-          ${loc === 'el' ? 'Ορισμός Γωνίας:' : 'Definition of Angle:'}
-        </div>
-        <div>
-          ${
-            loc === 'el'
-              ? 'Γωνία ονομάζεται το σχήμα που σχηματίζουν δύο ημιευθείες με κοινή αρχή Ο (κορυφή) και οι ημιευθείες λέγονται πλευρές της γωνίας.'
-              : 'An angle is the figure formed by two rays sharing a common vertex, where the rays are called the sides of the angle.'
-          }
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? 'Γωνία σχηματίζουν δύο ημιευθείες με κοινή αρχή (κορυφή).'
+        : 'An angle is formed by two rays sharing a common vertex.',
+    diagram: {
+      kind: 'single',
+      endX: 390,
+      endY: 34,
+      badge: loc === 'el' ? 'Γωνία xÔy' : 'Angle xÔy',
+      summary: loc === 'el' ? 'Κορυφή Ο, πλευρές Ox, Oy' : 'Vertex O, sides Ox, Oy',
+      ariaLabel: loc === 'el' ? 'Γωνία με κορυφή Ο' : 'Angle with vertex O',
+    },
   }),
   (loc) => ({
     type: 'mcq',
@@ -165,20 +397,18 @@ const POOL_1_ANGLE_BASICS = [
         : ['Point x', 'Point y', 'None of these']
     ),
     correctAnswer: loc === 'el' ? 'Το σημείο O' : 'Point O',
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100">
-          ${loc === 'el' ? 'Κανόνας Συμβολισμού:' : 'Notation Rule:'}
-        </div>
-        <div>
-          ${
-            loc === 'el'
-              ? 'Στον συμβολισμό μιας γωνίας με τρία γράμματα (xÔy ή ΑÔΒ), το μεσαίο γράμμα με το καπελάκι (Ô) δηλώνει πάντοτε την <strong>κορυφή</strong>.'
-              : 'In three-letter angle notation (xÔy), the middle letter with the caret (Ô) always denotes the <strong>vertex</strong>.'
-          }
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? 'Το μεσαίο γράμμα με το καπελάκι (Ô) δηλώνει την κορυφή.'
+        : 'The middle letter with the caret (Ô) denotes the vertex.',
+    diagram: {
+      kind: 'single',
+      endX: 390,
+      endY: 34,
+      badge: 'Ô',
+      summary: loc === 'el' ? 'Κορυφή: Ο' : 'Vertex: O',
+      ariaLabel: loc === 'el' ? 'Κορυφή Ο της γωνίας xÔy' : 'Vertex O of angle xÔy',
+    },
   }),
   ...Array.from({ length: 8 }, (_, i) => (loc) => ({
     type: 'mcq',
@@ -194,70 +424,73 @@ const POOL_1_ANGLE_BASICS = [
         : ['The line segments Ox and Oy', 'The line xy', 'The points x and y']
     ),
     correctAnswer: loc === 'el' ? 'Οι ημιευθείες Ox και Oy' : 'The rays Ox and Oy',
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100">
-          ${loc === 'el' ? 'Πλευρές Γωνίας:' : 'Sides of an Angle:'}
-        </div>
-        <div>
-          ${
-            loc === 'el'
-              ? 'Οι πλευρές μιας γωνίας είναι πάντοτε <strong>ημιευθείες</strong> με κοινή αρχή την κορυφή Ο.'
-              : 'The sides of an angle are always <strong>rays</strong> originating from the common vertex O.'
-          }
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? 'Οι πλευρές μιας γωνίας είναι ημιευθείες με κοινή αρχή το Ο.'
+        : 'The sides of an angle are rays starting from the common vertex O.',
+    diagram: {
+      kind: 'single',
+      endX: 390,
+      endY: 34,
+      badge: 'Ox, Oy',
+      summary: loc === 'el' ? 'Πλευρές: ημιευθείες Ox και Oy' : 'Sides: rays Ox and Oy',
+      ariaLabel: loc === 'el' ? 'Πλευρές Ox και Oy της γωνίας' : 'Sides Ox and Oy of angle',
+    },
   })),
 ];
 
-// Θέση 2: Είδη Γωνιών (MCQ)
 const POOL_2_ANGLE_TYPES = [
   (loc) => ({
     type: 'mcq',
     topic: loc === 'el' ? 'ΕΙΔΗ ΓΩΝΙΩΝ: ΟΡΘΗ' : 'ANGLE TYPES: RIGHT',
     question:
       loc === 'el'
-        ? 'Πόσες μοίρες ισούται ακριβώς μία <strong>ορθή γωνία</strong>;'
-        : 'How many degrees is exactly one <strong>right angle</strong>?',
+        ? `Πόσες μοίρες ισούται ακριβώς μία <strong>ορθή γωνία</strong>;`
+        : `How many degrees is exactly one <strong>right angle</strong>?`,
     options: makeUniqueOptions('90°', ['180°', '45°', '360°']),
     correctAnswer: '90°',
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>${
-          loc === 'el'
-            ? 'Η <strong>ορθή γωνία</strong> είναι ακριβώς <strong>90°</strong> και οι πλευρές της είναι κάθετες.'
-            : 'A <strong>right angle</strong> is exactly <strong>90°</strong> and its sides are perpendicular.'
-        }</div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? 'Η ορθή γωνία είναι ακριβώς 90°.'
+        : 'A right angle measures exactly 90°.',
+    diagram: {
+      kind: 'single',
+      endX: 180,
+      endY: 24,
+      badge: '90°',
+      summary: loc === 'el' ? 'Ορθή γωνία ＝ 90°' : 'Right angle ＝ 90°',
+      ariaLabel: loc === 'el' ? 'Ορθή γωνία 90 μοιρών' : 'Right angle of 90 degrees',
+    },
   }),
   (loc) => ({
     type: 'mcq',
     topic: loc === 'el' ? 'ΕΙΔΗ ΓΩΝΙΩΝ: ΕΥΘΕΙΑ' : 'ANGLE TYPES: STRAIGHT',
     question:
       loc === 'el'
-        ? 'Πόσες μοίρες ισούται μία <strong>ευθεία γωνία</strong>;'
-        : 'How many degrees is a <strong>straight angle</strong>?',
+        ? `Πόσες μοίρες ισούται μία <strong>ευθεία γωνία</strong>;`
+        : `How many degrees is a <strong>straight angle</strong>?`,
     options: makeUniqueOptions('180°', ['90°', '360°', '270°']),
     correctAnswer: '180°',
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>${
-          loc === 'el'
-            ? 'Η <strong>ευθεία γωνία</strong> ισούται με <strong>180°</strong> και οι πλευρές της είναι αντικείμενες ημιευθείες.'
-            : 'A <strong>straight angle</strong> measures <strong>180°</strong> and its sides are opposite rays.'
-        }</div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? 'Η ευθεία γωνία είναι 180°.'
+        : 'A straight angle measures 180°.',
+    diagram: {
+      kind: 'single',
+      endX: 120,
+      endY: 124,
+      badge: '180°',
+      summary: loc === 'el' ? 'Ευθεία γωνία ＝ 180°' : 'Straight angle ＝ 180°',
+      ariaLabel: loc === 'el' ? 'Ευθεία γωνία 180 μοιρών' : 'Straight angle of 180 degrees',
+    },
   }),
   (loc) => ({
     type: 'mcq',
     topic: loc === 'el' ? 'ΕΙΔΗ ΓΩΝΙΩΝ: ΟΞΕΙΑ' : 'ANGLE TYPES: ACUTE',
     question:
       loc === 'el'
-        ? 'Μία γωνία με μέτρο <strong>64°</strong> ονομάζεται:'
-        : 'An angle measuring <strong>64°</strong> is called:',
+        ? `Μία γωνία με μέτρο ${unitSpanHtml('64°')} ονομάζεται:`
+        : `An angle measuring ${unitSpanHtml('64°')} is called:`,
     options: makeUniqueOptions(
       loc === 'el' ? 'Οξεία γωνία' : 'Acute angle',
       loc === 'el'
@@ -265,23 +498,26 @@ const POOL_2_ANGLE_TYPES = [
         : ['Obtuse angle', 'Right angle', 'Straight angle']
     ),
     correctAnswer: loc === 'el' ? 'Οξεία γωνία' : 'Acute angle',
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>${
-          loc === 'el'
-            ? 'Επειδή 0° ＜ 64° ＜ 90°, η γωνία είναι <strong>οξεία</strong>.'
-            : 'Since 0° ＜ 64° ＜ 90°, the angle is <strong>acute</strong>.'
-        }</div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? 'Επειδή 0° ＜ 64° ＜ 90°, η γωνία είναι οξεία.'
+        : 'Since 0° ＜ 64° ＜ 90°, the angle is acute.',
+    diagram: {
+      kind: 'single',
+      endX: 395,
+      endY: 36,
+      badge: '64°',
+      summary: loc === 'el' ? 'Οξεία γωνία (＜ 90°)' : 'Acute angle (＜ 90°)',
+      ariaLabel: loc === 'el' ? 'Οξεία γωνία 64 μοιρών' : 'Acute angle of 64 degrees',
+    },
   }),
   (loc) => ({
     type: 'mcq',
     topic: loc === 'el' ? 'ΕΙΔΗ ΓΩΝΙΩΝ: ΑΜΒΛΕΙΑ' : 'ANGLE TYPES: OBTUSE',
     question:
       loc === 'el'
-        ? 'Μία γωνία με μέτρο <strong>125°</strong> ονομάζεται:'
-        : 'An angle measuring <strong>125°</strong> is called:',
+        ? `Μία γωνία με μέτρο ${unitSpanHtml('125°')} ονομάζεται:`
+        : `An angle measuring ${unitSpanHtml('125°')} is called:`,
     options: makeUniqueOptions(
       loc === 'el' ? 'Αμβλεία γωνία' : 'Obtuse angle',
       loc === 'el'
@@ -289,15 +525,18 @@ const POOL_2_ANGLE_TYPES = [
         : ['Acute angle', 'Reflex angle', 'Straight angle']
     ),
     correctAnswer: loc === 'el' ? 'Αμβλεία γωνία' : 'Obtuse angle',
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>${
-          loc === 'el'
-            ? 'Επειδή 90° ＜ 125° ＜ 180°, η γωνία είναι <strong>αμβλεία</strong>.'
-            : 'Since 90° ＜ 125° ＜ 180°, the angle is <strong>obtuse</strong>.'
-        }</div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? 'Επειδή 90° ＜ 125° ＜ 180°, η γωνία είναι αμβλεία.'
+        : 'Since 90° ＜ 125° ＜ 180°, the angle is obtuse.',
+    diagram: {
+      kind: 'single',
+      endX: 135,
+      endY: 42,
+      badge: '125°',
+      summary: loc === 'el' ? 'Αμβλεία γωνία (μεταξύ 90° και 180°)' : 'Obtuse angle (between 90° and 180°)',
+      ariaLabel: loc === 'el' ? 'Αμβλεία γωνία 125 μοιρών' : 'Obtuse angle of 125 degrees',
+    },
   }),
   ...Array.from({ length: 6 }, (_, i) => (loc) => {
     const deg = 200 + i * 20;
@@ -307,8 +546,8 @@ const POOL_2_ANGLE_TYPES = [
       topic: loc === 'el' ? 'ΕΙΔΗ ΓΩΝΙΩΝ: ΜΗ ΚΥΡΤΗ' : 'ANGLE TYPES: REFLEX',
       question:
         loc === 'el'
-          ? `Μία γωνία με μέτρο <strong>${numFmt}°</strong> ονομάζεται:`
-          : `An angle measuring <strong>${numFmt}°</strong> is called:`,
+          ? `Μία γωνία με μέτρο ${unitSpanHtml(`${numFmt}°`)} ονομάζεται:`
+          : `An angle measuring ${unitSpanHtml(`${numFmt}°`)} is called:`,
       options: makeUniqueOptions(
         loc === 'el' ? 'Μη κυρτή (ανακλώμενη) γωνία' : 'Reflex angle',
         loc === 'el'
@@ -316,22 +555,24 @@ const POOL_2_ANGLE_TYPES = [
           : ['Obtuse angle', 'Straight angle', 'Full angle']
       ),
       correctAnswer: loc === 'el' ? 'Μη κυρτή (ανακλώμενη) γωνία' : 'Reflex angle',
-      solution: `
-        <div class="space-y-2 leading-loose">
-          <div>${
-            loc === 'el'
-              ? `Επειδή 180° ＜ ${numFmt}° ＜ 360°, η γωνία είναι <strong>μη κυρτή</strong>.`
-              : `Since 180° ＜ ${numFmt}° ＜ 360°, the angle is a <strong>reflex angle</strong>.`
-          }</div>
-        </div>
-      `,
+      solution:
+        loc === 'el'
+          ? `Επειδή 180° ＜ ${numFmt}° ＜ 360°, η γωνία είναι μη κυρτή.`
+          : `Since 180° ＜ ${numFmt}° ＜ 360°, the angle is a reflex angle.`,
+      diagram: {
+        kind: 'single',
+        endX: 150,
+        endY: 50,
+        badge: `${numFmt}°`,
+        summary: loc === 'el' ? `Μη κυρτή γωνία (${numFmt}°)` : `Reflex angle (${numFmt}°)`,
+        ariaLabel: loc === 'el' ? `Μη κυρτή γωνία ${numFmt} μοιρών` : `Reflex angle of ${numFmt} degrees`,
+      },
     };
   }),
 ];
 
-// Θέση 3: Υπολογισμός Συμπληρωματικής Γωνίας (Input)
 const POOL_3_COMPLEMENTARY_CALC = Array.from({ length: 10 }, (_, i) => (loc) => {
-  const a = 25 + i * 4; // 25, 29, 33, ...
+  const a = 25 + i * 4;
   const comp = 90 - a;
   const numFmt = (n) => Number(n).toLocaleString(loc === 'el' ? 'el-GR' : 'en-US');
 
@@ -340,25 +581,26 @@ const POOL_3_COMPLEMENTARY_CALC = Array.from({ length: 10 }, (_, i) => (loc) => 
     topic: loc === 'el' ? 'ΣΥΜΠΛΗΡΩΜΑΤΙΚΕΣ ΓΩΝΙΕΣ' : 'COMPLEMENTARY ANGLES',
     question:
       loc === 'el'
-        ? `Μία γωνία έχει μέτρο <strong>${numFmt(a)}°</strong>. Ποιο είναι το μέτρο της <strong>συμπληρωματικής</strong> της γωνίας σε μοίρες;`
-        : `An angle measures <strong>${numFmt(a)}°</strong>. What is the measure of its <strong>complementary</strong> angle in degrees?`,
+        ? `Μία γωνία έχει μέτρο ${unitSpanHtml(`${numFmt(a)}°`)}. Ποιο είναι το μέτρο της <strong>συμπληρωματικής</strong> της γωνίας σε μοίρες;`
+        : `An angle measures ${unitSpanHtml(`${numFmt(a)}°`)}. What is the measure of its <strong>complementary</strong> angle in degrees?`,
     correctAnswer: String(comp),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-          ${loc === 'el' ? 'Άθροισμα συμπληρωματικών ＝ 90°' : 'Sum of complementary angles ＝ 90°'}
-        </div>
-        <div>
-          ${loc === 'el' ? 'Συμπλήρωμα' : 'Complement'} ＝ 90° － ${numFmt(a)}° ＝ <strong>${numFmt(comp)}°</strong>.
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `90° － ${numFmt(a)}° ＝ ${numFmt(comp)}°.`
+        : `90° － ${numFmt(a)}° ＝ ${numFmt(comp)}°.`,
+    diagram: {
+      kind: 'pair',
+      thirdRay: true,
+      part1: `${numFmt(a)}°`,
+      part2: `${numFmt(comp)}°`,
+      summary: `${numFmt(a)}° ＋ ${numFmt(comp)}° ＝ 90°`,
+      ariaLabel: loc === 'el' ? `Συμπληρωματικές γωνίες ${numFmt(a)}° και ${numFmt(comp)}°` : `Complementary angles ${numFmt(a)}° and ${numFmt(comp)}°`,
+    },
   };
 });
 
-// Θέση 4: Υπολογισμός Παραπληρωματικής Γωνίας (Input)
 const POOL_4_SUPPLEMENTARY_CALC = Array.from({ length: 10 }, (_, i) => (loc) => {
-  const a = 45 + i * 8; // 45, 53, 61, ...
+  const a = 45 + i * 8;
   const supp = 180 - a;
   const numFmt = (n) => Number(n).toLocaleString(loc === 'el' ? 'el-GR' : 'en-US');
 
@@ -367,23 +609,24 @@ const POOL_4_SUPPLEMENTARY_CALC = Array.from({ length: 10 }, (_, i) => (loc) => 
     topic: loc === 'el' ? 'ΠΑΡΑΠΛΗΡΩΜΑΤΙΚΕΣ ΓΩΝΙΕΣ' : 'SUPPLEMENTARY ANGLES',
     question:
       loc === 'el'
-        ? `Μία γωνία έχει μέτρο <strong>${numFmt(a)}°</strong>. Ποιο είναι το μέτρο της <strong>παραπληρωματικής</strong> της γωνίας σε μοίρες;`
-        : `An angle measures <strong>${numFmt(a)}°</strong>. What is the measure of its <strong>supplementary</strong> angle in degrees?`,
+        ? `Μία γωνία έχει μέτρο ${unitSpanHtml(`${numFmt(a)}°`)}. Ποιο είναι το μέτρο της <strong>παραπληρωματικής</strong> της γωνίας σε μοίρες;`
+        : `An angle measures ${unitSpanHtml(`${numFmt(a)}°`)}. What is the measure of its <strong>supplementary</strong> angle in degrees?`,
     correctAnswer: String(supp),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-          ${loc === 'el' ? 'Άθροισμα παραπληρωματικών ＝ 180°' : 'Sum of supplementary angles ＝ 180°'}
-        </div>
-        <div>
-          ${loc === 'el' ? 'Παραπλήρωμα' : 'Supplement'} ＝ 180° － ${numFmt(a)}° ＝ <strong>${numFmt(supp)}°</strong>.
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `180° － ${numFmt(a)}° ＝ ${numFmt(supp)}°.`
+        : `180° － ${numFmt(a)}° ＝ ${numFmt(supp)}°.`,
+    diagram: {
+      kind: 'pair',
+      thirdRay: false,
+      part1: `${numFmt(a)}°`,
+      part2: `${numFmt(supp)}°`,
+      summary: `${numFmt(a)}° ＋ ${numFmt(supp)}° ＝ 180°`,
+      ariaLabel: loc === 'el' ? `Παραπληρωματικές γωνίες ${numFmt(a)}° και ${numFmt(supp)}°` : `Supplementary angles ${numFmt(a)}° and ${numFmt(supp)}°`,
+    },
   };
 });
 
-// Θέση 5: Εφεξής & Διαδοχικές Γωνίες (MCQ)
 const POOL_5_ADJACENT_MCQ = [
   (loc) => ({
     type: 'mcq',
@@ -406,20 +649,18 @@ const POOL_5_ADJACENT_MCQ = [
       loc === 'el'
         ? 'Κοινή κορυφή, κοινή πλευρά και κανένα κοινό εσωτερικό σημείο'
         : 'Common vertex, common side, and no common interior points',
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100">
-          ${loc === 'el' ? 'Ορισμός Εφεξής Γωνιών:' : 'Definition of Adjacent Angles:'}
-        </div>
-        <div>
-          ${
-            loc === 'el'
-              ? 'Πρέπει να έχουν κοινή κορυφή, μία κοινή πλευρά και να μη συμπίπτουν (να μην έχουν κοινά εσωτερικά σημεία).'
-              : 'They must share a common vertex, one common ray, and not overlap internally.'
-          }
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? 'Κοινή κορυφή, κοινή πλευρά και χωρίς κοινά εσωτερικά σημεία.'
+        : 'Common vertex, common side, and no shared interior points.',
+    diagram: {
+      kind: 'pair',
+      thirdRay: false,
+      part1: loc === 'el' ? 'Γωνία 1' : 'Angle 1',
+      part2: loc === 'el' ? 'Γωνία 2' : 'Angle 2',
+      summary: loc === 'el' ? 'Εφεξής γωνίες με κοινή πλευρά' : 'Adjacent angles sharing a ray',
+      ariaLabel: loc === 'el' ? 'Δύο εφεξής γωνίες' : 'Two adjacent angles',
+    },
   }),
   ...Array.from({ length: 9 }, (_, i) => (loc) => ({
     type: 'mcq',
@@ -437,21 +678,23 @@ const POOL_5_ADJACENT_MCQ = [
       ]
     ),
     correctAnswer: loc === 'el' ? 'Ανά δύο είναι εφεξής' : 'Each successive pair is adjacent',
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>${
-          loc === 'el'
-            ? 'Οι διαδοχικές γωνίες τοποθετούνται στη σειρά γύρω από την ίδια κορυφή έτσι ώστε ανά δύο να είναι εφεξής.'
-            : 'Consecutive angles are arranged sequentially around the same vertex so that every adjacent pair shares a side.'
-        }</div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? 'Διαδοχικές γωνίες είναι εκείνες που ανά δύο είναι εφεξής.'
+        : 'Consecutive angles are adjacent in successive pairs.',
+    diagram: {
+      kind: 'pair',
+      thirdRay: true,
+      part1: 'α',
+      part2: 'β',
+      summary: loc === 'el' ? 'Διαδοχικές γωνίες' : 'Consecutive angles',
+      ariaLabel: loc === 'el' ? 'Διαδοχικές γωνίες' : 'Consecutive angles',
+    },
   })),
 ];
 
-// Θέση 6: Κατακορυφήν Γωνίες (Input)
 const POOL_6_VERT_ANGLES = Array.from({ length: 10 }, (_, i) => (loc) => {
-  const ang = 40 + i * 5; // 40, 45, 50, ...
+  const ang = 40 + i * 5;
   const numFmt = (n) => Number(n).toLocaleString(loc === 'el' ? 'el-GR' : 'en-US');
 
   return {
@@ -459,29 +702,25 @@ const POOL_6_VERT_ANGLES = Array.from({ length: 10 }, (_, i) => (loc) => {
     topic: loc === 'el' ? 'ΚΑΤΑΚΟΡΥΦΗΝ ΓΩΝΙΕΣ' : 'VERTICALLY OPPOSITE ANGLES',
     question:
       loc === 'el'
-        ? `Δύο ευθείες τέμνονται και σχηματίζουν μία γωνία <strong>${numFmt(ang)}°</strong>. Πόσες μοίρες είναι η <strong>κατακορυφήν</strong> της γωνία;`
-        : `Two lines intersect forming an angle of <strong>${numFmt(ang)}°</strong>. How many degrees is its <strong>vertically opposite</strong> angle?`,
+        ? `Δύο ευθείες τέμνονται και σχηματίζουν μία γωνία ${unitSpanHtml(`${numFmt(ang)}°`)}. Πόσες μοίρες είναι η <strong>κατακορυφήν</strong> της γωνία;`
+        : `Two lines intersect forming an angle of ${unitSpanHtml(`${numFmt(ang)}°`)}. How many degrees is its <strong>vertically opposite</strong> angle?`,
     correctAnswer: String(ang),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-          ${loc === 'el' ? 'Ιδιότητα:' : 'Property:'}
-        </div>
-        <div>
-          ${
-            loc === 'el'
-              ? `Οι κατακορυφήν γωνίες είναι <strong>πάντα ίσες</strong>. Επομένως και η κατακορυφήν γωνία ισούται με <strong>${numFmt(ang)}°</strong>.`
-              : `Vertically opposite angles are <strong>always equal</strong>. Hence, the opposite angle is also <strong>${numFmt(ang)}°</strong>.`
-          }
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `Οι κατακορυφήν γωνίες είναι ίσες, άρα ${numFmt(ang)}°.`
+        : `Vertically opposite angles are equal, so ${numFmt(ang)}°.`,
+    diagram: {
+      kind: 'vertical',
+      angLabel: `${numFmt(ang)}°`,
+      oppLabel: `${numFmt(ang)}°`,
+      summary: loc === 'el' ? `Κατακορυφήν γωνίες ίσες με ${numFmt(ang)}°` : `Opposite angles equal to ${numFmt(ang)}°`,
+      ariaLabel: loc === 'el' ? `Κατακορυφήν γωνίες ${numFmt(ang)} μοιρών` : `Vertically opposite angles of ${numFmt(ang)} degrees`,
+    },
   };
 });
 
-// Θέση 7: Διχοτόμος Γωνίας - Υπολογισμός Μισού (Input)
 const POOL_7_BISECTOR_HALF = Array.from({ length: 10 }, (_, i) => (loc) => {
-  const mainAng = 50 + i * 6; // 50, 56, 62, ...
+  const mainAng = 50 + i * 6;
   const half = mainAng / 2;
   const numFmt = (n) => Number(n).toLocaleString(loc === 'el' ? 'el-GR' : 'en-US');
 
@@ -490,27 +729,25 @@ const POOL_7_BISECTOR_HALF = Array.from({ length: 10 }, (_, i) => (loc) => {
     topic: loc === 'el' ? 'ΔΙΧΟΤΟΜΟΣ ΓΩΝΙΑΣ' : 'ANGLE BISECTOR',
     question:
       loc === 'el'
-        ? `Μία γωνία xÔy έχει μέτρο <strong>${numFmt(mainAng)}°</strong>. Η ημιευθεία Οδ είναι η <strong>διχοτόμος</strong> της. Πόσο είναι το μέτρο της γωνίας <strong>xÔδ</strong> σε μοίρες;`
-        : `An angle xÔy measures <strong>${numFmt(mainAng)}°</strong>. Ray Od is its <strong>bisector</strong>. What is the measure of angle <strong>xÔδ</strong> in degrees?`,
+        ? `Γωνία xÔy έχει μέτρο ${unitSpanHtml(`${numFmt(mainAng)}°`)}. Η ημιευθεία Οδ είναι η <strong>διχοτόμος</strong> της. Πόσο είναι το μέτρο της γωνίας <strong>xÔδ</strong> σε μοίρες;`
+        : `Angle xÔy measures ${unitSpanHtml(`${numFmt(mainAng)}°`)}. Ray Od is its <strong>bisector</strong>. What is the measure of angle <strong>xÔδ</strong> in degrees?`,
     correctAnswer: String(half),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-          xÔδ ＝ ${fracHtml('xÔy', 2)}
-        </div>
-        <div class="inline-flex flex-wrap items-center gap-1 max-w-full">
-          <span>xÔδ ＝ </span>
-          ${fracHtml(numFmt(mainAng), 2)}
-          <span> ＝ <strong>${numFmt(half)}°</strong>.</span>
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `xÔδ ＝ ${fracHtml(numFmt(mainAng), 2)} ＝ ${numFmt(half)}°.`
+        : `xÔδ ＝ ${fracHtml(numFmt(mainAng), 2)} ＝ ${numFmt(half)}°.`,
+    diagram: {
+      kind: 'bisector',
+      half1: `${numFmt(half)}°`,
+      half2: `${numFmt(half)}°`,
+      summary: `xÔδ ＝ ${numFmt(half)}°`,
+      ariaLabel: loc === 'el' ? `Διχοτόμος γωνίας ${numFmt(mainAng)}°` : `Angle bisector of ${numFmt(mainAng)}°`,
+    },
   };
 });
 
-// Θέση 8: Εύρεση Όλης της Γωνίας από τη Διχοτόμο (Input)
 const POOL_8_BISECTOR_FULL = Array.from({ length: 10 }, (_, i) => (loc) => {
-  const half = 22 + i * 3; // 22, 25, 28, ...
+  const half = 22 + i * 3;
   const full = half * 2;
   const numFmt = (n) => Number(n).toLocaleString(loc === 'el' ? 'el-GR' : 'en-US');
 
@@ -519,20 +756,23 @@ const POOL_8_BISECTOR_FULL = Array.from({ length: 10 }, (_, i) => (loc) => {
     topic: loc === 'el' ? 'ΔΙΧΟΤΟΜΟΣ ΓΩΝΙΑΣ' : 'ANGLE BISECTOR',
     question:
       loc === 'el'
-        ? `Η ημιευθεία Οδ είναι η διχοτόμος της γωνίας xÔy. Αν <strong>δÔy ＝ ${numFmt(half)}°</strong>, ποιο είναι το μέτρο ολόκληρης της γωνίας <strong>xÔy</strong> σε μοίρες;`
-        : `Ray Od is the bisector of angle xÔy. If <strong>δÔy ＝ ${numFmt(half)}°</strong>, what is the measure of the whole angle <strong>xÔy</strong> in degrees?`,
+        ? `Η ημιευθεία Οδ είναι διχοτόμος της xÔy. Αν <strong>δÔy ＝ ${unitSpanHtml(`${numFmt(half)}°`)}</strong>, ποιο είναι το μέτρο της <strong>xÔy</strong> σε μοίρες;`
+        : `Ray Od bisects xÔy. If <strong>δÔy ＝ ${unitSpanHtml(`${numFmt(half)}°`)}</strong>, what is the measure of <strong>xÔy</strong> in degrees?`,
     correctAnswer: String(full),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>
-          xÔy ＝ 2 · δÔy ➔ xÔy ＝ 2 · ${numFmt(half)}° ＝ <strong>${numFmt(full)}°</strong>.
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `xÔy ＝ 2 · ${numFmt(half)}° ＝ ${numFmt(full)}°.`
+        : `xÔy ＝ 2 · ${numFmt(half)}° ＝ ${numFmt(full)}°.`,
+    diagram: {
+      kind: 'bisector',
+      half1: `${numFmt(half)}°`,
+      half2: `${numFmt(half)}°`,
+      summary: `xÔy ＝ ${numFmt(full)}°`,
+      ariaLabel: loc === 'el' ? `Ολόκληρη γωνία ${numFmt(full)}° με διχοτόμο` : `Full angle ${numFmt(full)}° with bisector`,
+    },
   };
 });
 
-// Θέση 9: Σύγκριση & Σχέσεις Γωνιών (MCQ)
 const POOL_9_COMPARISON_MCQ = Array.from({ length: 10 }, (_, i) => (loc) => {
   const a = 48 + (i % 6);
   const diff = 2 + (i % 5);
@@ -548,23 +788,25 @@ const POOL_9_COMPARISON_MCQ = Array.from({ length: 10 }, (_, i) => (loc) => {
     topic: loc === 'el' ? 'ΣΥΓΚΡΙΣΗ ΓΩΝΙΩΝ' : 'ANGLE COMPARISON',
     question:
       loc === 'el'
-        ? `Δίνονται δύο γωνίες <strong>α ＝ ${numFmt(a)}°</strong> και <strong>β ＝ ${numFmt(b)}°</strong>. Ποια σχέση ισχύει;`
-        : `Given two angles <strong>α ＝ ${numFmt(a)}°</strong> and <strong>β ＝ ${numFmt(b)}°</strong>, which inequality holds true?`,
+        ? `Δίνονται γωνίες <strong>α ＝ ${unitSpanHtml(`${numFmt(a)}°`)}</strong> και <strong>β ＝ ${unitSpanHtml(`${numFmt(b)}°`)}</strong>. Ποια σχέση ισχύει;`
+        : `Given angles <strong>α ＝ ${unitSpanHtml(`${numFmt(a)}°`)}</strong> and <strong>β ＝ ${unitSpanHtml(`${numFmt(b)}°`)}</strong>, which relation holds?`,
     options: makeUniqueOptions(correct, wrongCandidates),
     correctAnswer: correct,
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>
-          ${loc === 'el' ? 'Συγκρίνοντας τα μέτρα:' : 'Comparing measures:'} ${numFmt(a)}° ${
-      isGreater ? '＞' : '＜'
-    } ${numFmt(b)}°, ${loc === 'el' ? 'επομένως ισχύει' : 'therefore'} <strong>${correct}</strong>.
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `${numFmt(a)}° ${isGreater ? '＞' : '＜'} ${numFmt(b)}°, άρα ${correct}.`
+        : `${numFmt(a)}° ${isGreater ? '＞' : '＜'} ${numFmt(b)}°, so ${correct}.`,
+    diagram: {
+      kind: 'single',
+      endX: 390,
+      endY: 34,
+      badge: `${numFmt(a)}° / ${numFmt(b)}°`,
+      summary: correct,
+      ariaLabel: loc === 'el' ? `Σύγκριση γωνιών ${correct}` : `Angle comparison ${correct}`,
+    },
   };
 });
 
-// Θέση 10: Άθροισμα Εφεξής Γωνιών πάνω σε Ευθεία (Input)
 const POOL_10_STRAIGHT_LINE_SUM = Array.from({ length: 10 }, (_, i) => (loc) => {
   const a = 50 + i * 4;
   const b = 60 - i * 2;
@@ -576,20 +818,24 @@ const POOL_10_STRAIGHT_LINE_SUM = Array.from({ length: 10 }, (_, i) => (loc) => 
     topic: loc === 'el' ? 'ΓΩΝΙΕΣ ΣΕ ΕΥΘΕΙΑ' : 'ANGLES ON A STRAIGHT LINE',
     question:
       loc === 'el'
-        ? `Τρεις διαδοχικές γωνίες α, β, γ βρίσκονται πάνω στην ίδια ευθεία (σχηματίζουν ευθεία γωνία 180°). Αν <strong>α ＝ ${numFmt(a)}°</strong> και <strong>β ＝ ${numFmt(b)}°</strong>, πόσο είναι το μέτρο της γωνίας <strong>γ</strong> σε μοίρες;`
-        : `Three consecutive angles α, β, γ lie on a straight line (forming a straight angle of 180°). If <strong>α ＝ ${numFmt(a)}°</strong> and <strong>β ＝ ${numFmt(b)}°</strong>, what is the measure of angle <strong>γ</strong> in degrees?`,
+        ? `Τρεις διαδοχικές γωνίες α, β, γ σχηματίζουν ευθεία γωνία ${unitSpanHtml('180°')}. Αν <strong>α ＝ ${unitSpanHtml(`${numFmt(a)}°`)}</strong> και <strong>β ＝ ${unitSpanHtml(`${numFmt(b)}°`)}</strong>, πόσο είναι το μέτρο της γωνίας <strong>γ</strong> σε μοίρες;`
+        : `Three consecutive angles α, β, γ form a straight angle of ${unitSpanHtml('180°')}. If <strong>α ＝ ${unitSpanHtml(`${numFmt(a)}°`)}</strong> and <strong>β ＝ ${unitSpanHtml(`${numFmt(b)}°`)}</strong>, what is angle <strong>γ</strong> in degrees?`,
     correctAnswer: String(c),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>
-          α ＋ β ＋ γ ＝ 180° ➔ γ ＝ 180° － (${numFmt(a)}° ＋ ${numFmt(b)}°) ＝ 180° － ${numFmt(a + b)}° ＝ <strong>${numFmt(c)}°</strong>.
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `γ ＝ 180° － (${numFmt(a)}° ＋ ${numFmt(b)}°) ＝ ${numFmt(c)}°.`
+        : `γ ＝ 180° － (${numFmt(a)}° ＋ ${numFmt(b)}°) ＝ ${numFmt(c)}°.`,
+    diagram: {
+      kind: 'pair',
+      thirdRay: true,
+      part1: `${numFmt(a)}° ＋ ${numFmt(b)}°`,
+      part2: `${numFmt(c)}°`,
+      summary: `${numFmt(a)}° ＋ ${numFmt(b)}° ＋ ${numFmt(c)}° ＝ 180°`,
+      ariaLabel: loc === 'el' ? `Γωνίες πάνω σε ευθεία με γ ＝ ${numFmt(c)}°` : `Angles on straight line with γ ＝ ${numFmt(c)}°`,
+    },
   };
 });
 
-// Θέση 11: Ρεαλιστικό Πρόβλημα - Παραπληρωματικές με Λόγο (Input)
 const POOL_11_RATIO_PROBLEM = Array.from({ length: 10 }, (_, i) => (loc) => {
   const ratios = [
     { k: 2, beta: 60, alpha: 120 },
@@ -605,29 +851,27 @@ const POOL_11_RATIO_PROBLEM = Array.from({ length: 10 }, (_, i) => (loc) => {
     topic: loc === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΠΑΡΑΠΛΗΡΩΜΑΤΙΚΕΣ & ΛΟΓΟΙ' : 'PROBLEMS: SUPPLEMENTARY & RATIOS',
     question:
       loc === 'el'
-        ? `Δύο εφεξής γωνίες α και β είναι παραπληρωματικές (α ＋ β ＝ 180°). Αν η γωνία α είναι <strong>${choice.k}πλάσια</strong> της γωνίας β (α ＝ ${choice.k} · β), ποιο είναι το μέτρο της <strong>μικρότερης γωνίας β</strong> σε μοίρες;`
-        : `Two adjacent angles α and β are supplementary (α ＋ β ＝ 180°). If angle α is <strong>${choice.k} times</strong> angle β (α ＝ ${choice.k} · β), what is the measure of the <strong>smaller angle β</strong> in degrees?`,
+        ? `Δύο εφεξής γωνίες α και β είναι παραπληρωματικές (α ＋ β ＝ ${unitSpanHtml('180°')}). Αν α ＝ ${choice.k} · β, ποιο είναι το μέτρο της <strong>μικρότερης γωνίας β</strong> σε μοίρες;`
+        : `Two adjacent angles α and β are supplementary (α ＋ β ＝ ${unitSpanHtml('180°')}). If α ＝ ${choice.k} · β, what is the measure of the <strong>smaller angle β</strong> in degrees?`,
     correctAnswer: String(choice.beta),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-          α ＋ β ＝ 180° ${loc === 'el' ? 'και' : 'and'} α ＝ ${choice.k} · β
-        </div>
-        <div>1. ${choice.k} · β ＋ β ＝ ${choice.k + 1} · β ＝ 180°.</div>
-        <div class="inline-flex flex-wrap items-center gap-1 max-w-full">
-          <span>2. β ＝ </span>
-          ${fracHtml('180°', choice.k + 1)}
-          <span> ＝ <strong>${numFmt(choice.beta)}°</strong>.</span>
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `(${choice.k} ＋ 1) · β ＝ 180° ➔ β ＝ ${fracHtml('180°', choice.k + 1)} ＝ ${numFmt(choice.beta)}°.`
+        : `(${choice.k} ＋ 1) · β ＝ 180° ➔ β ＝ ${fracHtml('180°', choice.k + 1)} ＝ ${numFmt(choice.beta)}°.`,
+    diagram: {
+      kind: 'pair',
+      thirdRay: false,
+      part1: `${numFmt(choice.alpha)}°`,
+      part2: `${numFmt(choice.beta)}°`,
+      summary: `β ＝ ${numFmt(choice.beta)}°, α ＝ ${numFmt(choice.alpha)}°`,
+      ariaLabel: loc === 'el' ? `Παραπληρωματικές γωνίες ${numFmt(choice.alpha)}° και ${numFmt(choice.beta)}°` : `Supplementary angles ${numFmt(choice.alpha)}° and ${numFmt(choice.beta)}°`,
+    },
   };
 });
 
-// Θέση 12: Ρεαλιστικό Πρόβλημα - Διχοτόμος & Οπτική (Input)
 const POOL_12_REAL_OPTICS_PROBLEM = Array.from({ length: 10 }, (_, i) => (loc) => {
-  const incAngle = 30 + i * 4; // γωνία πρόσπτωσης
-  const devAngle = 2 * incAngle; // συνολική γωνία
+  const incAngle = 30 + i * 4;
+  const devAngle = 2 * incAngle;
   const numFmt = (n) => Number(n).toLocaleString(loc === 'el' ? 'el-GR' : 'en-US');
 
   return {
@@ -635,27 +879,23 @@ const POOL_12_REAL_OPTICS_PROBLEM = Array.from({ length: 10 }, (_, i) => (loc) =
     topic: loc === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΟΠΤΙΚΗ & ΔΙΧΟΤΟΜΟΣ' : 'PROBLEMS: OPTICS & BISECTOR',
     question:
       loc === 'el'
-        ? `Μια ακτίνα φωτός προσπίπτει σε επίπεδο κάτοπτρο. Η κατακόρυφη ευθεία (κάθετος) λειτουργεί ως <strong>διχοτόμος</strong> της συνολικής γωνίας που σχηματίζει η εισερχόμενη με την ανακλώμενη ακτίνα. Αν η γωνία μεταξύ της εισερχόμενης ακτίνας και της καθέτου είναι <strong>${numFmt(incAngle)}°</strong>, πόσες μοίρες είναι η <strong>συνολική γωνία</strong> ανάμεσα στην εισερχόμενη και την ανακλώμενη ακτίνα;`
-        : `A light beam strikes a flat mirror. The normal line acts as the <strong>bisector</strong> of the total angle formed between the incident and reflected rays. If the angle between the incident ray and the normal is <strong>${numFmt(incAngle)}°</strong>, what is the <strong>total angle</strong> between the incident and reflected rays in degrees?`,
+        ? `Η κάθετος σε επίπεδο κάτοπτρο λειτουργεί ως <strong>διχοτόμος</strong> της γωνίας ανάμεσα στην εισερχόμενη και την ανακλώμενη ακτίνα. Αν η γωνία πρόσπτωσης είναι ${unitSpanHtml(`${numFmt(incAngle)}°`)}, πόσες μοίρες είναι η <strong>συνολική γωνία</strong> ανάμεσα στις δύο ακτίνες;`
+        : `The normal to a flat mirror acts as the <strong>bisector</strong> of the angle between incident and reflected rays. If the incidence angle is ${unitSpanHtml(`${numFmt(incAngle)}°`)}, what is the <strong>total angle</strong> between the two rays in degrees?`,
     correctAnswer: String(devAngle),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-          ${loc === 'el' ? 'Νόμος Ανάκλασης & Διχοτόμος:' : 'Law of Reflection & Bisector:'}
-        </div>
-        <div>
-          ${
-            loc === 'el'
-              ? `Επειδή η κάθετος είναι διχοτόμος, χωρίζει τη συνολική γωνία σε δύο ίσα μέρη των ${numFmt(incAngle)}°. Άρα η συνολική γωνία είναι: 2 · ${numFmt(incAngle)}° ＝ <strong>${numFmt(devAngle)}°</strong>.`
-              : `Since the normal line is the bisector, it divides the total angle into two equal parts of ${numFmt(incAngle)}°. Thus, the total angle is: 2 · ${numFmt(incAngle)}° ＝ <strong>${numFmt(devAngle)}°</strong>.`
-          }
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `Συνολική γωνία ＝ 2 · ${numFmt(incAngle)}° ＝ ${numFmt(devAngle)}°.`
+        : `Total angle ＝ 2 · ${numFmt(incAngle)}° ＝ ${numFmt(devAngle)}°.`,
+    diagram: {
+      kind: 'bisector',
+      half1: `${numFmt(incAngle)}°`,
+      half2: `${numFmt(incAngle)}°`,
+      summary: `2 · ${numFmt(incAngle)}° ＝ ${numFmt(devAngle)}°`,
+      ariaLabel: loc === 'el' ? `Διχοτόμος γωνίας ανάκλασης ${numFmt(devAngle)}°` : `Reflection angle bisector of ${numFmt(devAngle)}°`,
+    },
   };
 });
 
-// Συγκέντρωση των 12 Pools
 const POOLS = [
   POOL_1_ANGLE_BASICS,
   POOL_2_ANGLE_TYPES,
@@ -673,21 +913,22 @@ const POOLS = [
 
 export default function GoneiesAsk() {
   const router = useRouter();
-  const locale = router?.locale || 'el';
-  const t = DICTIONARY[locale] || DICTIONARY.el;
+  const locale = router?.locale === 'en' ? 'en' : 'el';
+  const isEn = locale === 'en';
+  const t = I18N[locale] || I18N.el;
+  const baseUrl = isEn ? 'https://learnmaths.gr/en' : 'https://learnmaths.gr';
 
   const [questions, setQuestions] = useState([]);
   const [userAnswers, setUserAnswers] = useState({});
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [score, setScore] = useState(0);
 
-  // Παραγωγή 12 ασκήσεων (διατήρηση ακριβώς του πλήθους των 12 ερωτήσεων)
-  const generateQuestions = () => {
+  const generateQuestions = (targetLocale = locale) => {
     const selected = POOLS.map((pool, idx) => {
       const randomGen = pool[Math.floor(Math.random() * pool.length)];
       return {
         id: idx + 1,
-        ...randomGen(locale),
+        ...randomGen(targetLocale),
       };
     });
 
@@ -701,7 +942,10 @@ export default function GoneiesAsk() {
   };
 
   useEffect(() => {
-    generateQuestions();
+    setUserAnswers({});
+    setIsSubmitted(false);
+    setScore(0);
+    generateQuestions(locale);
   }, [locale]);
 
   const handleInputChange = (id, val) => {
@@ -712,7 +956,7 @@ export default function GoneiesAsk() {
     const commaCount = (clean.match(/,/g) || []).length;
     if (commaCount > 1) {
       const parts = clean.split(',');
-      clean = parts[0] + ',' + parts.slice(1).join('');
+      clean = `${parts[0]},${parts.slice(1).join('')}`;
     }
 
     if (clean.length > 10) return;
@@ -732,7 +976,7 @@ export default function GoneiesAsk() {
     let totalCorrect = 0;
     questions.forEach((q) => {
       const rawUser = userAnswers[q.id] || '';
-      const rawCorrect = q.correctAnswer || '';
+      const rawCorrect = extractPlainText(q.correctAnswer || '');
 
       if (q.type === 'input') {
         const numUser = parseFloat(String(rawUser).trim().replace(/\s+/g, '').replace(/,/g, '.'));
@@ -760,26 +1004,115 @@ export default function GoneiesAsk() {
     (k) => userAnswers[k] && String(userAnswers[k]).trim() !== ''
   ).length;
 
-  const scorePercentage = Math.round((score / 12) * 100);
+  const scorePercentage = questions.length > 0 ? Math.round((score / questions.length) * 100) : 0;
+
+  const jsonLdData = useMemo(() => {
+    const breadcrumbList = {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: t.breadcrumbHome,
+          item: `${baseUrl}/`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: t.navGrade,
+          item: `${baseUrl}/a-gymnasiou`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
+          name: t.breadcrumbCurrent,
+          item: `${baseUrl}/a-gymnasiou/36-goneies-ask`,
+        },
+      ],
+    };
+
+    const quizPart = questions.map((q) => {
+      const correctText = extractPlainText(q.correctAnswer);
+      const wrongList = Array.isArray(q.options)
+        ? q.options
+            .map((opt) => extractPlainText(opt))
+            .filter((optText) => optText !== correctText)
+        : [];
+
+      return {
+        '@type': 'Question',
+        name: extractPlainText(q.question),
+        text: extractPlainText(q.question),
+        acceptedAnswer: {
+          '@type': 'Answer',
+          position: 1,
+          text: correctText,
+          answerExplanation: {
+            '@type': 'Answer',
+            text: extractPlainText(q.solution),
+          },
+        },
+        ...(wrongList.length > 0
+          ? {
+              suggestedAnswer: wrongList.map((wrongText, wIdx) => ({
+                '@type': 'Answer',
+                position: wIdx + 2,
+                text: wrongText,
+              })),
+            }
+          : {}),
+      };
+    });
+
+    const quizSchema = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Quiz',
+          '@id': `${baseUrl}/a-gymnasiou/36-goneies-ask#quiz`,
+          name: extractPlainText(t.metaTitle),
+          description: extractPlainText(t.metaDesc),
+          inLanguage: locale,
+          educationalLevel: isEn ? 'Grade 7' : "Α' Γυμνασίου",
+          typicalAgeRange: '11-12',
+          isAccessibleForFree: true,
+          provider: {
+            '@id': 'https://learnmaths.gr/#organization',
+          },
+          hasPart: quizPart,
+        },
+        breadcrumbList,
+      ],
+    };
+
+    return JSON.stringify(quizSchema);
+  }, [baseUrl, isEn, locale, questions, t]);
 
   return (
     <Layout
-      title={t.pageTitle}
-      description={t.pageDesc}
+      title={t.metaTitle}
+      description={t.metaDesc}
       backUrl="/a-gymnasiou"
       backText={t.navGrade}
       hideFooter={true}
       actionButton={
         <Link
           href="/a-gymnasiou/36-goneies"
+          locale={locale}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm transition-all shadow-md shrink-0"
         >
-          <span>📖</span>
           <span>{toCleanUppercase(t.btnTheory)}</span>
         </Link>
       }
     >
-      <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 py-6 pb-32 sm:pb-36 space-y-8 overflow-x-hidden box-border">
+      <Head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLdData }}
+        />
+      </Head>
+
+      <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 4k:px-24 py-6 pb-32 sm:pb-36 space-y-8 overflow-x-hidden box-border">
         {/* Banner Header */}
         <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-indigo-800 text-white p-5 sm:p-10 shadow-xl border border-indigo-700/50 min-w-0">
           <div className="max-w-4xl space-y-3 min-w-0">
@@ -800,7 +1133,7 @@ export default function GoneiesAsk() {
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 sm:gap-6 min-w-0">
             {questions.map((q) => {
               const rawUser = userAnswers[q.id] || '';
-              const rawCorrect = q.correctAnswer || '';
+              const rawCorrect = extractPlainText(q.correctAnswer || '');
 
               let isCorrect = false;
               if (isSubmitted) {
@@ -835,13 +1168,6 @@ export default function GoneiesAsk() {
                   <div className="space-y-3 min-w-0">
                     <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5 flex-wrap">
                       <div className="flex items-center gap-2">
-                        <span
-                          className={`inline-flex items-center justify-center w-7 h-7 rounded-lg font-extrabold text-xs sm:text-sm shrink-0 ${
-                            isProblem ? 'bg-amber-100 text-amber-900' : 'bg-indigo-50 text-indigo-700'
-                          }`}
-                        >
-                          {q.id}
-                        </span>
                         {isProblem && (
                           <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded shrink-0">
                             {toCleanUppercase(t.problemBadge)}
@@ -859,7 +1185,7 @@ export default function GoneiesAsk() {
                     />
                   </div>
 
-                  {/* Χειριστήρια Απάντησης (No-Giveaway) */}
+                  {/* Χειριστήρια Απάντησης */}
                   <div className="space-y-2 pt-2 min-w-0">
                     {q.type === 'input' ? (
                       <div className="relative w-full max-w-xs min-w-0">
@@ -907,7 +1233,7 @@ export default function GoneiesAsk() {
                       </div>
                     )}
 
-                    {/* Feedback & Αναλυτική Λύση (Εμφάνιση ΜΟΝΟ μετά την υποβολή) */}
+                    {/* Feedback, Επεξηγηματικό Σχήμα & Λύση μετά την υποβολή */}
                     {isSubmitted && (
                       <div
                         className={`p-4 rounded-xl text-xs sm:text-sm space-y-3 mt-3 border min-w-0 overflow-hidden ${
@@ -918,17 +1244,15 @@ export default function GoneiesAsk() {
                       >
                         {isCorrect ? (
                           <div className="font-black flex items-center gap-1.5 text-emerald-700 text-sm sm:text-base">
-                            <span>✅</span>
                             <span>{toCleanUppercase(t.correctLabel)}</span>
                           </div>
                         ) : (
                           <div className="space-y-1.5 min-w-0">
                             <div className="font-black flex items-center gap-1.5 text-rose-700 text-sm sm:text-base">
-                              <span>❌</span>
                               <span>{toCleanUppercase(t.wrongLabel)}</span>
                             </div>
-                            <div className="text-xs sm:text-sm font-bold text-slate-800 bg-white/90 py-1.5 px-3 rounded-lg border border-rose-200 inline-block font-mono break-words [overflow-wrap:anywhere]">
-                              {toCleanUppercase(t.correctAnswerLabel)}&nbsp;&nbsp;
+                            <div className="text-xs sm:text-sm font-bold text-slate-800 bg-white/90 py-1.5 px-3 rounded-lg border border-rose-200 inline-flex flex-wrap items-center gap-1.5 font-mono break-words [overflow-wrap:anywhere]">
+                              <span>{toCleanUppercase(t.correctAnswerLabel)}</span>
                               <span
                                 className="text-emerald-700 font-black"
                                 dangerouslySetInnerHTML={{ __html: q.correctAnswer }}
@@ -936,6 +1260,8 @@ export default function GoneiesAsk() {
                             </div>
                           </div>
                         )}
+
+                        <AngleDiagram spec={q.diagram} locale={locale} />
 
                         <div
                           className="text-slate-700 leading-loose font-normal pt-2 border-t border-slate-200/60 break-words [overflow-wrap:anywhere] max-w-full"
@@ -949,7 +1275,7 @@ export default function GoneiesAsk() {
             })}
           </div>
 
-          {/* Κουμπιά Ελέγχου / Ανανέωσης εντός σελίδας */}
+          {/* Κουμπιά Υποβολής / Ανανέωσης Εντός Σελίδας */}
           <div className="flex justify-center pt-4">
             {!isSubmitted ? (
               <button
@@ -957,16 +1283,14 @@ export default function GoneiesAsk() {
                 disabled={answeredCount === 0}
                 className="w-full sm:w-auto min-w-[260px] h-13 px-8 py-3.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-sm sm:text-base rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2"
               >
-                <span>🎯</span>
                 <span>{toCleanUppercase(t.checkBtn)}</span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={generateQuestions}
+                onClick={() => generateQuestions(locale)}
                 className="w-full sm:w-auto min-w-[260px] h-13 px-8 py-3.5 bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-black text-sm sm:text-base rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2"
               >
-                <span>🔄</span>
                 <span>{toCleanUppercase(t.newBtn)}</span>
               </button>
             )}
@@ -983,7 +1307,7 @@ export default function GoneiesAsk() {
                 {isSubmitted ? toCleanUppercase(t.finalScore) : toCleanUppercase(t.progress)}
               </div>
               <div className="text-base sm:text-xl font-black text-amber-400 font-mono">
-                {isSubmitted ? `${score} / 12` : `${answeredCount} / 12`}
+                {isSubmitted ? `${score} / ${questions.length}` : `${answeredCount} / ${questions.length}`}
               </div>
             </div>
 
@@ -1010,11 +1334,11 @@ export default function GoneiesAsk() {
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
-              onClick={generateQuestions}
+              onClick={() => generateQuestions(locale)}
               className="px-3 sm:px-4 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-bold text-xs sm:text-sm rounded-xl border border-slate-700 transition flex items-center gap-1.5"
             >
-              <span>🔄</span>
               <span className="hidden sm:inline">{toCleanUppercase(t.newBtn)}</span>
+              <span className="sm:hidden">{toCleanUppercase(t.retry)}</span>
             </button>
 
             {!isSubmitted ? (
@@ -1024,13 +1348,12 @@ export default function GoneiesAsk() {
                 disabled={answeredCount === 0}
                 className="px-4 sm:px-6 py-2 bg-indigo-600 hover:bg-indigo-500 active:scale-95 disabled:opacity-50 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition flex items-center gap-1.5"
               >
-                <span>🎯</span>
                 <span>{toCleanUppercase(t.btnCheckShort)}</span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={generateQuestions}
+                onClick={() => generateQuestions(locale)}
                 className="px-4 sm:px-6 py-2 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-black text-xs sm:text-sm rounded-xl shadow-md transition"
               >
                 {toCleanUppercase(t.retry)}

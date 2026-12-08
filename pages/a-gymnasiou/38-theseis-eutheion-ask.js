@@ -1,22 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import Head from 'next/head';
 import Layout from '../../components/Layout';
-
-// ============================================================================
-// HELPER ΓΙΑ ΚΑΤΑΚΟΡΥΦΗ ΚΛΑΣΜΑΤΙΚΗ ΜΟΡΦΗ ΣΕ HTML STRINGS
-// ============================================================================
-const fracHtml = (num, den, isNeg = false) => {
-  const numStr = String(num);
-  const denStr = String(den);
-  const hasMinus = numStr.startsWith('-') || denStr.startsWith('-') || isNeg;
-  const displayNum = numStr.replace(/^-/, '');
-  const displayDen = denStr.replace(/^-/, '');
-
-  return `<span class="inline-flex items-center gap-0.5 align-middle mx-0.5 sm:mx-1 font-mono text-[0.85em] sm:text-[0.9em] leading-none shrink-0 max-w-full">${
-    hasMinus ? '<span class="font-bold">－</span>' : ''
-  }<span class="inline-flex flex-col items-center justify-center leading-none text-center"><span class="pb-0.5 px-0.5 sm:px-1 border-b-2 border-current w-full text-center break-all">${displayNum}</span><span class="pt-0.5 px-0.5 sm:px-1 w-full text-center break-all">${displayDen}</span></span></span>`;
-};
 
 // ============================================================================
 // ΚΑΘΑΡΙΣΜΟΣ ΤΟΝΩΝ ΓΙΑ ΚΕΦΑΛΑΙΑ (Διατηρείται μόνο το Α')
@@ -32,6 +18,118 @@ function toCleanUppercase(str) {
     .join('');
 }
 
+// ============================================================================
+// ΜΕΤΑΤΡΟΠΗ ΠΕΡΙΕΧΟΜΕΝΟΥ ΣΕ ΚΑΘΑΡΟ ΑΠΛΟ ΚΕΙΜΕΝΟ ΓΙΑ JSON-LD
+// ============================================================================
+function extractPlainText(node) {
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') {
+    return String(node).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  if (Array.isArray(node)) {
+    return node.map(extractPlainText).join(' ').replace(/\s+/g, ' ').trim();
+  }
+  if (typeof node === 'object' && node.props) {
+    return extractPlainText(node.props.children);
+  }
+  return '';
+}
+
+// ============================================================================
+// ΜΑΘΗΜΑΤΙΚΑ CUSTOM COMPONENTS (Frac, ComplexFrac, Pow, Radical)
+// ============================================================================
+function Frac({ num, den, small = false, isNeg = false, className = '' }) {
+  const numStr = String(num);
+  const denStr = String(den);
+  const hasMinus = numStr.startsWith('-') || denStr.startsWith('-') || isNeg;
+  const displayNum = numStr.replace(/^-/, '');
+  const displayDen = denStr.replace(/^-/, '');
+  const sizeClass = small ? 'text-[0.8em]' : 'text-[0.86em]';
+
+  return (
+    <span
+      className={`inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-0.5 font-mono ${sizeClass} leading-none ${className}`}
+    >
+      {hasMinus && (
+        <span className="row-span-3 self-center pr-1 font-bold">－</span>
+      )}
+      <span className="px-1 pb-0.5 text-center">{displayNum}</span>
+      <span className="w-full border-t border-current my-0.5" aria-hidden="true" />
+      <span className="px-1 pt-0.5 text-center">{displayDen}</span>
+    </span>
+  );
+}
+
+function ComplexFrac({ num, den, className = '' }) {
+  return (
+    <span
+      className={`inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-1 font-mono text-[0.88em] leading-none ${className}`}
+    >
+      <span className="px-1.5 pb-1 text-center">{num}</span>
+      <span className="w-full border-t-[2.4px] border-current my-0.5" aria-hidden="true" />
+      <span className="px-1.5 pt-1 text-center">{den}</span>
+    </span>
+  );
+}
+
+function Pow({ base, exp, className = '' }) {
+  return (
+    <span className={`inline-flex items-baseline whitespace-nowrap align-baseline ${className}`}>
+      <span>{base}</span>
+      <sup className="text-[0.72em] leading-none ml-0.5 font-semibold">{exp}</sup>
+    </span>
+  );
+}
+
+function Radical({ children, className = '' }) {
+  return (
+    <span className={`inline-flex items-stretch align-middle whitespace-nowrap mx-0.5 ${className}`}>
+      <svg
+        viewBox="0 0 16 28"
+        className="w-3.5 h-[1.25em] shrink-0 self-end text-current"
+        role="img"
+        aria-label="√"
+      >
+        <polyline
+          points="1,16 5,25 11,3 16,3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className="border-t-[1.6px] border-current pt-0.5 px-0.5 leading-none">
+        {children}
+      </span>
+    </span>
+  );
+}
+
+// ============================================================================
+// HELPER ΓΙΑ ΚΑΤΑΚΟΡΥΦΗ ΚΛΑΣΜΑΤΙΚΗ ΜΟΡΦΗ ΣΕ HTML STRINGS
+// ============================================================================
+const fracHtml = (num, den, isNeg = false, small = false) => {
+  const numStr = String(num);
+  const denStr = String(den);
+  const hasMinus = numStr.startsWith('-') || denStr.startsWith('-') || isNeg;
+  const displayNum = numStr.replace(/^-/, '');
+  const displayDen = denStr.replace(/^-/, '');
+  const sizeClass = small ? 'text-[0.8em]' : 'text-[0.86em]';
+
+  return (
+    `<span class="inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-0.5 font-mono ${sizeClass} leading-none">` +
+    (hasMinus ? `<span class="row-span-3 self-center pr-1 font-bold">－</span>` : ``) +
+    `<span class="px-1 pb-0.5 leading-none">${displayNum}</span>` +
+    `<span aria-hidden="true" class="w-full h-[1.5px] bg-current my-[1px]"></span>` +
+    `<span class="px-1 pt-0.5 leading-none">${displayDen}</span>` +
+    `</span>`
+  );
+};
+
+const unitSpanHtml = (text) =>
+  `<span class="inline-flex items-center gap-1.5 whitespace-nowrap">${text}</span>`;
+
 const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 
 const shuffleArray = (array) => {
@@ -46,7 +144,7 @@ const shuffleArray = (array) => {
 const makeUniqueOptions = (correct, wrongCandidates) => {
   const unique = new Set([String(correct)]);
   for (const opt of wrongCandidates) {
-    if (opt !== undefined && opt !== null && opt !== '') {
+    if (opt !== undefined && opt !== null && String(opt).trim() !== '') {
       unique.add(String(opt));
     }
     if (unique.size === 4) break;
@@ -60,25 +158,117 @@ const makeUniqueOptions = (correct, wrongCandidates) => {
     } else {
       unique.add(`${correct} (${count})`);
     }
-    count++;
+    count += 1;
   }
   return shuffleArray(Array.from(unique));
 };
 
 // ============================================================================
-// ΣΥΓΚΕΝΤΡΩΤΙΚΟ ΛΕΞΙΚΟ UI (i18n)
+// ΕΠΕΞΗΓΗΜΑΤΙΚΟ ΣΧΗΜΑ SVG ΣΤΗ ΛΥΣΗ (ΜΟΝΟ ΜΕΤΑ ΤΗΝ ΥΠΟΒΟΛΗ)
 // ============================================================================
-const DICTIONARY = {
+function ParallelLinesDiagram({ spec, locale }) {
+  if (!spec) return null;
+  const isEn = locale === 'en';
+  const kind = spec.kind || 'transversal';
+
+  // Τεμνόμενες ή παράλληλες ευθείες
+  if (kind === 'relative') {
+    return (
+      <div className="w-full max-w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-950 p-2">
+        <svg
+          viewBox="0 0 620 155"
+          role="img"
+          aria-label={spec.ariaLabel}
+          className="w-full max-w-[580px] h-auto mx-auto block select-none"
+          preserveAspectRatio="xMidYMid meet"
+        >
+          {spec.mode === 'parallel' ? (
+            <>
+              <line x1="120" y1="48" x2="500" y2="48" stroke="#38bdf8" strokeWidth="3" />
+              <line x1="120" y1="104" x2="500" y2="104" stroke="#f59e0b" strokeWidth="3" />
+              <text x="105" y="52" fill="#7dd3fc" fontSize="12" fontWeight="bold" textAnchor="end">
+                {isEn ? 'l₁' : 'ε₁'}
+              </text>
+              <text x="105" y="108" fill="#fde68a" fontSize="12" fontWeight="bold" textAnchor="end">
+                {isEn ? 'l₂' : 'ε₂'}
+              </text>
+            </>
+          ) : spec.mode === 'intersect' ? (
+            <>
+              <line x1="150" y1="30" x2="470" y2="118" stroke="#38bdf8" strokeWidth="3" />
+              <line x1="150" y1="118" x2="470" y2="30" stroke="#f59e0b" strokeWidth="3" />
+              <circle cx="310" cy="74" r="5.5" fill="#34d399" />
+              <text x="310" y="56" fill="#6ee7b7" fontSize="12" fontWeight="bold" textAnchor="middle">
+                {isEn ? 'P' : 'Σ'}
+              </text>
+            </>
+          ) : (
+            <>
+              <line x1="120" y1="74" x2="500" y2="74" stroke="#38bdf8" strokeWidth="3.5" />
+              <line x1="120" y1="80" x2="500" y2="80" stroke="#34d399" strokeWidth="2.5" strokeDasharray="8 4" />
+            </>
+          )}
+          <text x="310" y="142" fill="#7dd3fc" fontSize="11" fontWeight="bold" textAnchor="middle">
+            {spec.summary}
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
+  // Δύο παράλληλες ευθείες που τέμνονται από τρίτη (τέμνουσα)
+  return (
+    <div className="w-full max-w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-950 p-2">
+      <svg
+        viewBox="0 0 620 175"
+        role="img"
+        aria-label={spec.ariaLabel}
+        className="w-full max-w-[580px] h-auto mx-auto block select-none"
+        preserveAspectRatio="xMidYMid meet"
+      >
+        {/* Παράλληλες ευθείες */}
+        <line x1="90" y1="48" x2="530" y2="48" stroke="#38bdf8" strokeWidth="3" />
+        <line x1="90" y1="124" x2="530" y2="124" stroke="#38bdf8" strokeWidth="3" />
+
+        {/* Τέμνουσα ευθεία */}
+        <line x1="215" y1="18" x2="405" y2="152" stroke="#f59e0b" strokeWidth="3" />
+
+        <text x="76" y="52" fill="#7dd3fc" fontSize="12" fontWeight="bold" textAnchor="end">
+          {isEn ? 'l₁' : 'ε₁'}
+        </text>
+        <text x="76" y="128" fill="#7dd3fc" fontSize="12" fontWeight="bold" textAnchor="end">
+          {isEn ? 'l₂' : 'ε₂'}
+        </text>
+
+        <text x="275" y="40" fill="#fde68a" fontSize="11.5" fontWeight="bold" textAnchor="middle">
+          {spec.topAngle || ''}
+        </text>
+        <text x="358" y="116" fill="#6ee7b7" fontSize="11.5" fontWeight="bold" textAnchor="middle">
+          {spec.bottomAngle || ''}
+        </text>
+
+        <text x="310" y="166" fill="#7dd3fc" fontSize="11" fontWeight="bold" textAnchor="middle">
+          {spec.summary}
+        </text>
+      </svg>
+    </div>
+  );
+}
+
+// ============================================================================
+// ΣΥΓΚΕΝΤΡΩΤΙΚΟ ΑΝΤΙΚΕΙΜΕΝΟ I18N (el / en)
+// ============================================================================
+const I18N = {
   el: {
-    pageTitle: "Ασκήσεις: Σχετικές Θέσεις Ευθειών & Γωνίες Παραλλήλων | Α' Γυμνασίου",
-    pageDesc:
+    metaTitle: "Ασκήσεις: Σχετικές Θέσεις Ευθειών & Γωνίες Παραλλήλων | Α' Γυμνασίου",
+    metaDesc:
       "12 επιλεγμένες ασκήσεις σε παράλληλες ευθείες, απόσταση παραλλήλων, εντός εναλλάξ, αντίστοιχες και εντός επί τα αυτά γωνίες για την Α' Γυμνασίου.",
     navGrade: "Α' Γυμνασίου",
     btnTheory: 'ΘΕΩΡΙΑ',
     badge: "Α' ΓΥΜΝΑΣΙΟΥ • ΚΕΦΑΛΑΙΟ ΓΕΩΜΕΤΡΙΑΣ 04 • ΕΞΑΣΚΗΣΗ",
     title: 'Σχετικές Θέσεις Ευθειών & Γωνίες Παραλλήλων: Ασκήσεις',
     subtitle:
-      'Επίλυσε τις παρακάτω 12 επιλεγμένες ασκήσεις στις παράλληλες ευθείες, στα ζεύγη γωνιών και στα κριτήρια παραλληλίας. Στο τέλος πάτησε «ΕΛΕΓΧΟΣ ΑΠΑΝΤΗΣΕΩΝ».',
+      'Επίλυσε 12 αυτόνομες ασκήσεις στις παράλληλες ευθείες, στα ζεύγη γωνιών και στα κριτήρια παραλληλίας. Πάτησε «ΕΛΕΓΧΟΣ ΑΠΑΝΤΗΣΕΩΝ» για βαθμολογία και επεξηγηματικά σχήματα.',
     checkBtn: 'ΕΛΕΓΧΟΣ ΑΠΑΝΤΗΣΕΩΝ',
     newBtn: 'ΝΕΕΣ ΑΣΚΗΣΕΙΣ',
     btnCheckShort: 'ΕΛΕΓΧΟΣ',
@@ -91,17 +281,19 @@ const DICTIONARY = {
     wrongLabel: 'ΛΑΘΟΣ',
     correctAnswerLabel: 'ΣΩΣΤΗ ΑΠΑΝΤΗΣΗ:',
     problemBadge: 'ΠΡΟΒΛΗΜΑ',
+    breadcrumbHome: 'Αρχική',
+    breadcrumbCurrent: 'Ασκήσεις: Σχετικές Θέσεις Ευθειών & Γωνίες Παραλλήλων',
   },
   en: {
-    pageTitle: 'Exercises: Lines Relative Positions & Parallel Angles | Grade 7',
-    pageDesc:
+    metaTitle: 'Exercises: Lines Relative Positions & Parallel Angles | Grade 7',
+    metaDesc:
       '12 selected exercises on parallel lines, distance between parallels, alternate interior, corresponding, and consecutive interior angles for Grade 7.',
     navGrade: 'Grade 7',
     btnTheory: 'THEORY',
     badge: 'GRADE 7 • GEOMETRY CHAPTER 04 • PRACTICE',
     title: 'Lines Relative Positions & Parallel Angles: Exercises',
     subtitle:
-      'Solve the 12 selected exercises on parallel lines, angle pairs, and parallelism criteria. Click "CHECK ANSWERS" when finished.',
+      'Solve 12 standalone exercises on parallel lines, angle pairs, and parallelism criteria. Click "CHECK ANSWERS" for your score and explanatory diagrams.',
     checkBtn: 'CHECK ANSWERS',
     newBtn: 'NEW EXERCISES',
     btnCheckShort: 'CHECK',
@@ -114,14 +306,15 @@ const DICTIONARY = {
     wrongLabel: 'WRONG',
     correctAnswerLabel: 'CORRECT ANSWER:',
     problemBadge: 'PROBLEM',
+    breadcrumbHome: 'Home',
+    breadcrumbCurrent: 'Exercises: Lines Relative Positions & Parallel Angles',
   },
 };
 
 // ============================================================================
-// 12 ΘΕΜΑΤΙΚΕΣ ΔΕΞΑΜΕΝΕΣ ΓΙΑ ΣΧΕΤΙΚΕΣ ΘΕΣΕΙΣ ΕΥΘΕΙΩΝ & ΓΩΝΙΕΣ ΠΑΡΑΛΛΗΛΩΝ (i18n)
+// 12 ΔΕΞΑΜΕΝΕΣ (≥10 ΕΚΔΟΣΕΙΣ ΑΝΑ ΔΕΞΑΜΕΝΗ ΜΕ i18n)
 // ============================================================================
 
-// Θέση 1: Σχετικές Θέσεις Δύο Ευθειών (MCQ)
 const POOL_1_REL_POSITIONS = [
   (loc) => ({
     type: 'mcq',
@@ -139,20 +332,16 @@ const POOL_1_REL_POSITIONS = [
       ]
     ),
     correctAnswer: loc === 'el' ? 'Παράλληλες ευθείες' : 'Parallel lines',
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100">
-          ${loc === 'el' ? 'Ορισμός Παραλλήλων:' : 'Definition of Parallels:'}
-        </div>
-        <div>
-          ${
-            loc === 'el'
-              ? 'Δύο ευθείες του ίδιου επιπέδου λέγονται παράλληλες (ε₁ // ε₂) όταν δεν έχουν κανένα κοινό σημείο, όσο κι αν προεκταθούν.'
-              : 'Two lines in the same plane are called parallel (l₁ // l₂) when they have no common point, no matter how far they are extended.'
-          }
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? 'Δύο ευθείες του ίδιου επιπέδου χωρίς κανένα κοινό σημείο είναι παράλληλες.'
+        : 'Two lines in the same plane with no common points are parallel.',
+    diagram: {
+      kind: 'relative',
+      mode: 'parallel',
+      summary: loc === 'el' ? 'Παράλληλες ευθείες ε₁ // ε₂' : 'Parallel lines l₁ // l₂',
+      ariaLabel: loc === 'el' ? 'Δύο παράλληλες ευθείες' : 'Two parallel lines',
+    },
   }),
   (loc) => ({
     type: 'mcq',
@@ -170,15 +359,16 @@ const POOL_1_REL_POSITIONS = [
       ]
     ),
     correctAnswer: loc === 'el' ? 'Ακριβώς 1 κοινό σημείο' : 'Exactly 1 common point',
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>${
-          loc === 'el'
-            ? 'Δύο τεμνόμενες ευθείες συναντώνται σε <strong>ένα και μοναδικό σημείο</strong> (το σημείο τομής).'
-            : 'Two intersecting lines meet at <strong>exactly one point</strong> (the point of intersection).'
-        }</div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? 'Δύο τεμνόμενες ευθείες έχουν ακριβώς 1 κοινό σημείο.'
+        : 'Two intersecting lines share exactly 1 common point.',
+    diagram: {
+      kind: 'relative',
+      mode: 'intersect',
+      summary: loc === 'el' ? '1 κοινό σημείο τομής' : '1 common intersection point',
+      ariaLabel: loc === 'el' ? 'Δύο τεμνόμενες ευθείες' : 'Two intersecting lines',
+    },
   }),
   ...Array.from({ length: 8 }, (_, i) => (loc) => ({
     type: 'mcq',
@@ -197,19 +387,19 @@ const POOL_1_REL_POSITIONS = [
     ),
     correctAnswer:
       loc === 'el' ? 'Ταυτίζονται πλήρως (έχουν άπειρα κοινά σημεία)' : 'They are coincident (share infinitely many points)',
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>${
-          loc === 'el'
-            ? 'Από δύο σημεία διέρχεται μία και μοναδική ευθεία. Άρα οι δύο ευθείες ταυτίζονται πλήρως.'
-            : 'Through two distinct points passes exactly one line. Therefore, the two lines coincide completely.'
-        }</div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? 'Από δύο σημεία περνά μία ευθεία, οπότε οι δύο ευθείες ταυτίζονται.'
+        : 'Through two points passes one line, so the two lines coincide.',
+    diagram: {
+      kind: 'relative',
+      mode: 'coincident',
+      summary: loc === 'el' ? 'Ταυτιζόμενες ευθείες' : 'Coincident lines',
+      ariaLabel: loc === 'el' ? 'Ταυτιζόμενες ευθείες στο επίπεδο' : 'Coincident lines in plane',
+    },
   })),
 ];
 
-// Θέση 2: Απόσταση Παράλληλων Ευθειών (Input)
 const POOL_2_PARALLEL_DISTANCE = Array.from({ length: 10 }, (_, i) => (loc) => {
   const dist = 6 + i;
   const numFmt = (n) => Number(n).toLocaleString(loc === 'el' ? 'el-GR' : 'en-US');
@@ -219,29 +409,24 @@ const POOL_2_PARALLEL_DISTANCE = Array.from({ length: 10 }, (_, i) => (loc) => {
     topic: loc === 'el' ? 'ΑΠΟΣΤΑΣΗ ΠΑΡΑΛΛΗΛΩΝ' : 'DISTANCE OF PARALLELS',
     question:
       loc === 'el'
-        ? `Δύο παράλληλες ευθείες ε₁ // ε₂ απέχουν σε ένα σημείο απόσταση <strong>${numFmt(dist)} cm</strong>. Ποιο είναι το μήκος ενός άλλου κάθετου τμήματος ανάμεσα στις δύο ευθείες σε cm;`
-        : `Two parallel lines l₁ // l₂ are separated by a distance of <strong>${numFmt(dist)} cm</strong> at one point. What is the length of another perpendicular segment between the lines in cm?`,
+        ? `Δύο παράλληλες ευθείες ε₁ // ε₂ απέχουν σε ένα σημείο απόσταση ${unitSpanHtml(`${numFmt(dist)} cm`)}. Ποιο είναι το μήκος ενός άλλου κάθετου τμήματος ανάμεσα στις δύο ευθείες σε cm;`
+        : `Two parallel lines l₁ // l₂ are separated by a distance of ${unitSpanHtml(`${numFmt(dist)} cm`)} at one point. What is the length of another perpendicular segment between the lines in cm?`,
     correctAnswer: String(dist),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-          ${loc === 'el' ? 'Σταθερό Πλάτος Παραλλήλων:' : 'Constant Width of Parallels:'}
-        </div>
-        <div>
-          ${
-            loc === 'el'
-              ? `Η απόσταση μεταξύ δύο παράλληλων ευθειών είναι σταθερή σε όλο το μήκος τους. Επομένως, ισούται ακριβώς με <strong>${numFmt(dist)} cm</strong>.`
-              : `The distance between two parallel lines remains constant everywhere. Therefore, it is exactly <strong>${numFmt(dist)} cm</strong>.`
-          }
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `Η απόσταση παράλληλων ευθειών είναι σταθερή: ${numFmt(dist)} cm.`
+        : `Distance between parallel lines is constant: ${numFmt(dist)} cm.`,
+    diagram: {
+      kind: 'relative',
+      mode: 'parallel',
+      summary: `${numFmt(dist)} cm`,
+      ariaLabel: loc === 'el' ? `Απόσταση παράλληλων ευθειών ${numFmt(dist)} cm` : `Distance between parallels ${numFmt(dist)} cm`,
+    },
   };
 });
 
-// Θέση 3: Γωνίες Εντός Εναλλάξ (Input)
 const POOL_3_ALT_INTERIOR_INPUT = Array.from({ length: 10 }, (_, i) => (loc) => {
-  const angle = 42 + i * 3; // 42, 45, 48, ...
+  const angle = 42 + i * 3;
   const numFmt = (n) => Number(n).toLocaleString(loc === 'el' ? 'el-GR' : 'en-US');
 
   return {
@@ -249,29 +434,25 @@ const POOL_3_ALT_INTERIOR_INPUT = Array.from({ length: 10 }, (_, i) => (loc) => 
     topic: loc === 'el' ? 'ΕΝΤΟΣ ΕΝΑΛΛΑΞ ΓΩΝΙΕΣ' : 'ALTERNATE INTERIOR ANGLES',
     question:
       loc === 'el'
-        ? `Δύο παράλληλες ευθείες ε₁ // ε₂ τέμνονται από τρίτη ευθεία ε₃. Αν μία από τις εσωτερικές γωνίες είναι <strong>${numFmt(angle)}°</strong>, πόσο είναι το μέτρο της <strong>εντός εναλλάξ</strong> γωνίας της σε μοίρες;`
-        : `Two parallel lines l₁ // l₂ are intersected by a transversal l₃. If one interior angle is <strong>${numFmt(angle)}°</strong>, what is the measure of its <strong>alternate interior</strong> angle in degrees?`,
+        ? `Παράλληλες ε₁ // ε₂ τέμνονται από ε₃. Αν μία εσωτερική γωνία είναι ${unitSpanHtml(`${numFmt(angle)}°`)}, πόσο είναι η <strong>εντός εναλλάξ</strong> γωνία της σε μοίρες;`
+        : `Parallel lines l₁ // l₂ are cut by l₃. If one interior angle is ${unitSpanHtml(`${numFmt(angle)}°`)}, what is its <strong>alternate interior</strong> angle in degrees?`,
     correctAnswer: String(angle),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-          ${loc === 'el' ? 'Ιδιότητα Παραλλήλων: Εντός Εναλλάξ ＝ Ίσες' : 'Parallel Property: Alternate Interior ＝ Equal'}
-        </div>
-        <div>
-          ${
-            loc === 'el'
-              ? `Όταν δύο παράλληλες τέμνονται από τρίτη, οι εντός εναλλάξ γωνίες (σχήμα "Ζ") είναι <strong>πάντα ίσες</strong>. Άρα η γωνία είναι <strong>${numFmt(angle)}°</strong>.`
-              : `When two parallel lines are cut by a transversal, alternate interior angles ("Z" shape) are <strong>always equal</strong>. Thus, the angle is <strong>${numFmt(angle)}°</strong>.`
-          }
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `Οι εντός εναλλάξ γωνίες παραλλήλων είναι ίσες: ${numFmt(angle)}°.`
+        : `Alternate interior angles of parallels are equal: ${numFmt(angle)}°.`,
+    diagram: {
+      kind: 'transversal',
+      topAngle: `${numFmt(angle)}°`,
+      bottomAngle: `${numFmt(angle)}°`,
+      summary: `${numFmt(angle)}° ＝ ${numFmt(angle)}°`,
+      ariaLabel: loc === 'el' ? `Εντός εναλλάξ γωνίες ${numFmt(angle)}°` : `Alternate interior angles of ${numFmt(angle)}°`,
+    },
   };
 });
 
-// Θέση 4: Γωνίες Εντός, Εκτός και Επί τα Αυτά (Input)
 const POOL_4_CORRESPONDING_INPUT = Array.from({ length: 10 }, (_, i) => (loc) => {
-  const angle = 54 + i * 2; // 54, 56, 58, ...
+  const angle = 54 + i * 2;
   const numFmt = (n) => Number(n).toLocaleString(loc === 'el' ? 'el-GR' : 'en-US');
 
   return {
@@ -279,29 +460,25 @@ const POOL_4_CORRESPONDING_INPUT = Array.from({ length: 10 }, (_, i) => (loc) =>
     topic: loc === 'el' ? 'ΕΝΤΟΣ ΕΚΤΟΣ ΚΑΙ ΕΠΙ ΤΑ ΑΥΤΑ' : 'CORRESPONDING ANGLES',
     question:
       loc === 'el'
-        ? `Δύο παράλληλες ευθείες τέμνονται από μία τέμνουσα. Αν μία γωνία έχει μέτρο <strong>${numFmt(angle)}°</strong>, πόσο είναι το μέτρο της <strong>αντίστοιχης (εντός, εκτός και επί τα αυτά)</strong> γωνίας της σε μοίρες;`
-        : `Two parallel lines are cut by a transversal. If one angle measures <strong>${numFmt(angle)}°</strong>, what is the measure of its <strong>corresponding</strong> angle in degrees?`,
+        ? `Παράλληλες ευθείες τέμνονται από τέμνουσα. Αν μία γωνία είναι ${unitSpanHtml(`${numFmt(angle)}°`)}, πόσο είναι η <strong>αντίστοιχη (εντός, εκτός και επί τα αυτά)</strong> της σε μοίρες;`
+        : `Parallel lines are cut by a transversal. If one angle is ${unitSpanHtml(`${numFmt(angle)}°`)}, what is its <strong>corresponding</strong> angle in degrees?`,
     correctAnswer: String(angle),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-          ${loc === 'el' ? 'Ιδιότητα Παραλλήλων: Εντός, Εκτός & Επί τα Αυτά ＝ Ίσες' : 'Parallel Property: Corresponding Angles ＝ Equal'}
-        </div>
-        <div>
-          ${
-            loc === 'el'
-              ? `Οι αντίστοιχες γωνίες (σχήμα "F") δύο παράλληλων ευθειών που τέμνονται από τρίτη είναι <strong>πάντα ίσες</strong>: <strong>${numFmt(angle)}°</strong>.`
-              : `Corresponding angles ("F" shape) formed by two parallel lines and a transversal are <strong>always equal</strong>: <strong>${numFmt(angle)}°</strong>.`
-          }
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `Οι αντίστοιχες γωνίες παραλλήλων είναι ίσες: ${numFmt(angle)}°.`
+        : `Corresponding angles of parallel lines are equal: ${numFmt(angle)}°.`,
+    diagram: {
+      kind: 'transversal',
+      topAngle: `${numFmt(angle)}°`,
+      bottomAngle: `${numFmt(angle)}°`,
+      summary: `${numFmt(angle)}° ＝ ${numFmt(angle)}°`,
+      ariaLabel: loc === 'el' ? `Αντίστοιχες γωνίες ${numFmt(angle)}°` : `Corresponding angles of ${numFmt(angle)}°`,
+    },
   };
 });
 
-// Θέση 5: Γωνίες Εντός και Επί τα Αυτά (Input)
 const POOL_5_CONSECUTIVE_INTERIOR = Array.from({ length: 10 }, (_, i) => (loc) => {
-  const angle1 = 48 + i * 4; // 48, 52, 56, ...
+  const angle1 = 48 + i * 4;
   const angle2 = 180 - angle1;
   const numFmt = (n) => Number(n).toLocaleString(loc === 'el' ? 'el-GR' : 'en-US');
 
@@ -310,35 +487,31 @@ const POOL_5_CONSECUTIVE_INTERIOR = Array.from({ length: 10 }, (_, i) => (loc) =
     topic: loc === 'el' ? 'ΕΝΤΟΣ ΚΑΙ ΕΠΙ ΤΑ ΑΥΤΑ' : 'CONSECUTIVE INTERIOR ANGLES',
     question:
       loc === 'el'
-        ? `Δύο παράλληλες ευθείες τέμνονται από τρίτη. Αν μία εσωτερική γωνία είναι <strong>${numFmt(angle1)}°</strong>, πόσο είναι το μέτρο της <strong>εντός και επί τα αυτά</strong> γωνίας της σε μοίρες;`
-        : `Two parallel lines are cut by a transversal. If one interior angle is <strong>${numFmt(angle1)}°</strong>, what is the measure of its <strong>consecutive interior</strong> angle in degrees?`,
+        ? `Παράλληλες ευθείες τέμνονται από τρίτη. Αν μία εσωτερική γωνία είναι ${unitSpanHtml(`${numFmt(angle1)}°`)}, πόσο είναι η <strong>εντός και επί τα αυτά</strong> γωνία της σε μοίρες;`
+        : `Parallel lines are cut by a transversal. If one interior angle is ${unitSpanHtml(`${numFmt(angle1)}°`)}, what is its <strong>consecutive interior</strong> angle in degrees?`,
     correctAnswer: String(angle2),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-          ${loc === 'el' ? 'Άθροισμα Εντός & Επί τα Αυτά ＝ 180°' : 'Sum of Consecutive Interior Angles ＝ 180°'}
-        </div>
-        <div>
-          ${
-            loc === 'el'
-              ? `Οι γωνίες εντός και επί τα αυτά είναι παραπληρωματικές: 180° － ${numFmt(angle1)}° ＝ <strong>${numFmt(angle2)}°</strong>.`
-              : `Consecutive interior angles are supplementary: 180° － ${numFmt(angle1)}° ＝ <strong>${numFmt(angle2)}°</strong>.`
-          }
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `180° － ${numFmt(angle1)}° ＝ ${numFmt(angle2)}°.`
+        : `180° － ${numFmt(angle1)}° ＝ ${numFmt(angle2)}°.`,
+    diagram: {
+      kind: 'transversal',
+      topAngle: `${numFmt(angle1)}°`,
+      bottomAngle: `${numFmt(angle2)}°`,
+      summary: `${numFmt(angle1)}° ＋ ${numFmt(angle2)}° ＝ 180°`,
+      ariaLabel: loc === 'el' ? `Εντός και επί τα αυτά γωνίες ${numFmt(angle1)}° και ${numFmt(angle2)}°` : `Consecutive interior angles ${numFmt(angle1)}° and ${numFmt(angle2)}°`,
+    },
   };
 });
 
-// Θέση 6: Αναγνώριση Σχήματος Ζευγών (MCQ)
 const POOL_6_PAIR_SHAPE_MCQ = [
   (loc) => ({
     type: 'mcq',
     topic: loc === 'el' ? 'ΑΝΑΓΝΩΡΙΣΗ ΖΕΥΓΟΥΣ: ΣΧΗΜΑ Z' : 'PAIR RECOGNITION: SHAPE Z',
     question:
       loc === 'el'
-        ? 'Ποιο ζεύγος γωνιών δύο παράλληλων που τέμνονται από τρίτη ευθεία σχηματίζει χαρακτηριστικά το γράμμα <strong>«Ζ»</strong>;'
-        : 'Which pair of angles formed by two parallel lines and a transversal characteristically outlines the letter <strong>"Z"</strong>?',
+        ? 'Ποιο ζεύγος γωνιών δύο παράλληλων που τέμνονται από τρίτη ευθεία σχηματίζει το γράμμα <strong>«Ζ»</strong>;'
+        : 'Which pair of angles formed by two parallel lines and a transversal outlines the letter <strong>"Z"</strong>?',
     options: makeUniqueOptions(
       loc === 'el' ? 'Οι εντός εναλλάξ γωνίες' : 'Alternate interior angles',
       [
@@ -348,23 +521,25 @@ const POOL_6_PAIR_SHAPE_MCQ = [
       ]
     ),
     correctAnswer: loc === 'el' ? 'Οι εντός εναλλάξ γωνίες' : 'Alternate interior angles',
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>${
-          loc === 'el'
-            ? 'Το σχήμα «Ζ» αντιστοιχεί στις <strong>εντός εναλλάξ</strong> γωνίες, οι οποίες είναι πάντοτε ίσες.'
-            : 'The "Z" pattern corresponds to <strong>alternate interior</strong> angles, which are always equal.'
-        }</div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? 'Οι εντός εναλλάξ γωνίες σχηματίζουν σχήμα Ζ και είναι ίσες.'
+        : 'Alternate interior angles form a Z shape and are equal.',
+    diagram: {
+      kind: 'transversal',
+      topAngle: 'Ζ',
+      bottomAngle: 'Ζ',
+      summary: loc === 'el' ? 'Εντός εναλλάξ (σχήμα Ζ)' : 'Alternate interior (Z shape)',
+      ariaLabel: loc === 'el' ? 'Σχήμα Ζ εντός εναλλάξ γωνιών' : 'Z shape of alternate interior angles',
+    },
   }),
   (loc) => ({
     type: 'mcq',
     topic: loc === 'el' ? 'ΑΝΑΓΝΩΡΙΣΗ ΖΕΥΓΟΥΣ: ΣΧΗΜΑ F' : 'PAIR RECOGNITION: SHAPE F',
     question:
       loc === 'el'
-        ? 'Ποιο ζεύγος γωνιών δύο παράλληλων που τέμνονται από τρίτη ευθεία σχηματίζει χαρακτηριστικά το γράμμα <strong>«F»</strong>;'
-        : 'Which pair of angles formed by two parallel lines and a transversal characteristically outlines the letter <strong>"F"</strong>?',
+        ? 'Ποιο ζεύγος γωνιών δύο παράλληλων που τέμνονται από τρίτη ευθεία σχηματίζει το γράμμα <strong>«F»</strong>;'
+        : 'Which pair of angles formed by two parallel lines and a transversal outlines the letter <strong>"F"</strong>?',
     options: makeUniqueOptions(
       loc === 'el' ? 'Οι εντός, εκτός και επί τα αυτά (αντίστοιχες)' : 'Corresponding angles',
       [
@@ -374,23 +549,25 @@ const POOL_6_PAIR_SHAPE_MCQ = [
       ]
     ),
     correctAnswer: loc === 'el' ? 'Οι εντός, εκτός και επί τα αυτά (αντίστοιχες)' : 'Corresponding angles',
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>${
-          loc === 'el'
-            ? 'Το σχήμα «F» αντιστοιχεί στις <strong>εντός, εκτός και επί τα αυτά (αντίστοιχες)</strong> γωνίες, οι οποίες είναι ίσες.'
-            : 'The "F" pattern corresponds to <strong>corresponding</strong> angles, which are equal.'
-        }</div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? 'Οι αντίστοιχες γωνίες σχηματίζουν σχήμα F και είναι ίσες.'
+        : 'Corresponding angles form an F shape and are equal.',
+    diagram: {
+      kind: 'transversal',
+      topAngle: 'F',
+      bottomAngle: 'F',
+      summary: loc === 'el' ? 'Αντίστοιχες γωνίες (σχήμα F)' : 'Corresponding angles (F shape)',
+      ariaLabel: loc === 'el' ? 'Σχήμα F αντίστοιχων γωνιών' : 'F shape of corresponding angles',
+    },
   }),
   ...Array.from({ length: 8 }, (_, i) => (loc) => ({
     type: 'mcq',
     topic: loc === 'el' ? 'ΑΝΑΓΝΩΡΙΣΗ ΖΕΥΓΟΥΣ: ΣΧΗΜΑ C' : 'PAIR RECOGNITION: SHAPE C',
     question:
       loc === 'el'
-        ? 'Ποιο ζεύγος γωνιών δύο παράλληλων που τέμνονται από τρίτη ευθεία σχηματίζει χαρακτηριστικά το γράμμα <strong>«C» (ή «U»)</strong>;'
-        : 'Which pair of angles formed by two parallel lines and a transversal characteristically outlines the letter <strong>"C" (or "U")</strong>?',
+        ? 'Ποιο ζεύγος γωνιών δύο παράλληλων που τέμνονται από τρίτη ευθεία σχηματίζει το γράμμα <strong>«C» (ή «U»)</strong>;'
+        : 'Which pair of angles formed by two parallel lines and a transversal outlines the letter <strong>"C" (or "U")</strong>?',
     options: makeUniqueOptions(
       loc === 'el' ? 'Οι εντός και επί τα αυτά γωνίες' : 'Consecutive interior angles',
       [
@@ -400,21 +577,22 @@ const POOL_6_PAIR_SHAPE_MCQ = [
       ]
     ),
     correctAnswer: loc === 'el' ? 'Οι εντός και επί τα αυτά γωνίες' : 'Consecutive interior angles',
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>${
-          loc === 'el'
-            ? 'Το σχήμα «C» (ή «U») αντιστοιχεί στις <strong>εντός και επί τα αυτά</strong> γωνίες, οι οποίες έχουν άθροισμα 180°.'
-            : 'The "C" (or "U") pattern corresponds to <strong>consecutive interior</strong> angles, whose sum is 180°.'
-        }</div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? 'Οι εντός και επί τα αυτά γωνίες σχηματίζουν σχήμα C και έχουν άθροισμα 180°.'
+        : 'Consecutive interior angles form a C shape and sum to 180°.',
+    diagram: {
+      kind: 'transversal',
+      topAngle: 'C',
+      bottomAngle: 'C',
+      summary: loc === 'el' ? 'Εντός και επί τα αυτά (σχήμα C)' : 'Consecutive interior (C shape)',
+      ariaLabel: loc === 'el' ? 'Σχήμα C εντός και επί τα αυτά γωνιών' : 'C shape of consecutive interior angles',
+    },
   })),
 ];
 
-// Θέση 7: Γωνίες Εκτός Εναλλάξ (Input)
 const POOL_7_ALT_EXTERIOR_INPUT = Array.from({ length: 10 }, (_, i) => (loc) => {
-  const angle = 62 + i * 3; // 62, 65, 68, ...
+  const angle = 62 + i * 3;
   const numFmt = (n) => Number(n).toLocaleString(loc === 'el' ? 'el-GR' : 'en-US');
 
   return {
@@ -422,24 +600,25 @@ const POOL_7_ALT_EXTERIOR_INPUT = Array.from({ length: 10 }, (_, i) => (loc) => 
     topic: loc === 'el' ? 'ΕΚΤΟΣ ΕΝΑΛΛΑΞ ΓΩΝΙΕΣ' : 'ALTERNATE EXTERIOR ANGLES',
     question:
       loc === 'el'
-        ? `Δύο παράλληλες ευθείες τέμνονται από τρίτη. Αν μία εξωτερική γωνία είναι <strong>${numFmt(angle)}°</strong>, πόσο είναι το μέτρο της <strong>εκτός εναλλάξ</strong> γωνίας της σε μοίρες;`
-        : `Two parallel lines are cut by a transversal. If one exterior angle is <strong>${numFmt(angle)}°</strong>, what is the measure of its <strong>alternate exterior</strong> angle in degrees?`,
+        ? `Παράλληλες ευθείες τέμνονται από τρίτη. Αν μία εξωτερική γωνία είναι ${unitSpanHtml(`${numFmt(angle)}°`)}, πόσο είναι η <strong>εκτός εναλλάξ</strong> γωνία της σε μοίρες;`
+        : `Parallel lines are cut by a transversal. If one exterior angle is ${unitSpanHtml(`${numFmt(angle)}°`)}, what is its <strong>alternate exterior</strong> angle in degrees?`,
     correctAnswer: String(angle),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>${
-          loc === 'el'
-            ? `Οι εκτός εναλλάξ γωνίες δύο παραλλήλων είναι <strong>ίσες μεταξύ τους</strong>: <strong>${numFmt(angle)}°</strong>.`
-            : `Alternate exterior angles of parallel lines are <strong>equal to each other</strong>: <strong>${numFmt(angle)}°</strong>.`
-        }</div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `Οι εκτός εναλλάξ γωνίες παραλλήλων είναι ίσες: ${numFmt(angle)}°.`
+        : `Alternate exterior angles of parallels are equal: ${numFmt(angle)}°.`,
+    diagram: {
+      kind: 'transversal',
+      topAngle: `${numFmt(angle)}°`,
+      bottomAngle: `${numFmt(angle)}°`,
+      summary: `${numFmt(angle)}° ＝ ${numFmt(angle)}°`,
+      ariaLabel: loc === 'el' ? `Εκτός εναλλάξ γωνίες ${numFmt(angle)}°` : `Alternate exterior angles of ${numFmt(angle)}°`,
+    },
   };
 });
 
-// Θέση 8: Γωνίες Εκτός και Επί τα Αυτά (Input)
 const POOL_8_CONSECUTIVE_EXTERIOR = Array.from({ length: 10 }, (_, i) => (loc) => {
-  const a = 55 + i * 2; // 55, 57, 59, ...
+  const a = 55 + i * 2;
   const b = 180 - a;
   const numFmt = (n) => Number(n).toLocaleString(loc === 'el' ? 'el-GR' : 'en-US');
 
@@ -448,22 +627,23 @@ const POOL_8_CONSECUTIVE_EXTERIOR = Array.from({ length: 10 }, (_, i) => (loc) =
     topic: loc === 'el' ? 'ΕΚΤΟΣ ΚΑΙ ΕΠΙ ΤΑ ΑΥΤΑ' : 'CONSECUTIVE EXTERIOR ANGLES',
     question:
       loc === 'el'
-        ? `Δύο παράλληλες ευθείες τέμνονται από τρίτη. Αν μία εξωτερική γωνία έχει μέτρο <strong>${numFmt(a)}°</strong>, ποιο είναι το μέτρο της <strong>εκτός και επί τα αυτά</strong> γωνίας της σε μοίρες;`
-        : `Two parallel lines are cut by a transversal. If one exterior angle measures <strong>${numFmt(a)}°</strong>, what is the measure of its <strong>consecutive exterior</strong> angle in degrees?`,
+        ? `Παράλληλες ευθείες τέμνονται από τρίτη. Αν μία εξωτερική γωνία είναι ${unitSpanHtml(`${numFmt(a)}°`)}, ποιο είναι το μέτρο της <strong>εκτός και επί τα αυτά</strong> γωνίας της σε μοίρες;`
+        : `Parallel lines are cut by a transversal. If one exterior angle is ${unitSpanHtml(`${numFmt(a)}°`)}, what is its <strong>consecutive exterior</strong> angle in degrees?`,
     correctAnswer: String(b),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>${
-          loc === 'el'
-            ? `Οι γωνίες εκτός και επί τα αυτά είναι παραπληρωματικές: 180° － ${numFmt(a)}° ＝ <strong>${numFmt(b)}°</strong>.`
-            : `Consecutive exterior angles are supplementary: 180° － ${numFmt(a)}° ＝ <strong>${numFmt(b)}°</strong>.`
-        }</div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `180° － ${numFmt(a)}° ＝ ${numFmt(b)}°.`
+        : `180° － ${numFmt(a)}° ＝ ${numFmt(b)}°.`,
+    diagram: {
+      kind: 'transversal',
+      topAngle: `${numFmt(a)}°`,
+      bottomAngle: `${numFmt(b)}°`,
+      summary: `${numFmt(a)}° ＋ ${numFmt(b)}° ＝ 180°`,
+      ariaLabel: loc === 'el' ? `Εκτός και επί τα αυτά γωνίες ${numFmt(a)}° και ${numFmt(b)}°` : `Consecutive exterior angles ${numFmt(a)}° and ${numFmt(b)}°`,
+    },
   };
 });
 
-// Θέση 9: Κριτήριο Παραλληλίας (MCQ)
 const POOL_9_PARALLEL_CRITERIA_MCQ = Array.from({ length: 10 }, (_, i) => (loc) => {
   const ang1 = 65 + (i % 5) * 5;
   const isParallel = i % 2 === 0;
@@ -483,38 +663,34 @@ const POOL_9_PARALLEL_CRITERIA_MCQ = Array.from({ length: 10 }, (_, i) => (loc) 
     topic: loc === 'el' ? 'ΚΡΙΤΗΡΙΟ ΠΑΡΑΛΛΗΛΙΑΣ' : 'PARALLELISM CRITERION',
     question:
       loc === 'el'
-        ? `Δύο ευθείες ε₁ και ε₂ τέμνονται από μία τρίτη ευθεία και σχηματίζουν δύο γωνίες εντός εναλλάξ με μέτρα <strong>${numFmt(ang1)}°</strong> και <strong>${numFmt(ang2)}°</strong>. Είναι οι ευθείες ε₁ και ε₂ παράλληλες;`
-        : `Two lines l₁ and l₂ are cut by a transversal forming two alternate interior angles measuring <strong>${numFmt(ang1)}°</strong> and <strong>${numFmt(ang2)}°</strong>. Are lines l₁ and l₂ parallel?`,
+        ? `Δύο ευθείες ε₁ και ε₂ τέμνονται από τρίτη ευθεία σχηματίζοντας γωνίες εντός εναλλάξ ${unitSpanHtml(`${numFmt(ang1)}°`)} και ${unitSpanHtml(`${numFmt(ang2)}°`)}. Είναι οι ε₁ και ε₂ παράλληλες;`
+        : `Two lines l₁ and l₂ are cut by a transversal forming alternate interior angles of ${unitSpanHtml(`${numFmt(ang1)}°`)} and ${unitSpanHtml(`${numFmt(ang2)}°`)}. Are l₁ and l₂ parallel?`,
     options: makeUniqueOptions(correct, [
       wrongOption,
       loc === 'el' ? 'Είναι πάντοτε κάθετες' : 'They are always perpendicular',
       loc === 'el' ? 'Δεν μπορούμε να γνωρίζουμε' : 'Cannot be determined',
     ]),
     correctAnswer: correct,
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-          ${loc === 'el' ? 'Κριτήριο Παραλληλίας:' : 'Criterion for Parallel Lines:'}
-        </div>
-        <div>
-          ${
-            loc === 'el'
-              ? isParallel
-                ? `Επειδή οι εντός εναλλάξ γωνίες είναι ίσες (${numFmt(ang1)}° ＝ ${numFmt(ang2)}°), οι ευθείες <strong>είναι παράλληλες</strong>.`
-                : `Επειδή οι εντός εναλλάξ γωνίες δεν είναι ίσες (${numFmt(ang1)}° ≠ ${numFmt(ang2)}°), οι ευθείες <strong>δεν είναι παράλληλες</strong>.`
-              : isParallel
-              ? `Since alternate interior angles are equal (${numFmt(ang1)}° ＝ ${numFmt(ang2)}°), the lines <strong>are parallel</strong>.`
-              : `Since alternate interior angles are not equal (${numFmt(ang1)}° ≠ ${numFmt(ang2)}°), the lines <strong>are not parallel</strong>.`
-          }
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? isParallel
+          ? `Επειδή ${numFmt(ang1)}° ＝ ${numFmt(ang2)}°, οι ευθείες είναι παράλληλες.`
+          : `Επειδή ${numFmt(ang1)}° ≠ ${numFmt(ang2)}°, οι ευθείες δεν είναι παράλληλες.`
+        : isParallel
+        ? `Since ${numFmt(ang1)}° ＝ ${numFmt(ang2)}°, the lines are parallel.`
+        : `Since ${numFmt(ang1)}° ≠ ${numFmt(ang2)}°, the lines are not parallel.`,
+    diagram: {
+      kind: 'transversal',
+      topAngle: `${numFmt(ang1)}°`,
+      bottomAngle: `${numFmt(ang2)}°`,
+      summary: correct,
+      ariaLabel: loc === 'el' ? `Κριτήριο παραλληλίας με γωνίες ${numFmt(ang1)}° και ${numFmt(ang2)}°` : `Parallelism check with ${numFmt(ang1)}° and ${numFmt(ang2)}°`,
+    },
   };
 });
 
-// Θέση 10: Υπολογισμός Αμβλείας από Οξεία (Input)
 const POOL_10_ACUTE_TO_OBTUSE = Array.from({ length: 10 }, (_, i) => (loc) => {
-  const acute = 38 + i * 4; // 38, 42, 46, ...
+  const acute = 38 + i * 4;
   const obtuse = 180 - acute;
   const numFmt = (n) => Number(n).toLocaleString(loc === 'el' ? 'el-GR' : 'en-US');
 
@@ -523,22 +699,23 @@ const POOL_10_ACUTE_TO_OBTUSE = Array.from({ length: 10 }, (_, i) => (loc) => {
     topic: loc === 'el' ? 'ΥΠΟΛΟΓΙΣΜΟΣ 8 ΓΩΝΙΩΝ' : 'CALCULATION OF 8 ANGLES',
     question:
       loc === 'el'
-        ? `Σε δύο παράλληλες που τέμνονται από τρίτη, μία από τις 8 γωνίες είναι οξεία και ισούται με <strong>${numFmt(acute)}°</strong>. Πόσο είναι το μέτρο καθεμιάς από τις <strong>αμβλείες γωνίες</strong> σε μοίρες;`
-        : `In two parallel lines cut by a transversal, one of the 8 angles is acute measuring <strong>${numFmt(acute)}°</strong>. What is the measure of each of the <strong>obtuse angles</strong> in degrees?`,
+        ? `Σε δύο παράλληλες με τέμνουσα, μία οξεία γωνία είναι ${unitSpanHtml(`${numFmt(acute)}°`)}. Πόσο είναι καθεμία από τις <strong>αμβλείες γωνίες</strong> σε μοίρες;`
+        : `In two parallel lines cut by a transversal, one acute angle is ${unitSpanHtml(`${numFmt(acute)}°`)}. What is each <strong>obtuse angle</strong> in degrees?`,
     correctAnswer: String(obtuse),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div>
-          ${loc === 'el'
-            ? `Κάθε οξεία και κάθε αμβλεία γωνία στις παράλληλες με τέμνουσα είναι παραπληρωματικές: 180° － ${numFmt(acute)}° ＝ <strong>${numFmt(obtuse)}°</strong>.`
-            : `Every acute and every obtuse angle in parallel lines cut by a transversal are supplementary: 180° － ${numFmt(acute)}° ＝ <strong>${numFmt(obtuse)}°</strong>.`}
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `180° － ${numFmt(acute)}° ＝ ${numFmt(obtuse)}°.`
+        : `180° － ${numFmt(acute)}° ＝ ${numFmt(obtuse)}°.`,
+    diagram: {
+      kind: 'transversal',
+      topAngle: `${numFmt(acute)}°`,
+      bottomAngle: `${numFmt(obtuse)}°`,
+      summary: `${numFmt(obtuse)}°`,
+      ariaLabel: loc === 'el' ? `Αμβλεία γωνία ${numFmt(obtuse)}° σε παράλληλες με τέμνουσα` : `Obtuse angle ${numFmt(obtuse)}° in parallel lines`,
+    },
   };
 });
 
-// Θέση 11: Ρεαλιστικό Πρόβλημα - Μεταλλικό Ζεύκτο / Δικτύωμα (Input)
 const POOL_11_REAL_TRUSS_PROBLEM = Array.from({ length: 10 }, (_, i) => (loc) => {
   const angle = 46 + i * 3;
   const supp = 180 - angle;
@@ -549,23 +726,23 @@ const POOL_11_REAL_TRUSS_PROBLEM = Array.from({ length: 10 }, (_, i) => (loc) =>
     topic: loc === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΜΕΤΑΛΛΙΚΟ ΖΕΥΚΤΟ' : 'PROBLEMS: STEEL TRUSS',
     question:
       loc === 'el'
-        ? `Σε ένα μεταλλικό δικτύωμα γέφυρας δύο οριζόντιες δοκοί είναι παράλληλες (ε₁ // ε₂) και συνδέονται με μία λοξή δοκό στήριξης. Αν η οξεία γωνία στήριξης στην κάτω δοκό είναι <strong>${numFmt(angle)}°</strong>, πόσο είναι η αμβλεία γωνία (εντός και επί τα αυτά) στην πάνω δοκό σε μοίρες;`
-        : `In a steel bridge truss, two horizontal beams are parallel (l₁ // l₂) and connected by an inclined brace. If the acute bracing angle on the lower beam is <strong>${numFmt(angle)}°</strong>, what is the obtuse angle (consecutive interior) on the upper beam in degrees?`,
+        ? `Σε μεταλλικό δικτύωμα γέφυρας δύο οριζόντιες δοκοί ε₁ // ε₂ τέμνονται από λοξή δοκό. Αν η οξεία γωνία στην κάτω δοκό είναι ${unitSpanHtml(`${numFmt(angle)}°`)}, πόσο είναι η <strong>εντός και επί τα αυτά</strong> αμβλεία γωνία στην πάνω δοκό σε μοίρες;`
+        : `In a bridge truss, two horizontal beams l₁ // l₂ are cut by an inclined brace. If the acute angle on the lower beam is ${unitSpanHtml(`${numFmt(angle)}°`)}, what is the <strong>consecutive interior</strong> obtuse angle on the upper beam in degrees?`,
     correctAnswer: String(supp),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-          ${loc === 'el' ? 'Εντός και επί τα αυτά γωνίες' : 'Consecutive interior angles'}
-        </div>
-        <div>
-          180° － ${numFmt(angle)}° ＝ <strong>${numFmt(supp)}°</strong>.
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `180° － ${numFmt(angle)}° ＝ ${numFmt(supp)}°.`
+        : `180° － ${numFmt(angle)}° ＝ ${numFmt(supp)}°.`,
+    diagram: {
+      kind: 'transversal',
+      topAngle: `${numFmt(supp)}°`,
+      bottomAngle: `${numFmt(angle)}°`,
+      summary: `${numFmt(supp)}°`,
+      ariaLabel: loc === 'el' ? `Δοκοί δικτυώματος με γωνίες ${numFmt(supp)}° και ${numFmt(angle)}°` : `Truss beams with angles ${numFmt(supp)}° and ${numFmt(angle)}°`,
+    },
   };
 });
 
-// Θέση 12: Ρεαλιστικό Πρόβλημα - Ευθυγράμμιση Βάσεων με Γωνίες (Input)
 const POOL_12_REAL_ALIGNMENT = Array.from({ length: 10 }, (_, i) => (loc) => {
   const targetAngle = 58 + i * 2;
   const numFmt = (n) => Number(n).toLocaleString(loc === 'el' ? 'el-GR' : 'en-US');
@@ -575,27 +752,23 @@ const POOL_12_REAL_ALIGNMENT = Array.from({ length: 10 }, (_, i) => (loc) => {
     topic: loc === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΕΥΘΥΓΡΑΜΜΙΣΗ' : 'PROBLEMS: ALIGNMENT',
     question:
       loc === 'el'
-        ? `Ένας μηχανικός ρυθμίζει δύο γραμμές φωτοβολταϊκών πλαισίων ε₁ και ε₂ ώστε να είναι απόλυτα παράλληλες. Μια ευθεία οδηγός τέμνει την πρώτη γραμμή σχηματίζοντας γωνία <strong>${numFmt(targetAngle)}°</strong>. Σε πόσες μοίρες πρέπει να ρυθμιστεί η <strong>εντός εναλλάξ</strong> γωνία στη δεύτερη γραμμή ώστε να εξασφαλιστεί η παραλληλία;`
-        : `An engineer aligns two rows of solar panels l₁ and l₂ to be strictly parallel. A guide line intersects the first row forming an angle of <strong>${numFmt(targetAngle)}°</strong>. At how many degrees must the <strong>alternate interior</strong> angle on the second row be set to ensure parallelism?`,
+        ? `Δύο γραμμές ε₁, ε₂ ρυθμίζονται παράλληλες. Μια ευθεία οδηγός τέμνει την ε₁ υπό γωνία ${unitSpanHtml(`${numFmt(targetAngle)}°`)}. Σε πόσες μοίρες πρέπει να οριστεί η <strong>εντός εναλλάξ</strong> γωνία στην ε₂;`
+        : `Two rows l₁, l₂ are aligned parallel. A guide line intersects l₁ at ${unitSpanHtml(`${numFmt(targetAngle)}°`)}. At how many degrees should the <strong>alternate interior</strong> angle on l₂ be set?`,
     correctAnswer: String(targetAngle),
-    solution: `
-      <div class="space-y-2 leading-loose">
-        <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-          ${loc === 'el' ? 'Κριτήριο Παραλληλίας Εντός Εναλλάξ' : 'Alternate Interior Parallelism Criterion'}
-        </div>
-        <div>
-          ${
-            loc === 'el'
-              ? `Για να είναι οι γραμμές παράλληλες, οι εντός εναλλάξ γωνίες πρέπει να είναι αυστηρά ίσες: <strong>${numFmt(targetAngle)}°</strong>.`
-              : `For the rows to be parallel, alternate interior angles must be strictly equal: <strong>${numFmt(targetAngle)}°</strong>.`
-          }
-        </div>
-      </div>
-    `,
+    solution:
+      loc === 'el'
+        ? `Για παραλληλία οι εντός εναλλάξ γωνίες είναι ίσες: ${numFmt(targetAngle)}°.`
+        : `For parallelism, alternate interior angles are equal: ${numFmt(targetAngle)}°.`,
+    diagram: {
+      kind: 'transversal',
+      topAngle: `${numFmt(targetAngle)}°`,
+      bottomAngle: `${numFmt(targetAngle)}°`,
+      summary: `${numFmt(targetAngle)}°`,
+      ariaLabel: loc === 'el' ? `Ευθυγράμμιση παράλληλων γραμμών υπό ${numFmt(targetAngle)}°` : `Parallel alignment at ${numFmt(targetAngle)}°`,
+    },
   };
 });
 
-// Συγκέντρωση των 12 Pools
 const POOLS = [
   POOL_1_REL_POSITIONS,
   POOL_2_PARALLEL_DISTANCE,
@@ -613,21 +786,22 @@ const POOLS = [
 
 export default function TheseisEutheionAsk() {
   const router = useRouter();
-  const locale = router?.locale || 'el';
-  const t = DICTIONARY[locale] || DICTIONARY.el;
+  const locale = router?.locale === 'en' ? 'en' : 'el';
+  const isEn = locale === 'en';
+  const t = I18N[locale] || I18N.el;
+  const baseUrl = isEn ? 'https://learnmaths.gr/en' : 'https://learnmaths.gr';
 
   const [questions, setQuestions] = useState([]);
   const [userAnswers, setUserAnswers] = useState({});
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [score, setScore] = useState(0);
 
-  // Παραγωγή 12 ασκήσεων (διατήρηση ακριβώς του πλήθους των 12 ερωτήσεων)
-  const generateQuestions = () => {
+  const generateQuestions = (targetLocale = locale) => {
     const selected = POOLS.map((pool, idx) => {
       const randomGen = pool[Math.floor(Math.random() * pool.length)];
       return {
         id: idx + 1,
-        ...randomGen(locale),
+        ...randomGen(targetLocale),
       };
     });
 
@@ -641,7 +815,10 @@ export default function TheseisEutheionAsk() {
   };
 
   useEffect(() => {
-    generateQuestions();
+    setUserAnswers({});
+    setIsSubmitted(false);
+    setScore(0);
+    generateQuestions(locale);
   }, [locale]);
 
   const handleInputChange = (id, val) => {
@@ -652,7 +829,7 @@ export default function TheseisEutheionAsk() {
     const commaCount = (clean.match(/,/g) || []).length;
     if (commaCount > 1) {
       const parts = clean.split(',');
-      clean = parts[0] + ',' + parts.slice(1).join('');
+      clean = `${parts[0]},${parts.slice(1).join('')}`;
     }
 
     if (clean.length > 10) return;
@@ -672,7 +849,7 @@ export default function TheseisEutheionAsk() {
     let totalCorrect = 0;
     questions.forEach((q) => {
       const rawUser = userAnswers[q.id] || '';
-      const rawCorrect = q.correctAnswer || '';
+      const rawCorrect = extractPlainText(q.correctAnswer || '');
 
       if (q.type === 'input') {
         const numUser = parseFloat(String(rawUser).trim().replace(/\s+/g, '').replace(/,/g, '.'));
@@ -700,26 +877,115 @@ export default function TheseisEutheionAsk() {
     (k) => userAnswers[k] && String(userAnswers[k]).trim() !== ''
   ).length;
 
-  const scorePercentage = Math.round((score / 12) * 100);
+  const scorePercentage = questions.length > 0 ? Math.round((score / questions.length) * 100) : 0;
+
+  const jsonLdData = useMemo(() => {
+    const breadcrumbList = {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: t.breadcrumbHome,
+          item: `${baseUrl}/`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: t.navGrade,
+          item: `${baseUrl}/a-gymnasiou`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
+          name: t.breadcrumbCurrent,
+          item: `${baseUrl}/a-gymnasiou/38-theseis-eutheion-ask`,
+        },
+      ],
+    };
+
+    const quizPart = questions.map((q) => {
+      const correctText = extractPlainText(q.correctAnswer);
+      const wrongList = Array.isArray(q.options)
+        ? q.options
+            .map((opt) => extractPlainText(opt))
+            .filter((optText) => optText !== correctText)
+        : [];
+
+      return {
+        '@type': 'Question',
+        name: extractPlainText(q.question),
+        text: extractPlainText(q.question),
+        acceptedAnswer: {
+          '@type': 'Answer',
+          position: 1,
+          text: correctText,
+          answerExplanation: {
+            '@type': 'Answer',
+            text: extractPlainText(q.solution),
+          },
+        },
+        ...(wrongList.length > 0
+          ? {
+              suggestedAnswer: wrongList.map((wrongText, wIdx) => ({
+                '@type': 'Answer',
+                position: wIdx + 2,
+                text: wrongText,
+              })),
+            }
+          : {}),
+      };
+    });
+
+    const quizSchema = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Quiz',
+          '@id': `${baseUrl}/a-gymnasiou/38-theseis-eutheion-ask#quiz`,
+          name: extractPlainText(t.metaTitle),
+          description: extractPlainText(t.metaDesc),
+          inLanguage: locale,
+          educationalLevel: isEn ? 'Grade 7' : "Α' Γυμνασίου",
+          typicalAgeRange: '11-12',
+          isAccessibleForFree: true,
+          provider: {
+            '@id': 'https://learnmaths.gr/#organization',
+          },
+          hasPart: quizPart,
+        },
+        breadcrumbList,
+      ],
+    };
+
+    return JSON.stringify(quizSchema);
+  }, [baseUrl, isEn, locale, questions, t]);
 
   return (
     <Layout
-      title={t.pageTitle}
-      description={t.pageDesc}
+      title={t.metaTitle}
+      description={t.metaDesc}
       backUrl="/a-gymnasiou"
       backText={t.navGrade}
       hideFooter={true}
       actionButton={
         <Link
           href="/a-gymnasiou/38-theseis-eutheion"
+          locale={locale}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm transition-all shadow-md shrink-0"
         >
-          <span>📖</span>
           <span>{toCleanUppercase(t.btnTheory)}</span>
         </Link>
       }
     >
-      <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 py-6 pb-32 sm:pb-36 space-y-8 overflow-x-hidden box-border">
+      <Head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLdData }}
+        />
+      </Head>
+
+      <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 4k:px-24 py-6 pb-32 sm:pb-36 space-y-8 overflow-x-hidden box-border">
         {/* Banner Header */}
         <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-indigo-800 text-white p-5 sm:p-10 shadow-xl border border-indigo-700/50 min-w-0">
           <div className="max-w-4xl space-y-3 min-w-0">
@@ -740,7 +1006,7 @@ export default function TheseisEutheionAsk() {
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 sm:gap-6 min-w-0">
             {questions.map((q) => {
               const rawUser = userAnswers[q.id] || '';
-              const rawCorrect = q.correctAnswer || '';
+              const rawCorrect = extractPlainText(q.correctAnswer || '');
 
               let isCorrect = false;
               if (isSubmitted) {
@@ -775,13 +1041,6 @@ export default function TheseisEutheionAsk() {
                   <div className="space-y-3 min-w-0">
                     <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5 flex-wrap">
                       <div className="flex items-center gap-2">
-                        <span
-                          className={`inline-flex items-center justify-center w-7 h-7 rounded-lg font-extrabold text-xs sm:text-sm shrink-0 ${
-                            isProblem ? 'bg-amber-100 text-amber-900' : 'bg-indigo-50 text-indigo-700'
-                          }`}
-                        >
-                          {q.id}
-                        </span>
                         {isProblem && (
                           <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded shrink-0">
                             {toCleanUppercase(t.problemBadge)}
@@ -799,7 +1058,7 @@ export default function TheseisEutheionAsk() {
                     />
                   </div>
 
-                  {/* Χειριστήρια Απάντησης (No-Giveaway) */}
+                  {/* Χειριστήρια Απάντησης */}
                   <div className="space-y-2 pt-2 min-w-0">
                     {q.type === 'input' ? (
                       <div className="relative w-full max-w-xs min-w-0">
@@ -847,7 +1106,7 @@ export default function TheseisEutheionAsk() {
                       </div>
                     )}
 
-                    {/* Feedback & Αναλυτική Λύση (Εμφάνιση ΜΟΝΟ μετά την υποβολή) */}
+                    {/* Feedback, Επεξηγηματικό Σχήμα & Λύση μετά την υποβολή */}
                     {isSubmitted && (
                       <div
                         className={`p-4 rounded-xl text-xs sm:text-sm space-y-3 mt-3 border min-w-0 overflow-hidden ${
@@ -858,17 +1117,15 @@ export default function TheseisEutheionAsk() {
                       >
                         {isCorrect ? (
                           <div className="font-black flex items-center gap-1.5 text-emerald-700 text-sm sm:text-base">
-                            <span>✅</span>
                             <span>{toCleanUppercase(t.correctLabel)}</span>
                           </div>
                         ) : (
                           <div className="space-y-1.5 min-w-0">
                             <div className="font-black flex items-center gap-1.5 text-rose-700 text-sm sm:text-base">
-                              <span>❌</span>
                               <span>{toCleanUppercase(t.wrongLabel)}</span>
                             </div>
-                            <div className="text-xs sm:text-sm font-bold text-slate-800 bg-white/90 py-1.5 px-3 rounded-lg border border-rose-200 inline-block font-mono break-words [overflow-wrap:anywhere]">
-                              {toCleanUppercase(t.correctAnswerLabel)}&nbsp;&nbsp;
+                            <div className="text-xs sm:text-sm font-bold text-slate-800 bg-white/90 py-1.5 px-3 rounded-lg border border-rose-200 inline-flex flex-wrap items-center gap-1.5 font-mono break-words [overflow-wrap:anywhere]">
+                              <span>{toCleanUppercase(t.correctAnswerLabel)}</span>
                               <span
                                 className="text-emerald-700 font-black"
                                 dangerouslySetInnerHTML={{ __html: q.correctAnswer }}
@@ -876,6 +1133,8 @@ export default function TheseisEutheionAsk() {
                             </div>
                           </div>
                         )}
+
+                        <ParallelLinesDiagram spec={q.diagram} locale={locale} />
 
                         <div
                           className="text-slate-700 leading-loose font-normal pt-2 border-t border-slate-200/60 break-words [overflow-wrap:anywhere] max-w-full"
@@ -889,7 +1148,7 @@ export default function TheseisEutheionAsk() {
             })}
           </div>
 
-          {/* Κουμπιά Ελέγχου / Ανανέωσης εντός σελίδας */}
+          {/* Κουμπιά Υποβολής / Ανανέωσης Εντός Σελίδας */}
           <div className="flex justify-center pt-4">
             {!isSubmitted ? (
               <button
@@ -897,16 +1156,14 @@ export default function TheseisEutheionAsk() {
                 disabled={answeredCount === 0}
                 className="w-full sm:w-auto min-w-[260px] h-13 px-8 py-3.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-sm sm:text-base rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2"
               >
-                <span>🎯</span>
                 <span>{toCleanUppercase(t.checkBtn)}</span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={generateQuestions}
+                onClick={() => generateQuestions(locale)}
                 className="w-full sm:w-auto min-w-[260px] h-13 px-8 py-3.5 bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-black text-sm sm:text-base rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2"
               >
-                <span>🔄</span>
                 <span>{toCleanUppercase(t.newBtn)}</span>
               </button>
             )}
@@ -923,7 +1180,7 @@ export default function TheseisEutheionAsk() {
                 {isSubmitted ? toCleanUppercase(t.finalScore) : toCleanUppercase(t.progress)}
               </div>
               <div className="text-base sm:text-xl font-black text-amber-400 font-mono">
-                {isSubmitted ? `${score} / 12` : `${answeredCount} / 12`}
+                {isSubmitted ? `${score} / ${questions.length}` : `${answeredCount} / ${questions.length}`}
               </div>
             </div>
 
@@ -950,11 +1207,11 @@ export default function TheseisEutheionAsk() {
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
-              onClick={generateQuestions}
+              onClick={() => generateQuestions(locale)}
               className="px-3 sm:px-4 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-bold text-xs sm:text-sm rounded-xl border border-slate-700 transition flex items-center gap-1.5"
             >
-              <span>🔄</span>
               <span className="hidden sm:inline">{toCleanUppercase(t.newBtn)}</span>
+              <span className="sm:hidden">{toCleanUppercase(t.retry)}</span>
             </button>
 
             {!isSubmitted ? (
@@ -964,13 +1221,12 @@ export default function TheseisEutheionAsk() {
                 disabled={answeredCount === 0}
                 className="px-4 sm:px-6 py-2 bg-indigo-600 hover:bg-indigo-500 active:scale-95 disabled:opacity-50 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition flex items-center gap-1.5"
               >
-                <span>🎯</span>
                 <span>{toCleanUppercase(t.btnCheckShort)}</span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={generateQuestions}
+                onClick={() => generateQuestions(locale)}
                 className="px-4 sm:px-6 py-2 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-black text-xs sm:text-sm rounded-xl shadow-md transition"
               >
                 {toCleanUppercase(t.retry)}
