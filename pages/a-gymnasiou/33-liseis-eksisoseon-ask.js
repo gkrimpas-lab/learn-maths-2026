@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import Head from 'next/head';
 import Layout from '../../components/Layout';
 
 // Καθαρισμός τόνων στα ελληνικά κεφαλαία (διατηρείται μόνο το Α')
@@ -15,41 +16,110 @@ function toCleanUppercase(str) {
     .join('');
 }
 
-// Επαναχρησιμοποιήσιμο component για κλασματική γραφή με ασφαλή ανίχνευση προσήμου
-function Frac({ num, den, isNeg = false, className = '' }) {
+// Μετατροπή περιεχομένου σε καθαρό απλό κείμενο για JSON-LD
+function extractPlainText(node) {
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') {
+    return String(node).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  if (Array.isArray(node)) {
+    return node.map(extractPlainText).join(' ').replace(/\s+/g, ' ').trim();
+  }
+  if (typeof node === 'object' && node.props) {
+    return extractPlainText(node.props.children);
+  }
+  return '';
+}
+
+// Κατακόρυφο κλάσμα (<Frac num="..." den="..." small={false} />)
+function Frac({ num, den, small = false, isNeg = false, className = '' }) {
   const numStr = String(num);
   const denStr = String(den);
   const hasMinus = numStr.startsWith('-') || denStr.startsWith('-') || isNeg;
-
   const displayNum = numStr.replace(/^-/, '');
   const displayDen = denStr.replace(/^-/, '');
+  const sizeClass = small ? 'text-[0.8em]' : 'text-[0.86em]';
 
   return (
-    <span className={`inline-flex items-center gap-0.5 sm:gap-1 align-middle mx-0.5 sm:mx-1 font-mono text-[0.85em] sm:text-[0.9em] leading-none shrink-0 max-w-full ${className}`}>
-      {hasMinus && <span className="font-bold">－</span>}
-      <span className="inline-flex flex-col items-center justify-center leading-none text-center">
-        <span className="pb-0.5 px-1 sm:px-1.5 border-b border-current w-full text-center break-all">
-          {displayNum}
-        </span>
-        <span className="pt-0.5 px-1 sm:px-1.5 w-full text-center break-all">
-          {displayDen}
-        </span>
+    <span
+      className={`inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-0.5 font-mono ${sizeClass} leading-none ${className}`}
+    >
+      {hasMinus && (
+        <span className="row-span-3 self-center pr-1 font-bold">－</span>
+      )}
+      <span className="px-1 pb-0.5 text-center">{displayNum}</span>
+      <span className="w-full border-t border-current my-0.5" aria-hidden="true" />
+      <span className="px-1 pt-0.5 text-center">{displayDen}</span>
+    </span>
+  );
+}
+
+// Σύνθετο κλάσμα (<ComplexFrac num="..." den="..." />)
+function ComplexFrac({ num, den, className = '' }) {
+  return (
+    <span
+      className={`inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-1 font-mono text-[0.88em] leading-none ${className}`}
+    >
+      <span className="px-1.5 pb-1 text-center">{num}</span>
+      <span className="w-full border-t-[2.4px] border-current my-0.5" aria-hidden="true" />
+      <span className="px-1.5 pt-1 text-center">{den}</span>
+    </span>
+  );
+}
+
+// Δύναμη (<Pow base="..." exp="..." />) — χωρίς ^ ή εκθέτες Unicode
+function Pow({ base, exp, className = '' }) {
+  return (
+    <span className={`inline-flex items-baseline whitespace-nowrap align-baseline ${className}`}>
+      <span>{base}</span>
+      <sup className="text-[0.72em] leading-none ml-0.5 font-semibold">{exp}</sup>
+    </span>
+  );
+}
+
+// Τετραγωνική ρίζα (<Radical>...</Radical>) — inline SVG + vinculum
+function Radical({ children, className = '' }) {
+  return (
+    <span className={`inline-flex items-stretch align-middle whitespace-nowrap mx-0.5 ${className}`}>
+      <svg
+        viewBox="0 0 16 28"
+        className="w-3.5 h-[1.25em] shrink-0 self-end text-current"
+        role="img"
+        aria-label="√"
+      >
+        <polyline
+          points="1,16 5,25 11,3 16,3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className="border-t-[1.6px] border-current pt-0.5 px-0.5 leading-none">
+        {children}
       </span>
     </span>
   );
 }
 
-// Βοηθητική συνάρτηση για παραγωγή HTML κανονικού κλάσματος μέσα στα solution strings (safe, no-overflow)
-const fracHtml = (num, den, isNeg = false) => {
+// Καθαρό HTML κατακόρυφο κλάσμα για χρήση μέσα σε HTML strings
+const fracHtml = (num, den, small = true, isNeg = false) => {
   const numStr = String(num);
   const denStr = String(den);
   const hasMinus = numStr.startsWith('-') || denStr.startsWith('-') || isNeg;
   const displayNum = numStr.replace(/^-/, '');
   const displayDen = denStr.replace(/^-/, '');
+  const sizeClass = small ? 'text-[0.8em]' : 'text-[0.86em]';
 
-  return `<span class="inline-flex items-center gap-0.5 align-middle mx-0.5 sm:mx-1 font-mono text-[0.85em] sm:text-[0.9em] leading-none shrink-0 max-w-full">${
-    hasMinus ? '<span class="font-bold">－</span>' : ''
-  }<span class="inline-flex flex-col items-center justify-center leading-none text-center"><span class="pb-0.5 px-1 sm:px-1.5 border-b border-current w-full text-center break-all">${displayNum}</span><span class="pt-0.5 px-1 sm:px-1.5 w-full text-center break-all">${displayDen}</span></span></span>`;
+  return (
+    `<span class="inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-0.5 font-mono ${sizeClass} leading-none">` +
+    (hasMinus ? `<span class="row-span-3 self-center pr-1 font-bold">－</span>` : ``) +
+    `<span class="px-1 pb-0.5 text-center">${displayNum}</span>` +
+    `<span class="w-full border-t border-current my-0.5" aria-hidden="true"></span>` +
+    `<span class="px-1 pt-0.5 text-center">${displayDen}</span>` +
+    `</span>`
+  );
 };
 
 const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
@@ -64,28 +134,98 @@ const shuffleArray = (array) => {
 };
 
 const makeUniqueOptions = (correct, wrongCandidates) => {
-  const unique = new Set([correct]);
+  const unique = new Set([String(correct)]);
   for (const opt of wrongCandidates) {
-    if (opt !== undefined && opt !== null && opt !== '') {
+    if (opt !== undefined && opt !== null && String(opt).trim() !== '') {
       unique.add(String(opt));
     }
     if (unique.size === 4) break;
   }
+  let idx = 1;
+  while (unique.size < 4) {
+    unique.add(`${String(correct)} (${idx})`);
+    idx += 1;
+  }
   return shuffleArray(Array.from(unique));
 };
 
-// Συγκεντρωτικό λεξικό όρων & μεταφράσεων (i18n)
-const TRANSLATIONS = {
+// Επεξηγηματικό σχήμα SVG στη λύση μετά την υποβολή
+function SolutionDiagram({ spec, locale }) {
+  if (!spec) return null;
+  const isEn = locale === 'en';
+  const isSpecial = spec.kind === 'special';
+
+  return (
+    <div className="w-full max-w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-950 p-2">
+      <svg
+        viewBox="0 0 640 155"
+        role="img"
+        aria-label={spec.ariaLabel}
+        className="w-full max-w-[600px] h-auto mx-auto block select-none"
+        preserveAspectRatio="xMidYMid meet"
+      >
+        <rect x="28" y="28" width="245" height="98" rx="12" fill="#1e293b" stroke="#38bdf8" strokeWidth="2" />
+        <text x="150" y="54" fill="#7dd3fc" fontSize="11" fontWeight="bold" textAnchor="middle">
+          {isEn ? 'REDUCED FORM' : 'ΑΝΑΓΜΕΝΗ ΜΟΡΦΗ'}
+        </text>
+        <text x="150" y="90" fill="#ffffff" fontSize="16" fontWeight="bold" textAnchor="middle">
+          {spec.reducedLabel}
+        </text>
+        <text x="150" y="113" fill="#94a3b8" fontSize="10" fontWeight="bold" textAnchor="middle">
+          {spec.hintText}
+        </text>
+
+        <path d="M 282 77 L 358 77" stroke="#f59e0b" strokeWidth="2.5" fill="none" />
+        <polygon points="358,77 348,72 348,82" fill="#f59e0b" />
+        <text x="320" y="64" fill="#fbbf24" fontSize="10" fontWeight="bold" textAnchor="middle">
+          {isEn ? 'RESULT' : 'ΑΠΟΤΕΛΕΣΜΑ'}
+        </text>
+
+        <rect
+          x="367"
+          y="28"
+          width="245"
+          height="98"
+          rx="12"
+          fill="#1e293b"
+          stroke={isSpecial && spec.impossible ? '#fb7185' : '#34d399'}
+          strokeWidth="2"
+        />
+        <text
+          x="489"
+          y="54"
+          fill={isSpecial && spec.impossible ? '#fda4af' : '#6ee7b7'}
+          fontSize="11"
+          fontWeight="bold"
+          textAnchor="middle"
+        >
+          {spec.outcomeHeader}
+        </text>
+        <text x="489" y="90" fill="#ffffff" fontSize="16" fontWeight="bold" textAnchor="middle">
+          {spec.outcomeMain}
+        </text>
+        <text x="489" y="113" fill="#fcd34d" fontSize="10" fontWeight="bold" textAnchor="middle">
+          {spec.outcomeSub}
+        </text>
+      </svg>
+    </div>
+  );
+}
+
+// Συγκεντρωτικό λεξικό I18N (el / en)
+const I18N = {
   el: {
-    pageTitle: "Ασκήσεις: Επίλυση Εξισώσεων αx + β = γ | Α' Γυμνασίου",
-    pageDescription: "12 δυναμικές ασκήσεις και προβλήματα στην επίλυση εξισώσεων 1ου βαθμού με παρενθέσεις, κλάσματα και προβλήματα για την Α' Γυμνασίου.",
+    pageTitle: "Ασκήσεις: Επίλυση Εξισώσεων α·x ＋ β ＝ γ | Α' Γυμνασίου",
+    pageDescription:
+      "12 δυναμικές ασκήσεις και προβλήματα στην επίλυση εξισώσεων 1ου βαθμού με παρενθέσεις, κλάσματα και προβλήματα για την Α' Γυμνασίου.",
     backText: "Α' Γυμνασίου",
     theoryBtn: "ΘΕΩΡΙΑ",
     chapterBadge: "Α' ΓΥΜΝΑΣΙΟΥ • ΚΕΦΑΛΑΙΟ 29 • ΕΞΑΣΚΗΣΗ",
     mainTitle: "Επίλυση Εξισώσεων α·x ＋ β ＝ γ",
-    mainSubtitle: "Επίλυσε τις παρακάτω 12 επιλεγμένες ασκήσεις (10 ασκήσεις επίλυσης εξισώσεων με παρενθέσεις, κλάσματα και διερεύνηση ＋ 2 ρεαλιστικά προβλήματα). Στο τέλος πάτησε «ΕΛΕΓΧΟΣ ΑΠΑΝΤΗΣΕΩΝ» για να δεις τη βαθμολογία σου και αναλυτικές λύσεις.",
+    mainSubtitle:
+      "Επίλυσε 10 αυτόνομες ασκήσεις επίλυσης εξισώσεων (με παρενθέσεις, κλάσματα, όρους x και στα δύο μέλη και ειδικές περιπτώσεις) καθώς και 2 προβλήματα.",
     problemBadge: "ΠΡΟΒΛΗΜΑ",
-    placeholderInput: "π.χ. 7 ή -3",
+    placeholderInput: "π.χ. 7 ή －3",
     correctBadge: "ΣΩΣΤΟ",
     wrongBadge: "ΛΑΘΟΣ",
     correctAnswerLabel: "ΣΩΣΤΗ ΑΠΑΝΤΗΣΗ:",
@@ -96,17 +236,22 @@ const TRANSLATIONS = {
     successRateLabel: "ΕΠΙΤΥΧΙΑ",
     retryBtn: "ΕΠΑΝΑΛΗΨΗ",
     checkBtnShort: "ΕΛΕΓΧΟΣ",
+    breadcrumbHome: "Αρχική",
+    breadcrumbGrade: "Α' Γυμνασίου",
+    breadcrumbCurrent: "Ασκήσεις: Επίλυση Εξισώσεων α·x ＋ β ＝ γ",
   },
   en: {
-    pageTitle: "Exercises: Solving Equations ax + b = c | Grade 7 Math",
-    pageDescription: "12 dynamic exercises and word problems on solving first-degree equations with parentheses, fractions, and applications for Grade 7 Math.",
+    pageTitle: "Exercises: Solving Equations a·x ＋ b ＝ c | Grade 7 Math",
+    pageDescription:
+      "12 dynamic exercises and word problems on solving first-degree equations with parentheses, fractions, and applications for Grade 7 Math.",
     backText: "Grade 7 Math",
     theoryBtn: "THEORY",
     chapterBadge: "GRADE 7 • CHAPTER 29 • PRACTICE",
     mainTitle: "Solving Equations a·x ＋ b ＝ c",
-    mainSubtitle: "Solve the 12 selected exercises below (10 equation solving tasks with parentheses, fractions, and analysis ＋ 2 real-world problems). Then click 'CHECK ANSWERS' to view your score and detailed step-by-step solutions.",
+    mainSubtitle:
+      "Solve 10 standalone equation-solving tasks (parentheses, fractions, variables on both sides, and special cases) plus 2 real-world problems.",
     problemBadge: "PROBLEM",
-    placeholderInput: "e.g. 7 or -3",
+    placeholderInput: "e.g. 7 or －3",
     correctBadge: "CORRECT",
     wrongBadge: "INCORRECT",
     correctAnswerLabel: "CORRECT ANSWER:",
@@ -117,1461 +262,457 @@ const TRANSLATIONS = {
     successRateLabel: "SUCCESS RATE",
     retryBtn: "RETRY",
     checkBtnShort: "CHECK",
-  }
+    breadcrumbHome: "Home",
+    breadcrumbGrade: "Grade 7 Math",
+    breadcrumbCurrent: "Exercises: Solving Equations a·x ＋ b ＝ c",
+  },
 };
 
 // ========================================================
-// ΔΕΞΑΜΕΝΗ 1: 20 ΑΣΚΗΣΕΙΣ ΕΠΙΛΥΣΗΣ ΕΞΙΣΩΣΕΩΝ ΜΟΡΦΗΣ αx + β = γ (el / en)
+// ΔΕΞΑΜΕΝΗ 1: 10 ΑΣΚΗΣΕΙΣ (≥10 ΕΚΔΟΣΕΙΣ Η ΚΑΘΕ ΜΙΑ)
 // ========================================================
 const CALCULATION_GENERATORS = [
-  // 1. Βασική επίλυση ax + b = c (Input)
+  // 1. Επίλυση α·x ＋ β ＝ γ με τυχαίους αριθμούς (Input) — ≥10 εκδοχές
   (locale) => {
+    const a = randInt(2, 9);
+    const x = randInt(2, 11);
+    const b = randInt(1, 16);
+    const c = a * x + b;
+
     return {
       type: 'input',
-      topic: locale === 'el' ? 'ΕΠΙΛΥΣΗ αx ＋ β ＝ γ' : 'SOLVING ax ＋ b ＝ c',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>3 · x ＋ 5 ＝ 26</strong>'
-        : 'Solve the equation: <strong>3 · x ＋ 5 ＝ 26</strong>',
-      correctAnswer: '7',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 3 · x ＋ 5 ＝ 26
-            </div>
-            <div>1. Μεταφορά όρου στο 2ο μέλος: 3 · x ＝ 26 － 5 ➔ 3 · x ＝ 21.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 3 σε μορφή κλάσματος: x ＝ ${fracHtml(21, 3)} ＝ 7.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 3 · x ＋ 5 ＝ 26
-            </div>
-            <div>1. Transpose constant term: 3 · x ＝ 26 － 5 ➔ 3 · x ＝ 21.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 3 in fractional form: x ＝ ${fracHtml(21, 3)} ＝ 7.
-            </div>
-          </div>
-        `,
+      topic: locale === 'el' ? 'ΕΠΙΛΥΣΗ α·x ＋ β ＝ γ' : 'SOLVING a·x ＋ b ＝ c',
+      question:
+        locale === 'el'
+          ? `Λύσε την εξίσωση: <strong>${a} · x ＋ ${b} ＝ ${c}</strong>`
+          : `Solve the equation: <strong>${a} · x ＋ ${b} ＝ ${c}</strong>`,
+      correctAnswer: String(x),
+      solution:
+        locale === 'el'
+          ? `Μεταφέρουμε το ＋${b} δεξιά: ${a} · x ＝ ${c} － ${b} ＝ ${c - b}, άρα x ＝ ${fracHtml(c - b, a)} ＝ ${x}.`
+          : `Transpose ＋${b} to the right: ${a} · x ＝ ${c} － ${b} ＝ ${c - b}, so x ＝ ${fracHtml(c - b, a)} ＝ ${x}.`,
+      solutionDiagram: {
+        kind: 'normal',
+        reducedLabel: `${a} · x ＝ ${c - b}`,
+        hintText: `${a}x ＋ ${b} ＝ ${c}`,
+        outcomeHeader: locale === 'el' ? 'ΛΥΣΗ' : 'SOLUTION',
+        outcomeMain: `x ＝ ${x}`,
+        outcomeSub: `${c - b} ： ${a} ＝ ${x}`,
+        ariaLabel: locale === 'el' ? `Λύση εξίσωσης x ＝ ${x}` : `Solution x ＝ ${x}`,
+      },
     };
   },
 
-  // 2. Εξίσωση με αφαίρεση ax - b = c (Input)
+  // 2. Επίλυση α·x － β ＝ γ με τυχαίους αριθμούς (Input) — ≥10 εκδοχές
   (locale) => {
+    const a = randInt(2, 8);
+    const x = randInt(3, 12);
+    const b = randInt(2, 15);
+    const c = a * x - b;
+
     return {
       type: 'input',
-      topic: locale === 'el' ? 'ΕΠΙΛΥΣΗ αx － β ＝ γ' : 'SOLVING ax － b ＝ c',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>4 · x － 7 ＝ 17</strong>'
-        : 'Solve the equation: <strong>4 · x － 7 ＝ 17</strong>',
-      correctAnswer: '6',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 4 · x － 7 ＝ 17
-            </div>
-            <div>1. Μεταφορά όρου στο 2ο μέλος: 4 · x ＝ 17 ＋ 7 ➔ 4 · x ＝ 24.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 4 σε μορφή κλάσματος: x ＝ ${fracHtml(24, 4)} ＝ 6.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 4 · x － 7 ＝ 17
-            </div>
-            <div>1. Transpose constant term: 4 · x ＝ 17 ＋ 7 ➔ 4 · x ＝ 24.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 4 in fractional form: x ＝ ${fracHtml(24, 4)} ＝ 6.
-            </div>
-          </div>
-        `,
+      topic: locale === 'el' ? 'ΕΠΙΛΥΣΗ α·x － β ＝ γ' : 'SOLVING a·x － b ＝ c',
+      question:
+        locale === 'el'
+          ? `Λύσε την εξίσωση: <strong>${a} · x － ${b} ＝ ${c}</strong>`
+          : `Solve the equation: <strong>${a} · x － ${b} ＝ ${c}</strong>`,
+      correctAnswer: String(x),
+      solution:
+        locale === 'el'
+          ? `Μεταφέρουμε το －${b} δεξιά: ${a} · x ＝ ${c} ＋ ${b} ＝ ${c + b}, άρα x ＝ ${fracHtml(c + b, a)} ＝ ${x}.`
+          : `Transpose －${b} to the right: ${a} · x ＝ ${c} ＋ ${b} ＝ ${c + b}, so x ＝ ${fracHtml(c + b, a)} ＝ ${x}.`,
+      solutionDiagram: {
+        kind: 'normal',
+        reducedLabel: `${a} · x ＝ ${c + b}`,
+        hintText: `${a}x － ${b} ＝ ${c}`,
+        outcomeHeader: locale === 'el' ? 'ΛΥΣΗ' : 'SOLUTION',
+        outcomeMain: `x ＝ ${x}`,
+        outcomeSub: `${c + b} ： ${a} ＝ ${x}`,
+        ariaLabel: locale === 'el' ? `Λύση εξίσωσης x ＝ ${x}` : `Solution x ＝ ${x}`,
+      },
     };
   },
 
-  // 3. Εξίσωση με αρνητικό συντελεστή -ax + b = c (Input)
+  // 3. Αρνητικός συντελεστής －α·x ＋ β ＝ γ (Input) — ≥10 εκδοχές
   (locale) => {
+    const a = randInt(2, 7);
+    const x = randInt(2, 9);
+    const b = randInt(10, 30);
+    const c = b - a * x;
+
     return {
       type: 'input',
       topic: locale === 'el' ? 'ΑΡΝΗΤΙΚΟΣ ΣΥΝΤΕΛΕΣΤΗΣ' : 'NEGATIVE COEFFICIENT',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>－2 · x ＋ 9 ＝ 1</strong>'
-        : 'Solve the equation: <strong>－2 · x ＋ 9 ＝ 1</strong>',
-      correctAnswer: '4',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: －2 · x ＋ 9 ＝ 1
-            </div>
-            <div>1. Μεταφορά όρου στο 2ο μέλος: －2 · x ＝ 1 － 9 ➔ －2 · x ＝ －8.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το －2 σε μορφή κλάσματος: x ＝ ${fracHtml(8, 2)} ＝ 4.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: －2 · x ＋ 9 ＝ 1
-            </div>
-            <div>1. Transpose constant term: －2 · x ＝ 1 － 9 ➔ －2 · x ＝ －8.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by －2 in fractional form: x ＝ ${fracHtml(8, 2)} ＝ 4.
-            </div>
-          </div>
-        `,
+      question:
+        locale === 'el'
+          ? `Λύσε την εξίσωση: <strong>－${a} · x ＋ ${b} ＝ ${c}</strong>`
+          : `Solve the equation: <strong>－${a} · x ＋ ${b} ＝ ${c}</strong>`,
+      correctAnswer: String(x),
+      solution:
+        locale === 'el'
+          ? `Μεταφέρουμε το ＋${b} δεξιά: －${a} · x ＝ ${c} － ${b} ＝ －${a * x}, άρα x ＝ ${fracHtml(a * x, a)} ＝ ${x}.`
+          : `Transpose ＋${b} to the right: －${a} · x ＝ ${c} － ${b} ＝ －${a * x}, so x ＝ ${fracHtml(a * x, a)} ＝ ${x}.`,
+      solutionDiagram: {
+        kind: 'normal',
+        reducedLabel: `－${a} · x ＝ －${a * x}`,
+        hintText: `－${a}x ＋ ${b} ＝ ${c}`,
+        outcomeHeader: locale === 'el' ? 'ΛΥΣΗ' : 'SOLUTION',
+        outcomeMain: `x ＝ ${x}`,
+        outcomeSub: `(－${a * x}) ： (－${a}) ＝ ${x}`,
+        ariaLabel: locale === 'el' ? `Λύση εξίσωσης x ＝ ${x}` : `Solution x ＝ ${x}`,
+      },
     };
   },
 
-  // 4. Εξίσωση με παρένθεση (Input)
+  // 4. Εξίσωση με παρένθεση k·(x ＋ d) ＝ total (Input) — ≥10 εκδοχές
   (locale) => {
+    const k = randInt(2, 6);
+    const x = randInt(2, 10);
+    const d = randInt(2, 8);
+    const total = k * (x + d);
+
     return {
       type: 'input',
       topic: locale === 'el' ? 'ΠΑΡΕΝΘΕΣΗ & ΕΠΙΜΕΡΙΣΤΙΚΗ' : 'PARENTHESES & DISTRIBUTION',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>2 · (x ＋ 4) ＝ 18</strong>'
-        : 'Solve the equation: <strong>2 · (x ＋ 4) ＝ 18</strong>',
-      correctAnswer: '5',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 2 · (x ＋ 4) ＝ 18
-            </div>
-            <div>1. Απαλοιφή παρένθεσης με επιμεριστική: 2 · x ＋ 8 ＝ 18.</div>
-            <div>2. Μεταφορά όρου: 2 · x ＝ 18 － 8 ➔ 2 · x ＝ 10.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              3. Διαίρεση με το 2 σε μορφή κλάσματος: x ＝ ${fracHtml(10, 2)} ＝ 5.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 2 · (x ＋ 4) ＝ 18
-            </div>
-            <div>1. Eliminate parentheses using distribution: 2 · x ＋ 8 ＝ 18.</div>
-            <div>2. Transpose constant: 2 · x ＝ 18 － 8 ➔ 2 · x ＝ 10.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              3. Divide by 2 in fractional form: x ＝ ${fracHtml(10, 2)} ＝ 5.
-            </div>
-          </div>
-        `,
+      question:
+        locale === 'el'
+          ? `Λύσε την εξίσωση: <strong>${k} · (x ＋ ${d}) ＝ ${total}</strong>`
+          : `Solve the equation: <strong>${k} · (x ＋ ${d}) ＝ ${total}</strong>`,
+      correctAnswer: String(x),
+      solution:
+        locale === 'el'
+          ? `Ανοίγουμε την παρένθεση: ${k} · x ＋ ${k * d} ＝ ${total} ➔ ${k} · x ＝ ${total - k * d} ➔ x ＝ ${fracHtml(total - k * d, k)} ＝ ${x}.`
+          : `Expand parentheses: ${k} · x ＋ ${k * d} ＝ ${total} ➔ ${k} · x ＝ ${total - k * d} ➔ x ＝ ${fracHtml(total - k * d, k)} ＝ ${x}.`,
+      solutionDiagram: {
+        kind: 'normal',
+        reducedLabel: `${k} · x ＝ ${total - k * d}`,
+        hintText: `${k}(x ＋ ${d}) ＝ ${total}`,
+        outcomeHeader: locale === 'el' ? 'ΛΥΣΗ' : 'SOLUTION',
+        outcomeMain: `x ＝ ${x}`,
+        outcomeSub: `${total - k * d} ： ${k} ＝ ${x}`,
+        ariaLabel: locale === 'el' ? `Λύση εξίσωσης με παρένθεση x ＝ ${x}` : `Solution with parentheses x ＝ ${x}`,
+      },
     };
   },
 
-  // 5. Εξίσωση με απλό κλάσμα (Input)
+  // 5. Εξίσωση με κλάσμα x/den ＋ add ＝ rhs (Input) — ≥10 εκδοχές
   (locale) => {
+    const den = randInt(2, 6);
+    const x = den * randInt(2, 8);
+    const add = randInt(1, 9);
+    const rhs = x / den + add;
+
     return {
       type: 'input',
       topic: locale === 'el' ? 'ΕΞΙΣΩΣΗ ΜΕ ΚΛΑΣΜΑ' : 'EQUATION WITH FRACTION',
-      question: locale === 'el'
-        ? `Λύσε την εξίσωση: <span class="inline-flex items-center">${fracHtml('x', 3)} <strong>＋ 2 ＝ 6</strong></span>`
-        : `Solve the equation: <span class="inline-flex items-center">${fracHtml('x', 3)} <strong>＋ 2 ＝ 6</strong></span>`,
-      correctAnswer: '12',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono flex items-center flex-wrap">
-              <span>Αρχική εξίσωση:&nbsp;</span>${fracHtml('x', 3)}<span>&nbsp;＋ 2 ＝ 6</span>
-            </div>
-            <div class="flex items-center flex-wrap">
-              1. Μεταφορά σταθερού όρου: ${fracHtml('x', 3)} ＝ 6 － 2 ➔ ${fracHtml('x', 3)} ＝ 4.
-            </div>
-            <div>2. Πολλαπλασιάζουμε με τον παρονομαστή 3: x ＝ 4 · 3 ＝ 12.</div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono flex items-center flex-wrap">
-              <span>Initial equation:&nbsp;</span>${fracHtml('x', 3)}<span>&nbsp;＋ 2 ＝ 6</span>
-            </div>
-            <div class="flex items-center flex-wrap">
-              1. Transpose constant: ${fracHtml('x', 3)} ＝ 6 － 2 ➔ ${fracHtml('x', 3)} ＝ 4.
-            </div>
-            <div>2. Multiply by denominator 3: x ＝ 4 · 3 ＝ 12.</div>
-          </div>
-        `,
+      question:
+        locale === 'el'
+          ? `Λύσε την εξίσωση: <strong>${fracHtml('x', den)} ＋ ${add} ＝ ${rhs}</strong>`
+          : `Solve the equation: <strong>${fracHtml('x', den)} ＋ ${add} ＝ ${rhs}</strong>`,
+      correctAnswer: String(x),
+      solution:
+        locale === 'el'
+          ? `Μεταφέρουμε το ＋${add} δεξιά: ${fracHtml('x', den)} ＝ ${rhs - add}. Πολλαπλασιάζουμε με ${den}: x ＝ ${x}.`
+          : `Transpose ＋${add} to the right: ${fracHtml('x', den)} ＝ ${rhs - add}. Multiply by ${den}: x ＝ ${x}.`,
+      solutionDiagram: {
+        kind: 'normal',
+        reducedLabel: `x ： ${den} ＝ ${rhs - add}`,
+        hintText: `x/${den} ＋ ${add} ＝ ${rhs}`,
+        outcomeHeader: locale === 'el' ? 'ΛΥΣΗ' : 'SOLUTION',
+        outcomeMain: `x ＝ ${x}`,
+        outcomeSub: `${rhs - add} · ${den} ＝ ${x}`,
+        ariaLabel: locale === 'el' ? `Λύση κλασματικής εξίσωσης x ＝ ${x}` : `Fractional equation solution x ＝ ${x}`,
+      },
     };
   },
 
-  // 6. Εξίσωση με x και στα δύο μέλη (Input)
+  // 6. Εξίσωση με x και στα δύο μέλη (Input) — ≥10 εκδοχές
   (locale) => {
+    const x = randInt(2, 9);
+    const aL = randInt(4, 9);
+    const aR = randInt(1, aL - 1);
+    const bR = randInt(2, 12);
+    const bL = randInt(1, 8);
+    const rhsVal = (aL - aR) * x + bR;
+    const targetRhs = rhsVal - bL;
+
     return {
       type: 'input',
       topic: locale === 'el' ? 'ΧΩΡΙΣΜΟΣ ΟΡΩΝ' : 'SEPARATING TERMS',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>5 · x － 3 ＝ 2 · x ＋ 9</strong>'
-        : 'Solve the equation: <strong>5 · x － 3 ＝ 2 · x ＋ 9</strong>',
-      correctAnswer: '4',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 5 · x － 3 ＝ 2 · x ＋ 9
-            </div>
-            <div>1. Χωρίζουμε γνωστούς από αγνώστους: 5 · x － 2 · x ＝ 9 ＋ 3.</div>
-            <div>2. Αναγωγή ομοίων όρων: 3 · x ＝ 12.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              3. Διαίρεση με το 3 σε μορφή κλάσματος: x ＝ ${fracHtml(12, 3)} ＝ 4.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 5 · x － 3 ＝ 2 · x ＋ 9
-            </div>
-            <div>1. Separate variables and constants: 5 · x － 2 · x ＝ 9 ＋ 3.</div>
-            <div>2. Collect like terms: 3 · x ＝ 12.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              3. Divide by 3 in fractional form: x ＝ ${fracHtml(12, 3)} ＝ 4.
-            </div>
-          </div>
-        `,
+      question:
+        locale === 'el'
+          ? `Λύσε την εξίσωση: <strong>${aL} · x ＋ ${bL} ＝ ${aR} · x ＋ ${targetRhs}</strong>`
+          : `Solve the equation: <strong>${aL} · x ＋ ${bL} ＝ ${aR} · x ＋ ${targetRhs}</strong>`,
+      correctAnswer: String(x),
+      solution:
+        locale === 'el'
+          ? `Χωρίζουμε γνωστούς από αγνώστους: ${aL - aR} · x ＝ ${rhsVal} ➔ x ＝ ${fracHtml(rhsVal, aL - aR)} ＝ ${x}.`
+          : `Group variables and constants: ${aL - aR} · x ＝ ${rhsVal} ➔ x ＝ ${fracHtml(rhsVal, aL - aR)} ＝ ${x}.`,
+      solutionDiagram: {
+        kind: 'normal',
+        reducedLabel: `${aL - aR} · x ＝ ${rhsVal}`,
+        hintText: `${aL}x － ${aR}x ＝ ${rhsVal}`,
+        outcomeHeader: locale === 'el' ? 'ΛΥΣΗ' : 'SOLUTION',
+        outcomeMain: `x ＝ ${x}`,
+        outcomeSub: `${rhsVal} ： ${aL - aR} ＝ ${x}`,
+        ariaLabel: locale === 'el' ? `Λύση εξίσωσης x ＝ ${x}` : `Solution x ＝ ${x}`,
+      },
     };
   },
 
-  // 7. Εξίσωση με άθροισμα κλασμάτων (Input)
+  // 7. Άθροισμα κλασμάτων με Ε.Κ.Π. (Input) — ≥10 εκδοχές
   (locale) => {
+    const d1 = randInt(2, 4);
+    const d2 = d1 === 2 ? randInt(3, 5) : d1 + randInt(1, 3);
+    const stepUnit = (d1 + d2) / (d1 * d2) * (d1 * d2);
+    const mult = randInt(2, 7);
+    const x = d1 * d2 * mult;
+    const rhs = ((d1 + d2) * x) / (d1 * d2);
+
     return {
       type: 'input',
       topic: locale === 'el' ? 'Ε.Κ.Π. ΠΑΡΟΝΟΜΑΣΤΩΝ' : 'LCM OF DENOMINATORS',
-      question: locale === 'el'
-        ? `Λύσε την εξίσωση: <span class="inline-flex items-center">${fracHtml('x', 2)} ＋ ${fracHtml('x', 4)} ＝ 6</span>`
-        : `Solve the equation: <span class="inline-flex items-center">${fracHtml('x', 2)} ＋ ${fracHtml('x', 4)} ＝ 6</span>`,
-      correctAnswer: '8',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono flex items-center flex-wrap">
-              <span>Αρχική εξίσωση:&nbsp;</span>${fracHtml('x', 2)}<span>&nbsp;＋&nbsp;</span>${fracHtml('x', 4)}<span>&nbsp;＝ 6</span>
-            </div>
-            <div class="flex items-center flex-wrap">
-              1. Το Ε.Κ.Π.(2, 4) είναι το 4. Πολλαπλασιάζουμε κάθε όρο με το 4: 4 · (${fracHtml('x', 2)}) ＋ 4 · (${fracHtml('x', 4)}) ＝ 4 · 6.
-            </div>
-            <div>2. Απλοποίηση των παρονομαστών: 2 · x ＋ x ＝ 24 ➔ 3 · x ＝ 24.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              3. Διαίρεση με το 3 σε μορφή κλάσματος: x ＝ ${fracHtml(24, 3)} ＝ 8.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono flex items-center flex-wrap">
-              <span>Initial equation:&nbsp;</span>${fracHtml('x', 2)}<span>&nbsp;＋&nbsp;</span>${fracHtml('x', 4)}<span>&nbsp;＝ 6</span>
-            </div>
-            <div class="flex items-center flex-wrap">
-              1. LCM(2, 4) is 4. Multiply each term by 4: 4 · (${fracHtml('x', 2)}) ＋ 4 · (${fracHtml('x', 4)}) ＝ 4 · 6.
-            </div>
-            <div>2. Clear denominators: 2 · x ＋ x ＝ 24 ➔ 3 · x ＝ 24.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              3. Divide by 3 in fractional form: x ＝ ${fracHtml(24, 3)} ＝ 8.
-            </div>
-          </div>
-        `,
+      question:
+        locale === 'el'
+          ? `Λύσε την εξίσωση: <strong>${fracHtml('x', d1)} ＋ ${fracHtml('x', d2)} ＝ ${rhs}</strong>`
+          : `Solve the equation: <strong>${fracHtml('x', d1)} ＋ ${fracHtml('x', d2)} ＝ ${rhs}</strong>`,
+      correctAnswer: String(x),
+      solution:
+        locale === 'el'
+          ? `Πολλαπλασιάζουμε με το ${d1 * d2}: ${d2}x ＋ ${d1}x ＝ ${rhs * d1 * d2} ➔ ${d1 + d2}x ＝ ${rhs * d1 * d2} ➔ x ＝ ${x}.`
+          : `Multiply by ${d1 * d2}: ${d2}x ＋ ${d1}x ＝ ${rhs * d1 * d2} ➔ ${d1 + d2}x ＝ ${rhs * d1 * d2} ➔ x ＝ ${x}.`,
+      solutionDiagram: {
+        kind: 'normal',
+        reducedLabel: `${d1 + d2} · x ＝ ${rhs * d1 * d2}`,
+        hintText: `LCM(${d1}, ${d2}) ＝ ${d1 * d2}`,
+        outcomeHeader: locale === 'el' ? 'ΛΥΣΗ' : 'SOLUTION',
+        outcomeMain: `x ＝ ${x}`,
+        outcomeSub: `${rhs * d1 * d2} ： ${d1 + d2} ＝ ${x}`,
+        ariaLabel: locale === 'el' ? `Λύση εξίσωσης με κλάσματα x ＝ ${x}` : `Fractional equation root x ＝ ${x}`,
+      },
     };
   },
 
-  // 8. Αδύνατη εξίσωση (MCQ)
+  // 8. Αδύνατη εξίσωση (MCQ) — ≥10 εκδοχές
   (locale) => {
-    const elCorrect = 'Είναι αδύνατη (δεν έχει καμία λύση)';
-    const enCorrect = 'It is impossible (has no solution)';
-    return {
-      type: 'mcq',
-      topic: locale === 'el' ? 'ΕΙΔΙΚΕΣ ΠΕΡΙΠΤΩΣΕΙΣ' : 'SPECIAL CASES',
-      question: locale === 'el'
-        ? 'Ποια είναι η λύση της εξίσωσης: <strong>3 · (x ＋ 1) ＝ 3 · x ＋ 7</strong>;'
-        : 'What is the solution to the equation: <strong>3 · (x ＋ 1) ＝ 3 · x ＋ 7</strong>?',
-      options: locale === 'el'
-        ? makeUniqueOptions(elCorrect, [
+    const k = randInt(2, 6);
+    const cLeft = randInt(1, 7);
+    const cRight = cLeft + randInt(2, 9);
+    const correct =
+      locale === 'el'
+        ? 'Είναι αδύνατη (δεν έχει καμία λύση)'
+        : 'It is impossible (has no solution)';
+    const wrong =
+      locale === 'el'
+        ? [
             'x ＝ 0',
             'Είναι ταυτότητα (άπειρες λύσεις)',
-            'x ＝ 4'
-          ])
-        : makeUniqueOptions(enCorrect, [
+            `x ＝ ${cRight - cLeft}`,
+          ]
+        : [
             'x ＝ 0',
             'It is an identity (infinitely many solutions)',
-            'x ＝ 4'
-          ]),
-      correctAnswer: locale === 'el' ? elCorrect : enCorrect,
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 3 · (x ＋ 1) ＝ 3 · x ＋ 7
-            </div>
-            <div>1. Ανοίγουμε την παρένθεση: 3 · x ＋ 3 ＝ 3 · x ＋ 7.</div>
-            <div>2. Χωρίζουμε γνωστούς από αγνώστους: 3 · x － 3 · x ＝ 7 － 3 ➔ 0 · x ＝ 4.</div>
-            <div>3. Συμπέρασμα: Κανένας αριθμός x πολλαπλασιαζόμενος με το 0 δεν δίνει 4. Η εξίσωση είναι <strong>αδύνατη</strong>.</div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 3 · (x ＋ 1) ＝ 3 · x ＋ 7
-            </div>
-            <div>1. Expand parentheses: 3 · x ＋ 3 ＝ 3 · x ＋ 7.</div>
-            <div>2. Group terms: 3 · x － 3 · x ＝ 7 － 3 ➔ 0 · x ＝ 4.</div>
-            <div>3. Conclusion: No number multiplied by 0 yields 4. The equation is <strong>impossible</strong>.</div>
-          </div>
-        `,
-    };
-  },
+            `x ＝ ${cRight - cLeft}`,
+          ];
 
-  // 9. Ταυτότητα / Αόριστη εξίσωση (MCQ)
-  (locale) => {
-    const elCorrect = 'Είναι ταυτότητα (επαληθεύεται για κάθε αριθμό x)';
-    const enCorrect = 'It is an identity (satisfied by every number x)';
     return {
       type: 'mcq',
       topic: locale === 'el' ? 'ΕΙΔΙΚΕΣ ΠΕΡΙΠΤΩΣΕΙΣ' : 'SPECIAL CASES',
-      question: locale === 'el'
-        ? 'Ποια είναι η λύση της εξίσωσης: <strong>2 · (x ＋ 3) ＝ 2 · x ＋ 6</strong>;'
-        : 'What is the solution to the equation: <strong>2 · (x ＋ 3) ＝ 2 · x ＋ 6</strong>?',
-      options: locale === 'el'
-        ? makeUniqueOptions(elCorrect, [
-            'Είναι αδύνατη (καμία λύση)',
-            'x ＝ 0',
-            'x ＝ 6'
-          ])
-        : makeUniqueOptions(enCorrect, [
-            'It is impossible (no solution)',
-            'x ＝ 0',
-            'x ＝ 6'
-          ]),
-      correctAnswer: locale === 'el' ? elCorrect : enCorrect,
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 2 · (x ＋ 3) ＝ 2 · x ＋ 6
-            </div>
-            <div>1. Ανοίγουμε την παρένθεση: 2 · x ＋ 6 ＝ 2 · x ＋ 6.</div>
-            <div>2. Χωρίζουμε γνωστούς από αγνώστους: 2 · x － 2 · x ＝ 6 － 6 ➔ 0 · x ＝ 0.</div>
-            <div>3. Συμπέρασμα: Η ισότητα 0 · x ＝ 0 ισχύει για οποιονδήποτε αριθμό x. Η εξίσωση είναι <strong>ταυτότητα (αόριστη)</strong>.</div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 2 · (x ＋ 3) ＝ 2 · x ＋ 6
-            </div>
-            <div>1. Expand parentheses: 2 · x ＋ 6 ＝ 2 · x ＋ 6.</div>
-            <div>2. Group terms: 2 · x － 2 · x ＝ 6 － 6 ➔ 0 · x ＝ 0.</div>
-            <div>3. Conclusion: The equality 0 · x ＝ 0 holds for every number x. The equation is an <strong>identity (indeterminate)</strong>.</div>
-          </div>
-        `,
+      question:
+        locale === 'el'
+          ? `Ποια είναι η λύση της εξίσωσης: <strong>${k} · (x ＋ ${cLeft}) ＝ ${k} · x ＋ ${cRight}</strong>;`
+          : `What is the solution to: <strong>${k} · (x ＋ ${cLeft}) ＝ ${k} · x ＋ ${cRight}</strong>?`,
+      options: makeUniqueOptions(correct, wrong),
+      correctAnswer: correct,
+      solution:
+        locale === 'el'
+          ? `Ανοίγουμε την παρένθεση: ${k}x ＋ ${k * cLeft} ＝ ${k}x ＋ ${cRight}. Μεταφέροντας τα x: 0 · x ＝ ${cRight - k * cLeft} ≠ 0, άρα είναι αδύνατη.`
+          : `Expand: ${k}x ＋ ${k * cLeft} ＝ ${k}x ＋ ${cRight}. Grouping x gives 0 · x ＝ ${cRight - k * cLeft} ≠ 0, so it is impossible.`,
+      solutionDiagram: {
+        kind: 'special',
+        impossible: true,
+        reducedLabel: `0 · x ＝ ${cRight - k * cLeft}`,
+        hintText: `${k}x － ${k}x ＝ 0`,
+        outcomeHeader: locale === 'el' ? 'ΑΔΥΝΑΤΗ' : 'IMPOSSIBLE',
+        outcomeMain: locale === 'el' ? 'Καμία λύση' : 'No solution',
+        outcomeSub: `0 · x ≠ ${cRight - k * cLeft}`,
+        ariaLabel: locale === 'el' ? 'Αδύνατη εξίσωση' : 'Impossible equation',
+      },
     };
   },
 
-  // 10. Εξίσωση με αρνητικό αποτέλεσμα (Input)
+  // 9. Ταυτότητα / Αόριστη εξίσωση (MCQ) — ≥10 εκδοχές
   (locale) => {
+    const k = randInt(2, 6);
+    const d = randInt(2, 8);
+    const prod = k * d;
+    const correct =
+      locale === 'el'
+        ? 'Είναι ταυτότητα (επαληθεύεται για κάθε αριθμό x)'
+        : 'It is an identity (satisfied by every number x)';
+    const wrong =
+      locale === 'el'
+        ? [
+            'Είναι αδύνατη (καμία λύση)',
+            'x ＝ 0',
+            `x ＝ ${d}`,
+          ]
+        : [
+            'It is impossible (no solution)',
+            'x ＝ 0',
+            `x ＝ ${d}`,
+          ];
+
+    return {
+      type: 'mcq',
+      topic: locale === 'el' ? 'ΕΙΔΙΚΕΣ ΠΕΡΙΠΤΩΣΕΙΣ' : 'SPECIAL CASES',
+      question:
+        locale === 'el'
+          ? `Ποια είναι η λύση της εξίσωσης: <strong>${k} · (x ＋ ${d}) ＝ ${k} · x ＋ ${prod}</strong>;`
+          : `What is the solution to: <strong>${k} · (x ＋ ${d}) ＝ ${k} · x ＋ ${prod}</strong>?`,
+      options: makeUniqueOptions(correct, wrong),
+      correctAnswer: correct,
+      solution:
+        locale === 'el'
+          ? `Ανοίγουμε την παρένθεση: ${k}x ＋ ${prod} ＝ ${k}x ＋ ${prod}. Προκύπτει 0 · x ＝ 0, που ισχύει για κάθε x (ταυτότητα).`
+          : `Expand: ${k}x ＋ ${prod} ＝ ${k}x ＋ ${prod}. We obtain 0 · x ＝ 0, true for every x (identity).`,
+      solutionDiagram: {
+        kind: 'special',
+        impossible: false,
+        reducedLabel: '0 · x ＝ 0',
+        hintText: `${k}x ＋ ${prod} ＝ ${k}x ＋ ${prod}`,
+        outcomeHeader: locale === 'el' ? 'ΤΑΥΤΟΤΗΤΑ' : 'IDENTITY',
+        outcomeMain: locale === 'el' ? 'Άπειρες λύσεις' : 'Infinitely many',
+        outcomeSub: '0 · x ＝ 0',
+        ariaLabel: locale === 'el' ? 'Ταυτότητα εξίσωσης' : 'Identity equation',
+      },
+    };
+  },
+
+  // 10. Αρνητική ρίζα (Input) — ≥10 εκδοχές
+  (locale) => {
+    const a = randInt(2, 7);
+    const xNeg = -randInt(2, 8);
+    const b = randInt(10, 28);
+    const c = a * xNeg + b;
+
     return {
       type: 'input',
       topic: locale === 'el' ? 'ΑΡΝΗΤΙΚΗ ΡΙΖΑ' : 'NEGATIVE ROOT',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>6 · x ＋ 25 ＝ 7</strong>'
-        : 'Solve the equation: <strong>6 · x ＋ 25 ＝ 7</strong>',
-      correctAnswer: '-3',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 6 · x ＋ 25 ＝ 7
-            </div>
-            <div>1. Μεταφορά όρου στο 2ο μέλος: 6 · x ＝ 7 － 25 ➔ 6 · x ＝ －18.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 6 σε μορφή κλάσματος: x ＝ ${fracHtml(18, 6, true)} ＝ －3.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 6 · x ＋ 25 ＝ 7
-            </div>
-            <div>1. Transpose constant: 6 · x ＝ 7 － 25 ➔ 6 · x ＝ －18.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 6 in fractional form: x ＝ ${fracHtml(18, 6, true)} ＝ －3.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 11. Εξίσωση με μείον μπροστά από παρένθεση (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΑΡΕΝΘΕΣΗ ΜΕ ΜΕΙΟΝ' : 'MINUS SIGN BEFORE PARENTHESES',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>5 · x － (2 · x － 3) ＝ 15</strong>'
-        : 'Solve the equation: <strong>5 · x － (2 · x － 3) ＝ 15</strong>',
-      correctAnswer: '4',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 5 · x － (2 · x － 3) ＝ 15
-            </div>
-            <div>1. Απαλοιφή παρένθεσης αλλάζοντας τα πρόσημα: 5 · x － 2 · x ＋ 3 ＝ 15.</div>
-            <div>2. Αναγωγή ομοίων και μεταφορά: 3 · x ＝ 15 － 3 ➔ 3 · x ＝ 12.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              3. Διαίρεση με το 3 σε μορφή κλάσματος: x ＝ ${fracHtml(12, 3)} ＝ 4.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 5 · x － (2 · x － 3) ＝ 15
-            </div>
-            <div>1. Expand parentheses by reversing signs: 5 · x － 2 · x ＋ 3 ＝ 15.</div>
-            <div>2. Collect like terms and transpose: 3 · x ＝ 15 － 3 ➔ 3 · x ＝ 12.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              3. Divide by 3 in fractional form: x ＝ ${fracHtml(12, 3)} ＝ 4.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 12. Εξίσωση με μηδενικό δεύτερο μέλος (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΜΗΔΕΝΙΚΟ 2Ο ΜΕΛΟΣ' : 'ZERO RIGHT-HAND SIDE',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>8 · x － 24 ＝ 0</strong>'
-        : 'Solve the equation: <strong>8 · x － 24 ＝ 0</strong>',
-      correctAnswer: '3',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 8 · x － 24 ＝ 0
-            </div>
-            <div>1. Μεταφορά σταθερού όρου στο 2ο μέλος: 8 · x ＝ 24.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 8 σε μορφή κλάσματος: x ＝ ${fracHtml(24, 8)} ＝ 3.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 8 · x － 24 ＝ 0
-            </div>
-            <div>1. Transpose constant term: 8 · x ＝ 24.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 8 in fractional form: x ＝ ${fracHtml(24, 8)} ＝ 3.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 13. Εξίσωση με κλάσμα που έχει σύνθετο αριθμητή (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΚΛΑΣΜΑ ΜΕ ΣΥΝΘΕΤΟ ΑΡΙΘΜΗΤΗ' : 'COMPOUND NUMERATOR FRACTION',
-      question: locale === 'el'
-        ? `Λύσε την εξίσωση: <span class="inline-flex items-center">${fracHtml('x ＋ 1', 2)} ＝ 4</span>`
-        : `Solve the equation: <span class="inline-flex items-center">${fracHtml('x ＋ 1', 2)} ＝ 4</span>`,
-      correctAnswer: '7',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono flex items-center flex-wrap">
-              <span>Αρχική εξίσωση:&nbsp;</span>${fracHtml('x ＋ 1', 2)}<span>&nbsp;＝ 4</span>
-            </div>
-            <div>1. Πολλαπλασιάζουμε με τον παρονομαστή 2: x ＋ 1 ＝ 4 · 2 ➔ x ＋ 1 ＝ 8.</div>
-            <div>2. Μεταφορά σταθερού όρου: x ＝ 8 － 1 ＝ 7.</div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono flex items-center flex-wrap">
-              <span>Initial equation:&nbsp;</span>${fracHtml('x ＋ 1', 2)}<span>&nbsp;＝ 4</span>
-            </div>
-            <div>1. Multiply by denominator 2: x ＋ 1 ＝ 4 · 2 ➔ x ＋ 1 ＝ 8.</div>
-            <div>2. Transpose constant: x ＝ 8 － 1 ＝ 7.</div>
-          </div>
-        `,
-    };
-  },
-
-  // 14. Εξίσωση 7x = 0 (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΜΗΔΕΝΙΚΗ ΡΙΖΑ' : 'ZERO ROOT',
-      question: locale === 'el'
-        ? 'Ποια είναι η λύση της εξίσωσης <strong>7 · x ＝ 0</strong>;'
-        : 'What is the solution to the equation <strong>7 · x ＝ 0</strong>?',
-      correctAnswer: '0',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 7 · x ＝ 0
-            </div>
-            <div class="flex items-center flex-wrap">
-              Διαιρούμε με το 7 σε μορφή κλάσματος: x ＝ ${fracHtml(0, 7)} ＝ 0.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 7 · x ＝ 0
-            </div>
-            <div class="flex items-center flex-wrap">
-              Divide by 7 in fractional form: x ＝ ${fracHtml(0, 7)} ＝ 0.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 15. Δύο παρενθέσεις (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΣΥΝΘΕΤΕΣ ΠΑΡΕΝΘΕΣΕΙΣ' : 'MULTIPLE PARENTHESES',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>3 · (x － 1) ＋ 2 · (x ＋ 2) ＝ 16</strong>'
-        : 'Solve the equation: <strong>3 · (x － 1) ＋ 2 · (x ＋ 2) ＝ 16</strong>',
-      correctAnswer: '3',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 3 · (x － 1) ＋ 2 · (x ＋ 2) ＝ 16
-            </div>
-            <div>1. Επιμεριστικές ιδιότητες: 3 · x － 3 ＋ 2 · x ＋ 4 ＝ 16.</div>
-            <div>2. Αναγωγή ομοίων και μεταφορά: 5 · x ＋ 1 ＝ 16 ➔ 5 · x ＝ 15.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              3. Διαίρεση με το 5 σε μορφή κλάσματος: x ＝ ${fracHtml(15, 5)} ＝ 3.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 3 · (x － 1) ＋ 2 · (x ＋ 2) ＝ 16
-            </div>
-            <div>1. Distribute factors: 3 · x － 3 ＋ 2 · x ＋ 4 ＝ 16.</div>
-            <div>2. Collect terms and transpose: 5 · x ＋ 1 ＝ 16 ➔ 5 · x ＝ 15.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              3. Divide by 5 in fractional form: x ＝ ${fracHtml(15, 5)} ＝ 3.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 16. Εξίσωση με δεκαδικό συντελεστή (Input)
-  (locale) => {
-    const coeff = locale === 'el' ? '0,5' : '0.5';
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΔΕΚΑΔΙΚΟΣ ΣΥΝΤΕΛΕΣΤΗΣ' : 'DECIMAL COEFFICIENT',
-      question: locale === 'el'
-        ? `Λύσε την εξίσωση: <strong>${coeff} · x ＋ 3 ＝ 7</strong>`
-        : `Solve the equation: <strong>${coeff} · x ＋ 3 ＝ 7</strong>`,
-      correctAnswer: '8',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 0,5 · x ＋ 3 ＝ 7
-            </div>
-            <div>1. Μεταφορά όρου στο 2ο μέλος: 0,5 · x ＝ 7 － 3 ➔ 0,5 · x ＝ 4.</div>
-            <div>2. Διαίρεση: x ＝ 4 ： 0,5 ＝ 8 (αφού 0,5 ＝ ${fracHtml(1, 2)}).</div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 0.5 · x ＋ 3 ＝ 7
-            </div>
-            <div>1. Transpose constant: 0.5 · x ＝ 7 － 3 ➔ 0.5 · x ＝ 4.</div>
-            <div>2. Divide: x ＝ 4 ： 0.5 ＝ 8 (since 0.5 ＝ ${fracHtml(1, 2)}).</div>
-          </div>
-        `,
-    };
-  },
-
-  // 17. Εξίσωση με αρνητικό x μόνο του (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΑΠΛΟ ΑΡΝΗΤΙΚΟ x' : 'NEGATIVE VARIABLE ALONE',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>－x ＋ 6 ＝ 1</strong>'
-        : 'Solve the equation: <strong>－x ＋ 6 ＝ 1</strong>',
-      correctAnswer: '5',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: －x ＋ 6 ＝ 1
-            </div>
-            <div>1. Μεταφορά όρου: －x ＝ 1 － 6 ➔ －x ＝ －5.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαιρούμε με το －1: x ＝ ${fracHtml(5, 1)} ＝ 5.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: －x ＋ 6 ＝ 1
-            </div>
-            <div>1. Transpose constant: －x ＝ 1 － 6 ➔ －x ＝ －5.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by －1: x ＝ ${fracHtml(5, 1)} ＝ 5.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 18. Εξίσωση: 2x - 5 = x + 3 (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΧΩΡΙΣΜΟΣ ΟΡΩΝ' : 'SEPARATING TERMS',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>2 · x － 5 ＝ x ＋ 3</strong>'
-        : 'Solve the equation: <strong>2 · x － 5 ＝ x ＋ 3</strong>',
-      correctAnswer: '8',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 2 · x － 5 ＝ x ＋ 3
-            </div>
-            <div>1. Χωρίζουμε γνωστούς από αγνώστους: 2 · x － x ＝ 3 ＋ 5.</div>
-            <div>2. Αναγωγή ομοίων όρων: x ＝ 8.</div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 2 · x － 5 ＝ x ＋ 3
-            </div>
-            <div>1. Separate variables and constants: 2 · x － x ＝ 3 ＋ 5.</div>
-            <div>2. Collect like terms: x ＝ 8.</div>
-          </div>
-        `,
-    };
-  },
-
-  // 19. Εξίσωση με κλάσματα και στα δύο μέλη (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'Ε.Κ.Π. ΣΤΑ ΔΥΟ ΜΕΛΗ' : 'LCM ACROSS BOTH SIDES',
-      question: locale === 'el'
-        ? `Λύσε την εξίσωση: <span class="inline-flex items-center">${fracHtml('x', 2)} ＝ ${fracHtml('x', 3)} ＋ 2</span>`
-        : `Solve the equation: <span class="inline-flex items-center">${fracHtml('x', 2)} ＝ ${fracHtml('x', 3)} ＋ 2</span>`,
-      correctAnswer: '12',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono flex items-center flex-wrap">
-              <span>Αρχική εξίσωση:&nbsp;</span>${fracHtml('x', 2)}<span>&nbsp;＝&nbsp;</span>${fracHtml('x', 3)}<span>&nbsp;＋ 2</span>
-            </div>
-            <div class="flex items-center flex-wrap">
-              1. Το Ε.Κ.Π.(2, 3) ＝ 6. Πολλαπλασιάζουμε κάθε όρο με το 6: 6 · (${fracHtml('x', 2)}) ＝ 6 · (${fracHtml('x', 3)}) ＋ 6 · 2.
-            </div>
-            <div>2. Απλοποίηση: 3 · x ＝ 2 · x ＋ 12 ➔ 3 · x － 2 · x ＝ 12 ➔ x ＝ 12.</div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono flex items-center flex-wrap">
-              <span>Initial equation:&nbsp;</span>${fracHtml('x', 2)}<span>&nbsp;＝&nbsp;</span>${fracHtml('x', 3)}<span>&nbsp;＋ 2</span>
-            </div>
-            <div class="flex items-center flex-wrap">
-              1. LCM(2, 3) ＝ 6. Multiply each term by 6: 6 · (${fracHtml('x', 2)}) ＝ 6 · (${fracHtml('x', 3)}) ＋ 6 · 2.
-            </div>
-            <div>2. Simplify: 3 · x ＝ 2 · x ＋ 12 ➔ 3 · x － 2 · x ＝ 12 ➔ x ＝ 12.</div>
-          </div>
-        `,
-    };
-  },
-
-  // 20. Εξίσωση: 9x - 12 = 3x + 24 (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΛΗΡΗΣ ΕΠΙΛΥΣΗ' : 'FULL EQUATION SOLVING',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>9 · x － 12 ＝ 3 · x ＋ 24</strong>'
-        : 'Solve the equation: <strong>9 · x － 12 ＝ 3 · x ＋ 24</strong>',
-      correctAnswer: '6',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 9 · x － 12 ＝ 3 · x ＋ 24
-            </div>
-            <div>1. Χωρίζουμε γνωστούς από αγνώστους: 9 · x － 3 · x ＝ 24 ＋ 12.</div>
-            <div>2. Αναγωγή ομοίων όρων: 6 · x ＝ 36.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              3. Διαίρεση με το 6 σε μορφή κλάσματος: x ＝ ${fracHtml(36, 6)} ＝ 6.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 9 · x － 12 ＝ 3 · x ＋ 24
-            </div>
-            <div>1. Separate variables and constants: 9 · x － 3 · x ＝ 24 ＋ 12.</div>
-            <div>2. Collect like terms: 6 · x ＝ 36.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              3. Divide by 6 in fractional form: x ＝ ${fracHtml(36, 6)} ＝ 6.
-            </div>
-          </div>
-        `,
+      question:
+        locale === 'el'
+          ? `Λύσε την εξίσωση: <strong>${a} · x ＋ ${b} ＝ ${c}</strong>`
+          : `Solve the equation: <strong>${a} · x ＋ ${b} ＝ ${c}</strong>`,
+      correctAnswer: String(xNeg),
+      solution:
+        locale === 'el'
+          ? `Μεταφέρουμε το ＋${b} δεξιά: ${a} · x ＝ ${c - b}, άρα x ＝ ${fracHtml(Math.abs(c - b), a, true, true)} ＝ ${xNeg}.`
+          : `Transpose ＋${b} to the right: ${a} · x ＝ ${c - b}, so x ＝ ${fracHtml(Math.abs(c - b), a, true, true)} ＝ ${xNeg}.`,
+      solutionDiagram: {
+        kind: 'normal',
+        reducedLabel: `${a} · x ＝ ${c - b}`,
+        hintText: `${a}x ＋ ${b} ＝ ${c}`,
+        outcomeHeader: locale === 'el' ? 'ΛΥΣΗ' : 'SOLUTION',
+        outcomeMain: `x ＝ ${xNeg}`,
+        outcomeSub: `${c - b} ： ${a} ＝ ${xNeg}`,
+        ariaLabel: locale === 'el' ? `Λύση εξίσωσης x ＝ ${xNeg}` : `Solution x ＝ ${xNeg}`,
+      },
     };
   },
 ];
 
 // ========================================================
-// ΔΕΞΑΜΕΝΗ 2: 20 ΡΕΑΛΙΣΤΙΚΑ ΠΡΟΒΛΗΜΑΤΑ (el / en)
+// ΔΕΞΑΜΕΝΗ 2: 2 ΠΡΟΒΛΗΜΑΤΑ (≥10 ΕΚΔΟΣΕΙΣ ΜΕ ΤΥΧΑΙΑ ΝΟΥΜΕΡΑ)
 // ========================================================
 const WORD_PROBLEM_GENERATORS = [
-  // 1. Προπόνηση τένις
+  // Πρόβλημα 1: Χρέωση / υπηρεσία με πάγιο & μονάδα (≥10 εκδοχές)
   (locale) => {
+    const baseFee = randInt(5, 25);
+    const unitRate = randInt(3, 12);
+    const units = randInt(3, 10);
+    const total = baseFee + unitRate * units;
+
     return {
       type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΑΘΛΗΤΙΣΜΟΣ' : 'PROBLEMS: SPORTS',
-      question: locale === 'el'
-        ? 'Η ενοικίαση γηπέδου τένις κοστίζει 12 € πάγια χρέωση συντήρησης και 8 € για κάθε ώρα παιχνιδιού. Ένας αθλητής πλήρωσε συνολικά 36 €. Πόσες ώρες έπαιξε;'
-        : 'Tennis court rental costs a 12 € maintenance fee plus 8 € per hour of play. An athlete paid a total of 36 €. How many hours did they play?',
-      correctAnswer: '3',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 8 · x ＋ 12 ＝ 36 (όπου x οι ώρες)
-            </div>
-            <div>1. Μεταφορά όρου: 8 · x ＝ 36 － 12 ➔ 8 · x ＝ 24.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 8 σε μορφή κλάσματος: x ＝ ${fracHtml(24, 8)} ＝ 3 ώρες.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 8 · x ＋ 12 ＝ 36 (where x is hours)
-            </div>
-            <div>1. Transpose constant: 8 · x ＝ 36 － 12 ➔ 8 · x ＝ 24.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 8 in fractional form: x ＝ ${fracHtml(24, 8)} ＝ 3 hours.
-            </div>
-          </div>
-        `,
+      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑ: ΕΞΙΣΩΣΗ ΠΡΑΞΗΣ' : 'PROBLEM: MODELING EQUATION',
+      question:
+        locale === 'el'
+          ? `Μια υπηρεσία χρεώνει πάγιο <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${baseFee} €</span> και <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${unitRate} €</span> ανά μονάδα. Αν το συνολικό ποσό είναι <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${total} €</span>, πόσες μονάδες x αντιστοιχούν;`
+          : `A service charges a <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${baseFee} €</span> base fee plus <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${unitRate} €</span> per unit. If the total amount is <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${total} €</span>, how many units x does that correspond to?`,
+      correctAnswer: String(units),
+      solution:
+        locale === 'el'
+          ? `${unitRate} · x ＋ ${baseFee} ＝ ${total} ➔ ${unitRate} · x ＝ ${total - baseFee} ➔ x ＝ ${fracHtml(total - baseFee, unitRate)} ＝ ${units}.`
+          : `${unitRate} · x ＋ ${baseFee} ＝ ${total} ➔ ${unitRate} · x ＝ ${total - baseFee} ➔ x ＝ ${fracHtml(total - baseFee, unitRate)} ＝ ${units}.`,
+      solutionDiagram: {
+        kind: 'normal',
+        reducedLabel: `${unitRate} · x ＝ ${total - baseFee}`,
+        hintText: `${unitRate}x ＋ ${baseFee} ＝ ${total}`,
+        outcomeHeader: locale === 'el' ? 'ΛΥΣΗ' : 'SOLUTION',
+        outcomeMain: `x ＝ ${units}`,
+        outcomeSub: `${total - baseFee} ： ${unitRate} ＝ ${units}`,
+        ariaLabel: locale === 'el' ? `Λύση προβλήματος x ＝ ${units}` : `Problem solution x ＝ ${units}`,
+      },
     };
   },
 
-  // 2. Ηλικία μητέρας και κόρης
+  // Πρόβλημα 2: Περίμετρος σχήματος (≥10 εκδοχές)
   (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΗΛΙΚΙΕΣ' : 'PROBLEMS: AGES',
-      question: locale === 'el'
-        ? 'Μια μητέρα είναι 24 χρόνια μεγαλύτερη από την κόρη της. Αν το άθροισμα των ηλικιών τους είναι 38 χρόνια, πόσων ετών είναι η κόρη;'
-        : 'A mother is 24 years older than her daughter. If the sum of their ages is 38 years, how old is the daughter?',
-      correctAnswer: '7',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: x ＋ (x ＋ 24) ＝ 38 (όπου x η ηλικία της κόρης)
-            </div>
-            <div>1. Αναγωγή και μεταφορά: 2 · x ＋ 24 ＝ 38 ➔ 2 · x ＝ 14.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 2 σε μορφή κλάσματος: x ＝ ${fracHtml(14, 2)} ＝ 7 ετών.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: x ＋ (x ＋ 24) ＝ 38 (where x is daughter's age)
-            </div>
-            <div>1. Collect terms and transpose: 2 · x ＋ 24 ＝ 38 ➔ 2 · x ＝ 14.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 2 in fractional form: x ＝ ${fracHtml(14, 2)} ＝ 7 years old.
-            </div>
-          </div>
-        `,
-    };
-  },
+    const width = randInt(4, 12);
+    const diff = randInt(2, 9);
+    const length = width + diff;
+    const perimeter = 2 * (width + length);
 
-  // 3. Περίμετρος ορθογωνίου κήπου
-  (locale) => {
     return {
       type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΓΕΩΜΕΤΡΙΑ' : 'PROBLEMS: GEOMETRY',
-      question: locale === 'el'
-        ? 'Ένας ορθογώνιος κήπος έχει μήκος κατά 6 μέτρα μεγαλύτερο από το πλάτος του. Αν η περίμετρος του κήπου είναι 44 μέτρα, ποιο είναι το πλάτος του σε μέτρα;'
-        : 'A rectangular garden has a length 6 meters greater than its width. If the perimeter is 44 meters, what is its width in meters?',
-      correctAnswer: '8',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 2 · x ＋ 2 · (x ＋ 6) ＝ 44 (όπου x το πλάτος)
-            </div>
-            <div>1. Επιμεριστική και αναγωγή: 2 · x ＋ 2 · x ＋ 12 ＝ 44 ➔ 4 · x ＝ 32.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 4 σε μορφή κλάσματος: x ＝ ${fracHtml(32, 4)} ＝ 8 μέτρα.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 2 · x ＋ 2 · (x ＋ 6) ＝ 44 (where x is width)
-            </div>
-            <div>1. Distribute and simplify: 2 · x ＋ 2 · x ＋ 12 ＝ 44 ➔ 4 · x ＝ 32.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 4 in fractional form: x ＝ ${fracHtml(32, 4)} ＝ 8 meters.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 4. Αγορά ηλεκτρονικών ειδών
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΑΓΟΡΕΣ' : 'PROBLEMS: PURCHASES',
-      question: locale === 'el'
-        ? 'Ο Αλέξης αγόρασε 3 ίδια flash drives και μια θήκη που κόστιζε 5 €. Πλήρωσε συνολικά 32 €. Πόσα ευρώ κόστισε το κάθε flash drive;'
-        : 'Alexis bought 3 identical flash drives and a case costing 5 €. He paid 32 € in total. How much did each flash drive cost in euros?',
-      correctAnswer: '9',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 3 · x ＋ 5 ＝ 32 (όπου x η τιμή του flash drive)
-            </div>
-            <div>1. Μεταφορά όρου: 3 · x ＝ 32 － 5 ➔ 3 · x ＝ 27.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 3 σε μορφή κλάσματος: x ＝ ${fracHtml(27, 3)} ＝ 9 €.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 3 · x ＋ 5 ＝ 32 (where x is flash drive price)
-            </div>
-            <div>1. Transpose constant: 3 · x ＝ 32 － 5 ➔ 3 · x ＝ 27.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 3 in fractional form: x ＝ ${fracHtml(27, 3)} ＝ 9 €.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 5. Αποταμίευση για εκδρομή
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΟΙΚΟΝΟΜΙΚΑ' : 'PROBLEMS: SAVINGS',
-      question: locale === 'el'
-        ? 'Η Σοφία έχει 45 € και αποταμιεύει 15 € κάθε εβδομάδα. Σε πόσες εβδομάδες θα έχει συγκεντρώσει 120 €;'
-        : 'Sofia has 45 € and saves 15 € each week. In how many weeks will she have accumulated 120 €?',
-      correctAnswer: '5',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 15 · x ＋ 45 ＝ 120 (όπου x οι εβδομάδες)
-            </div>
-            <div>1. Μεταφορά όρου: 15 · x ＝ 120 － 45 ➔ 15 · x ＝ 75.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 15 σε μορφή κλάσματος: x ＝ ${fracHtml(75, 15)} ＝ 5 εβδομάδες.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 15 · x ＋ 45 ＝ 120 (where x is weeks)
-            </div>
-            <div>1. Transpose constant: 15 · x ＝ 120 － 45 ➔ 15 · x ＝ 75.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 15 in fractional form: x ＝ ${fracHtml(75, 15)} ＝ 5 weeks.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 6. Διανομή βιβλίων
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΚΑΤΑΜΕΡΙΣΜΟΣ' : 'PROBLEMS: DISTRIBUTION',
-      question: locale === 'el'
-        ? 'Ένας βιβλιοπώλης παρέλαβε 65 βιβλία. Κράτησε 5 στη βιτρίνα και τα υπόλοιπα τα μοίρασε ισόποσα σε 4 ράφια. Πόσα βιβλία έβαλε σε κάθε ράφι;'
-        : 'A bookseller received 65 books. He kept 5 in the display window and distributed the remainder equally across 4 shelves. How many books did he place on each shelf?',
-      correctAnswer: '15',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 4 · x ＋ 5 ＝ 65 (όπου x τα βιβλία ανά ράφι)
-            </div>
-            <div>1. Μεταφορά όρου: 4 · x ＝ 65 － 5 ➔ 4 · x ＝ 60.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 4 σε μορφή κλάσματος: x ＝ ${fracHtml(60, 4)} ＝ 15 βιβλία.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 4 · x ＋ 5 ＝ 65 (where x is books per shelf)
-            </div>
-            <div>1. Transpose constant: 4 · x ＝ 65 － 5 ➔ 4 · x ＝ 60.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 4 in fractional form: x ＝ ${fracHtml(60, 4)} ＝ 15 books.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 7. Πρόβλημα τριών διαδοχικών αριθμών
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΑΡΙΘΜΟΙ' : 'PROBLEMS: NUMBERS',
-      question: locale === 'el'
-        ? 'Το άθροισμα τριών διαδοχικών ακεραίων αριθμών είναι 42. Ποιος είναι ο μικρότερος από τους τρεις αριθμούς;'
-        : 'The sum of three consecutive integers is 42. What is the smallest of the three integers?',
-      correctAnswer: '13',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: x ＋ (x ＋ 1) ＋ (x ＋ 2) ＝ 42 (όπου x ο μικρότερος)
-            </div>
-            <div>1. Αναγωγή ομοίων όρων: 3 · x ＋ 3 ＝ 42 ➔ 3 · x ＝ 39.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 3 σε μορφή κλάσματος: x ＝ ${fracHtml(39, 3)} ＝ 13.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: x ＋ (x ＋ 1) ＋ (x ＋ 2) ＝ 42 (where x is smallest)
-            </div>
-            <div>1. Collect terms: 3 · x ＋ 3 ＝ 42 ➔ 3 · x ＝ 39.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 3 in fractional form: x ＝ ${fracHtml(39, 3)} ＝ 13.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 8. Ταξί με νυχτερινή ταρίφα
-  (locale) => {
-    const rate = locale === 'el' ? '2,50' : '2.50';
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΜΕΤΑΦΟΡΕΣ' : 'PROBLEMS: TRANSPORTATION',
-      question: locale === 'el'
-        ? `Ένα ταξί χρεώνει 4 € πάγια εκκίνηση και ${rate} € για κάθε χιλιόμετρο. Ένας επιβάτης πλήρωσε 29 €. Πόσα χιλιόμετρα ήταν η διαδρομή;`
-        : `A taxi charges a 4 € starting fee and ${rate} € per kilometer. A passenger paid 29 €. How many kilometers was the trip?`,
-      correctAnswer: '10',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 2,5 · x ＋ 4 ＝ 29 (όπου x τα χιλιόμετρα)
-            </div>
-            <div>1. Μεταφορά όρου: 2,5 · x ＝ 29 － 4 ➔ 2,5 · x ＝ 25.</div>
-            <div>2. Διαίρεση: x ＝ 25 ： 2,5 ＝ 10 km.</div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 2.5 · x ＋ 4 ＝ 29 (where x is distance)
-            </div>
-            <div>1. Transpose constant: 2.5 · x ＝ 29 － 4 ➔ 2.5 · x ＝ 25.</div>
-            <div>2. Divide: x ＝ 25 ： 2.5 ＝ 10 km.</div>
-          </div>
-        `,
-    };
-  },
-
-  // 9. Ισοσκελές τρίγωνο
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΓΕΩΜΕΤΡΙΑ' : 'PROBLEMS: GEOMETRY',
-      question: locale === 'el'
-        ? 'Ένα ισοσκελές τρίγωνο έχει βάση 14 cm και περίμετρο 40 cm. Πόσα εκατοστά είναι καθεμία από τις δύο ίσες πλευρές του;'
-        : 'An isosceles triangle has a base of 14 cm and a perimeter of 40 cm. What is the length of each of its two equal sides in cm?',
-      correctAnswer: '13',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 2 · x ＋ 14 ＝ 40 (όπου x η κάθε ίση πλευρά)
-            </div>
-            <div>1. Μεταφορά όρου: 2 · x ＝ 40 － 14 ➔ 2 · x ＝ 26.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 2 σε μορφή κλάσματος: x ＝ ${fracHtml(26, 2)} ＝ 13 cm.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 2 · x ＋ 14 ＝ 40 (where x is each equal side)
-            </div>
-            <div>1. Transpose constant: 2 · x ＝ 40 － 14 ➔ 2 · x ＝ 26.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 2 in fractional form: x ＝ ${fracHtml(26, 2)} ＝ 13 cm.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 10. Μηνιαίος λογαριασμός τηλεφώνου
-  (locale) => {
-    const cost = locale === 'el' ? '0,20' : '0.20';
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΤΗΛΕΦΩΝΙΑ' : 'PROBLEMS: TELEPHONY',
-      question: locale === 'el'
-        ? `Ένα συμβόλαιο κινητού έχει πάγιο 15 € το μήνα και χρεώνει ${cost} € για κάθε επιπλέον μήνυμα SMS. Αν ο λογαριασμός ήταν 25 €, πόσα επιπλέον μηνύματα στάλθηκαν;`
-        : `A phone contract has a 15 € monthly fixed fee and charges ${cost} € for each extra SMS message. If the bill was 25 €, how many extra messages were sent?`,
-      correctAnswer: '50',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 0,20 · x ＋ 15 ＝ 25 (όπου x τα επιπλέον μηνύματα)
-            </div>
-            <div>1. Μεταφορά όρου: 0,20 · x ＝ 25 － 15 ➔ 0,20 · x ＝ 10.</div>
-            <div>2. Διαίρεση: x ＝ 10 ： 0,20 ＝ 50 μηνύματα.</div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 0.20 · x ＋ 15 ＝ 25 (where x is extra messages)
-            </div>
-            <div>1. Transpose constant: 0.20 · x ＝ 25 － 15 ➔ 0.20 · x ＝ 10.</div>
-            <div>2. Divide: x ＝ 10 ： 0.20 ＝ 50 messages.</div>
-          </div>
-        `,
-    };
-  },
-
-  // 11. Κατανάλωση καυσίμου
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΚΑΥΣΙΜΑ' : 'PROBLEMS: FUEL',
-      question: locale === 'el'
-        ? 'Μια δεξαμενή πετρελαίου περιέχει 150 λίτρα και ο καυστήρας καταναλώνει 6 λίτρα για κάθε ώρα λειτουργίας. Μετά από πόσες ώρες θα απομένουν 42 λίτρα;'
-        : 'A fuel tank holds 150 liters and a burner consumes 6 liters per hour of operation. After how many hours will 42 liters remain?',
-      correctAnswer: '18',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 150 － 6 · x ＝ 42 (όπου x οι ώρες λειτουργίας)
-            </div>
-            <div>1. Μεταφορά όρων: －6 · x ＝ 42 － 150 ➔ －6 · x ＝ －108.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το －6 σε μορφή κλάσματος: x ＝ ${fracHtml(108, 6)} ＝ 18 ώρες.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 150 － 6 · x ＝ 42 (where x is operating hours)
-            </div>
-            <div>1. Transpose terms: －6 · x ＝ 42 － 150 ➔ －6 · x ＝ －108.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by －6 in fractional form: x ＝ ${fracHtml(108, 6)} ＝ 18 hours.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 12. Αμοιβή babysitting
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΕΡΓΑΣΙΑ' : 'PROBLEMS: LABOR',
-      question: locale === 'el'
-        ? 'Μια παιδαγωγός λαμβάνει 10 € πάγια έξοδα μετακίνησης συν 7 € για κάθε ώρα απασχόλησης. Αν πληρώθηκε συνολικά 45 €, πόσες ώρες εργάστηκε;'
-        : 'A babysitter receives 10 € travel allowance plus 7 € per hour worked. If she was paid 45 € in total, how many hours did she work?',
-      correctAnswer: '5',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 7 · x ＋ 10 ＝ 45 (όπου x οι ώρες απασχόλησης)
-            </div>
-            <div>1. Μεταφορά όρου: 7 · x ＝ 45 － 10 ➔ 7 · x ＝ 35.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 7 σε μορφή κλάσματος: x ＝ ${fracHtml(35, 7)} ＝ 5 ώρες.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 7 · x ＋ 10 ＝ 45 (where x is hours worked)
-            </div>
-            <div>1. Transpose constant: 7 · x ＝ 45 － 10 ➔ 7 · x ＝ 35.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 7 in fractional form: x ＝ ${fracHtml(35, 7)} ＝ 5 hours.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 13. Εισιτήρια λούνα παρκ
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΨΥΧΑΓΩΓΙΑ' : 'PROBLEMS: ENTERTAINMENT',
-      question: locale === 'el'
-        ? 'Σε ένα λούνα παρκ η είσοδος κοστίζει 5 € και κάθε παιχνίδι κοστίζει 3 €. Ο Κωστής ξόδεψε συνολικά 26 €. Σε πόσα παιχνίδια έπαιξε;'
-        : 'At an amusement park, admission costs 5 € and each ride costs 3 €. Kostas spent 26 € in total. How many rides did he take?',
-      correctAnswer: '7',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 3 · x ＋ 5 ＝ 26 (όπου x τα παιχνίδια)
-            </div>
-            <div>1. Μεταφορά όρου: 3 · x ＝ 26 － 5 ➔ 3 · x ＝ 21.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 3 σε μορφή κλάσματος: x ＝ ${fracHtml(21, 3)} ＝ 7 παιχνίδια.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 3 · x ＋ 5 ＝ 26 (where x is rides)
-            </div>
-            <div>1. Transpose constant: 3 · x ＝ 26 － 5 ➔ 3 · x ＝ 21.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 3 in fractional form: x ＝ ${fracHtml(21, 3)} ＝ 7 rides.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 14. Συσκευασία πορτοκαλιών
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΑΓΡΟΤΙΚΑ' : 'PROBLEMS: AGRICULTURE',
-      question: locale === 'el'
-        ? 'Μαζεύτηκαν 92 κιλά πορτοκάλια. Κρατήθηκαν 8 κιλά και τα υπόλοιπα συσκευάστηκαν σε διχτάκια των 4 κιλών. Πόσα διχτάκια πορτοκάλια φτιάχτηκαν;'
-        : 'A harvest produced 92 kg of oranges. 8 kg were kept aside and the rest were packed into 4 kg net bags. How many net bags were packed?',
-      correctAnswer: '21',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 4 · x ＋ 8 ＝ 92 (όπου x τα διχτάκια)
-            </div>
-            <div>1. Μεταφορά όρου: 4 · x ＝ 92 － 8 ➔ 4 · x ＝ 84.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 4 σε μορφή κλάσματος: x ＝ ${fracHtml(84, 4)} ＝ 21 διχτάκια.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 4 · x ＋ 8 ＝ 92 (where x is net bags)
-            </div>
-            <div>1. Transpose constant: 4 · x ＝ 92 － 8 ➔ 4 · x ＝ 84.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 4 in fractional form: x ＝ ${fracHtml(84, 4)} ＝ 21 net bags.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 15. Φόρτιση μπαταρίας drone
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΤΕΧΝΟΛΟΓΙΑ' : 'PROBLEMS: TECHNOLOGY',
-      question: locale === 'el'
-        ? 'Η μπαταρία ενός drone βρίσκεται στο 20% και φορτίζει με ρυθμό 5% ανά λεπτό. Σε πόσα λεπτά θα φορτιστεί πλήρως (100%);'
-        : 'A drone battery is at 20% and charges at a rate of 5% per minute. In how many minutes will it reach full capacity (100%)?',
-      correctAnswer: '16',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 5 · x ＋ 20 ＝ 100 (όπου x τα λεπτά)
-            </div>
-            <div>1. Μεταφορά όρου: 5 · x ＝ 100 － 20 ➔ 5 · x ＝ 80.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 5 σε μορφή κλάσματος: x ＝ ${fracHtml(80, 5)} ＝ 16 λεπτά.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 5 · x ＋ 20 ＝ 100 (where x is minutes)
-            </div>
-            <div>1. Transpose constant: 5 · x ＝ 100 － 20 ➔ 5 · x ＝ 80.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 5 in fractional form: x ＝ ${fracHtml(80, 5)} ＝ 16 minutes.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 16. Τετράδια και στυλό
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΣΧΟΛΙΚΑ' : 'PROBLEMS: SCHOOL SUPPLIES',
-      question: locale === 'el'
-        ? 'Ο Δημήτρης αγόρασε 4 ίδια τετράδια και ένα μαρκαδόρο των 2 €. Έδωσε χαρτονόμισμα των 20 € και πήρε ρέστα 6 €. Πόσο κόστιζε το κάθε τετράδιο;'
-        : 'Dimitris bought 4 identical notebooks and a 2 € marker. He gave a 20 € bill and got 6 € in change. How much did each notebook cost in euros?',
-      correctAnswer: '3',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 4 · x ＋ 2 ＝ 14 (όπου x η τιμή του τετραδίου)
-            </div>
-            <div>1. Μεταφορά όρου: 4 · x ＝ 14 － 2 ➔ 4 · x ＝ 12.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 4 σε μορφή κλάσματος: x ＝ ${fracHtml(12, 4)} ＝ 3 €.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 4 · x ＋ 2 ＝ 14 (where x is notebook price)
-            </div>
-            <div>1. Transpose constant: 4 · x ＝ 14 － 2 ➔ 4 · x ＝ 12.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 4 in fractional form: x ＝ ${fracHtml(12, 4)} ＝ 3 €.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 17. Εμβαδόν ορθογωνίου με σταθερή διάσταση
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΓΕΩΜΕΤΡΙΑ' : 'PROBLEMS: GEOMETRY',
-      question: locale === 'el'
-        ? 'Ένα ορθογώνιο έχει πλάτος 6 μέτρα και εμβαδόν 48 τ.μ. Πόσα μέτρα είναι το μήκος του;'
-        : 'A rectangle has a width of 6 meters and an area of 48 sq. meters. What is its length in meters?',
-      correctAnswer: '8',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 6 · x ＝ 48 (όπου x το μήκος σε μέτρα)
-            </div>
-            <div class="flex items-center flex-wrap">
-              Διαίρεση με το 6 σε μορφή κλάσματος: x ＝ ${fracHtml(48, 6)} ＝ 8 μέτρα.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 6 · x ＝ 48 (where x is length in meters)
-            </div>
-            <div class="flex items-center flex-wrap">
-              Divide by 6 in fractional form: x ＝ ${fracHtml(48, 6)} ＝ 8 meters.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 18. Σχολική εκδρομή
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΣΧΟΛΕΙΟ' : 'PROBLEMS: SCHOOL',
-      question: locale === 'el'
-        ? 'Για μια εκδρομή το λεωφορείο κοστίζει πάγια 120 € και το εισιτήριο εισόδου 5 € ανά μαθητή. Αν το συνολικό κόστος ήταν 245 €, πόσοι μαθητές πήγαν;'
-        : 'For a school trip, the bus costs a flat 120 € fee and entrance tickets are 5 € per student. If the total cost was 245 €, how many students attended?',
-      correctAnswer: '25',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 5 · x ＋ 120 ＝ 245 (όπου x οι μαθητές)
-            </div>
-            <div>1. Μεταφορά όρου: 5 · x ＝ 245 － 120 ➔ 5 · x ＝ 125.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 5 σε μορφή κλάσματος: x ＝ ${fracHtml(125, 5)} ＝ 25 μαθητές.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 5 · x ＋ 120 ＝ 245 (where x is students)
-            </div>
-            <div>1. Transpose constant: 5 · x ＝ 245 － 120 ➔ 5 · x ＝ 125.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 5 in fractional form: x ＝ ${fracHtml(125, 5)} ＝ 25 students.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 19. Διπλάσιο και τριπλάσιο
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΑΡΙΘΜΟΙ' : 'PROBLEMS: NUMBERS',
-      question: locale === 'el'
-        ? 'Αν από το τετραπλάσιο ενός αριθμού αφαιρέσουμε 15, βρίσκουμε 25. Ποιος είναι αυτός ο αριθμός;'
-        : 'If 15 is subtracted from 4 times a number, the result is 25. What is the number?',
-      correctAnswer: '10',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 4 · x － 15 ＝ 25 (όπου x ο αριθμός)
-            </div>
-            <div>1. Μεταφορά όρου: 4 · x ＝ 25 ＋ 15 ➔ 4 · x ＝ 40.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 4 σε μορφή κλάσματος: x ＝ ${fracHtml(40, 4)} ＝ 10.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 4 · x － 15 ＝ 25 (where x is the number)
-            </div>
-            <div>1. Transpose constant: 4 · x ＝ 25 ＋ 15 ➔ 4 · x ＝ 40.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 4 in fractional form: x ＝ ${fracHtml(40, 4)} ＝ 10.
-            </div>
-          </div>
-        `,
-    };
-  },
-
-  // 20. Αγορά πίτσας με delivery
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΕΣΤΙΑΣΗ' : 'PROBLEMS: FOOD & DINING',
-      question: locale === 'el'
-        ? 'Μια παρέα παρήγγειλε 4 ίδιες πίτσες και πλήρωσε επιπλέον 3 € για τη διανομή. Αν ο συνολικός λογαριασμός ήταν 39 €, πόσα ευρώ κόστισε η κάθε πίτσα;'
-        : 'A group of friends ordered 4 identical pizzas and paid an extra 3 € delivery fee. If the total bill was 39 €, how much did each pizza cost?',
-      correctAnswer: '9',
-      solution: locale === 'el'
-        ? `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Αρχική εξίσωση: 4 · x ＋ 3 ＝ 39 (όπου x η τιμή της πίτσας)
-            </div>
-            <div>1. Μεταφορά όρου: 4 · x ＝ 39 － 3 ➔ 4 · x ＝ 36.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Διαίρεση με το 4 σε μορφή κλάσματος: x ＝ ${fracHtml(36, 4)} ＝ 9 €.
-            </div>
-          </div>
-        `
-        : `
-          <div class="space-y-2 leading-loose">
-            <div class="font-bold text-indigo-950 bg-indigo-50/70 p-2 rounded-lg border border-indigo-100 font-mono">
-              Initial equation: 4 · x ＋ 3 ＝ 39 (where x is pizza price)
-            </div>
-            <div>1. Transpose constant: 4 · x ＝ 39 － 3 ➔ 4 · x ＝ 36.</div>
-            <div class="flex items-center flex-wrap pt-1">
-              2. Divide by 4 in fractional form: x ＝ ${fracHtml(36, 4)} ＝ 9 €.
-            </div>
-          </div>
-        `,
+      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑ: ΓΕΩΜΕΤΡΙΑ' : 'PROBLEM: GEOMETRY',
+      question:
+        locale === 'el'
+          ? `Σε ορθογώνιο το μήκος είναι κατά <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${diff} m</span> μεγαλύτερο από το πλάτος x. Αν η περίμετρος είναι <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${perimeter} m</span>, βρες το πλάτος x σε μέτρα:`
+          : `In a rectangle, length is <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${diff} m</span> greater than width x. If the perimeter is <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${perimeter} m</span>, find the width x in meters:`,
+      correctAnswer: String(width),
+      solution:
+        locale === 'el'
+          ? `2 · x ＋ 2 · (x ＋ ${diff}) ＝ ${perimeter} ➔ 4 · x ＋ ${2 * diff} ＝ ${perimeter} ➔ 4 · x ＝ ${perimeter - 2 * diff} ➔ x ＝ ${width} m.`
+          : `2 · x ＋ 2 · (x ＋ ${diff}) ＝ ${perimeter} ➔ 4 · x ＋ ${2 * diff} ＝ ${perimeter} ➔ 4 · x ＝ ${perimeter - 2 * diff} ➔ x ＝ ${width} m.`,
+      solutionDiagram: {
+        kind: 'normal',
+        reducedLabel: `4 · x ＝ ${perimeter - 2 * diff}`,
+        hintText: `P ＝ ${perimeter} m`,
+        outcomeHeader: locale === 'el' ? 'ΛΥΣΗ' : 'SOLUTION',
+        outcomeMain: `x ＝ ${width} m`,
+        outcomeSub: `${perimeter - 2 * diff} ： 4 ＝ ${width}`,
+        ariaLabel: locale === 'el' ? `Πλάτος ορθογωνίου x ＝ ${width} m` : `Rectangle width x ＝ ${width} m`,
+      },
     };
   },
 ];
 
-export default function LiseisEksisoseonAsk() {
+export default function LiseisEksisoseisAsk() {
   const router = useRouter();
   const locale = router?.locale === 'en' ? 'en' : 'el';
-  const t = TRANSLATIONS[locale];
+  const isEn = locale === 'en';
+  const t = I18N[locale];
+  const baseUrl = isEn ? 'https://learnmaths.gr/en' : 'https://learnmaths.gr';
 
   const [questions, setQuestions] = useState([]);
   const [userAnswers, setUserAnswers] = useState({});
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [score, setScore] = useState(0);
 
-  const generateQuestions = () => {
-    const shuffledCalcs = shuffleArray(CALCULATION_GENERATORS);
-    const shuffledProblems = shuffleArray(WORD_PROBLEM_GENERATORS);
-
-    const selectedCalcs = shuffledCalcs.slice(0, 10).map((gen, idx) => ({
+  const generateQuestions = (targetLocale = locale) => {
+    const selectedCalcs = CALCULATION_GENERATORS.map((gen, idx) => ({
       id: idx + 1,
-      ...gen(locale),
+      ...gen(targetLocale),
     }));
 
-    const selectedProblems = shuffledProblems.slice(0, 2).map((gen, idx) => ({
+    const selectedProblems = WORD_PROBLEM_GENERATORS.map((gen, idx) => ({
       id: 11 + idx,
-      ...gen(locale),
+      ...gen(targetLocale),
     }));
 
-    setQuestions([...selectedCalcs, ...selectedProblems]);
+    setQuestions(shuffleArray([...selectedCalcs, ...selectedProblems]));
     setUserAnswers({});
     setIsSubmitted(false);
     setScore(0);
@@ -1581,16 +722,17 @@ export default function LiseisEksisoseonAsk() {
   };
 
   useEffect(() => {
-    generateQuestions();
+    setUserAnswers({});
+    setIsSubmitted(false);
+    setScore(0);
+    generateQuestions(locale);
   }, [locale]);
 
   const handleInputChange = (id, val) => {
     if (isSubmitted) return;
     let clean = val.replace('.', ',');
     clean = clean.replace(/[^0-9,/,\-x,X,*,+]/g, '');
-
     if (clean.length > 14) return;
-
     setUserAnswers((prev) => ({ ...prev, [id]: clean }));
   };
 
@@ -1612,7 +754,7 @@ export default function LiseisEksisoseonAsk() {
         .replace(/·/g, '*')
         .replace(/,/g, '.');
 
-      let correctAns = q.correctAnswer
+      let correctAns = extractPlainText(q.correctAnswer)
         .trim()
         .toUpperCase()
         .replace(/\s+/g, '')
@@ -1625,7 +767,12 @@ export default function LiseisEksisoseonAsk() {
       const parsedUser = parseFloat(userAns);
       const parsedCorrect = parseFloat(correctAns);
 
-      if (!isNaN(parsedUser) && !isNaN(parsedCorrect) && userAns === String(parsedUser) && correctAns === String(parsedCorrect)) {
+      if (
+        !isNaN(parsedUser) &&
+        !isNaN(parsedCorrect) &&
+        userAns === String(parsedUser) &&
+        correctAns === String(parsedCorrect)
+      ) {
         if (Math.abs(parsedUser - parsedCorrect) <= 0.05) {
           totalCorrect += 1;
         }
@@ -1642,7 +789,89 @@ export default function LiseisEksisoseonAsk() {
     (k) => userAnswers[k] && String(userAnswers[k]).trim() !== ''
   ).length;
 
-  const scorePercentage = Math.round((score / 12) * 100);
+  const scorePercentage = questions.length > 0 ? Math.round((score / questions.length) * 100) : 0;
+
+  const jsonLdData = useMemo(() => {
+    const breadcrumbList = {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: t.breadcrumbHome,
+          item: `${baseUrl}/`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: t.breadcrumbGrade,
+          item: `${baseUrl}/a-gymnasiou`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
+          name: t.breadcrumbCurrent,
+          item: `${baseUrl}/a-gymnasiou/33-liseis-eksisoseon-ask`,
+        },
+      ],
+    };
+
+    const quizPart = questions.map((q) => {
+      const correctText = extractPlainText(q.correctAnswer);
+      const wrongList = Array.isArray(q.options)
+        ? q.options
+            .map((opt) => extractPlainText(opt))
+            .filter((optText) => optText !== correctText)
+        : [];
+
+      return {
+        '@type': 'Question',
+        name: extractPlainText(q.question),
+        text: extractPlainText(q.question),
+        acceptedAnswer: {
+          '@type': 'Answer',
+          position: 1,
+          text: correctText,
+          answerExplanation: {
+            '@type': 'Answer',
+            text: extractPlainText(q.solution),
+          },
+        },
+        ...(wrongList.length > 0
+          ? {
+              suggestedAnswer: wrongList.map((wrongText, wIdx) => ({
+                '@type': 'Answer',
+                position: wIdx + 2,
+                text: wrongText,
+              })),
+            }
+          : {}),
+      };
+    });
+
+    const quizSchema = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Quiz',
+          '@id': `${baseUrl}/a-gymnasiou/33-liseis-eksisoseon-ask#quiz`,
+          name: extractPlainText(t.pageTitle),
+          description: extractPlainText(t.pageDescription),
+          inLanguage: locale,
+          educationalLevel: isEn ? 'Grade 7' : "Α' Γυμνασίου",
+          typicalAgeRange: '11-12',
+          isAccessibleForFree: true,
+          provider: {
+            '@id': 'https://learnmaths.gr/#organization',
+          },
+          hasPart: quizPart,
+        },
+        breadcrumbList,
+      ],
+    };
+
+    return JSON.stringify(quizSchema);
+  }, [baseUrl, isEn, locale, questions, t]);
 
   return (
     <Layout
@@ -1654,17 +883,24 @@ export default function LiseisEksisoseonAsk() {
       actionButton={
         <Link
           href="/a-gymnasiou/33-liseis-eksisoseon"
+          locale={locale}
           className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm md:text-base transition-all shadow-md shrink-0"
         >
-          <span>📖</span>
           <span>{toCleanUppercase(t.theoryBtn)}</span>
         </Link>
       }
     >
-      <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 py-6 pb-32 sm:pb-36 overflow-x-hidden space-y-6 sm:space-y-8">
+      <Head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLdData }}
+        />
+      </Head>
+
+      <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 4k:px-24 py-6 pb-32 sm:pb-36 overflow-x-hidden box-border space-y-6 sm:space-y-8">
         {/* Banner Header */}
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-indigo-800 text-white p-5 sm:p-8 lg:p-10 shadow-xl border border-indigo-700/50">
-          <div className="max-w-4xl space-y-3 sm:space-y-4">
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-indigo-800 text-white p-5 sm:p-8 lg:p-10 shadow-xl border border-indigo-700/50 min-w-0">
+          <div className="max-w-4xl space-y-3 sm:space-y-4 min-w-0">
             <span className="inline-block px-3 py-1 rounded-full text-xs sm:text-sm font-bold tracking-wider bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 break-words [overflow-wrap:anywhere]">
               {toCleanUppercase(t.chapterBadge)}
             </span>
@@ -1678,8 +914,8 @@ export default function LiseisEksisoseonAsk() {
         </section>
 
         {/* Φόρμα Ασκήσεων */}
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6">
+        <form onSubmit={handleSubmit} className="space-y-6 min-w-0">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6 min-w-0">
             {questions.map((q) => {
               const userAns = userAnswers[q.id] || '';
               const cleanUser = userAns
@@ -1689,7 +925,7 @@ export default function LiseisEksisoseonAsk() {
                 .replace(/·/g, '*')
                 .replace(/,/g, '.');
 
-              const cleanCorrect = q.correctAnswer
+              const cleanCorrect = extractPlainText(q.correctAnswer)
                 .trim()
                 .toUpperCase()
                 .replace(/\s+/g, '')
@@ -1701,7 +937,12 @@ export default function LiseisEksisoseonAsk() {
               let isCorrect = false;
 
               if (isSubmitted) {
-                if (!isNaN(parsedUser) && !isNaN(parsedCorrect) && cleanUser === String(parsedUser) && cleanCorrect === String(parsedCorrect)) {
+                if (
+                  !isNaN(parsedUser) &&
+                  !isNaN(parsedCorrect) &&
+                  cleanUser === String(parsedUser) &&
+                  cleanCorrect === String(parsedCorrect)
+                ) {
                   isCorrect = Math.abs(parsedUser - parsedCorrect) <= 0.05;
                 } else {
                   isCorrect = cleanUser === cleanCorrect;
@@ -1726,13 +967,6 @@ export default function LiseisEksisoseonAsk() {
                   <div className="space-y-3 min-w-0">
                     <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5 flex-wrap">
                       <div className="flex items-center gap-2">
-                        <span
-                          className={`inline-flex items-center justify-center w-7 h-7 rounded-lg font-extrabold text-xs sm:text-sm shrink-0 ${
-                            isWordProblem ? 'bg-amber-100 text-amber-900' : 'bg-indigo-50 text-indigo-700'
-                          }`}
-                        >
-                          {q.id}
-                        </span>
                         {isWordProblem && (
                           <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded shrink-0">
                             {toCleanUppercase(t.problemBadge)}
@@ -1798,10 +1032,10 @@ export default function LiseisEksisoseonAsk() {
                       </div>
                     )}
 
-                    {/* Feedback & Λύση */}
+                    {/* Feedback, Επεξηγηματικό Σχήμα & Λύση μετά την υποβολή */}
                     {isSubmitted && (
                       <div
-                        className={`p-3.5 sm:p-4 rounded-xl text-xs sm:text-sm space-y-3 mt-3 border break-words [overflow-wrap:anywhere] ${
+                        className={`p-3.5 sm:p-4 rounded-xl text-xs sm:text-sm space-y-2.5 mt-3 border break-words [overflow-wrap:anywhere] ${
                           isCorrect
                             ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
                             : 'bg-rose-50/80 border-rose-200 text-rose-950'
@@ -1809,17 +1043,15 @@ export default function LiseisEksisoseonAsk() {
                       >
                         {isCorrect ? (
                           <div className="font-black flex items-center gap-1.5 text-emerald-700 text-xs sm:text-sm">
-                            <span>✅</span>
                             <span>{toCleanUppercase(t.correctBadge)}</span>
                           </div>
                         ) : (
                           <div className="space-y-1.5">
                             <div className="font-black flex items-center gap-1.5 text-rose-700 text-xs sm:text-sm">
-                              <span>❌</span>
                               <span>{toCleanUppercase(t.wrongBadge)}</span>
                             </div>
-                            <div className="text-xs sm:text-sm font-bold text-slate-800 bg-white/90 py-1.5 px-3 rounded-lg border border-rose-200 inline-flex flex-wrap items-center gap-1 font-mono break-words [overflow-wrap:anywhere]">
-                              <span>{t.correctAnswerLabel}&nbsp;&nbsp;</span>
+                            <div className="text-xs sm:text-sm font-bold text-slate-800 bg-white/90 py-1.5 px-3 rounded-lg border border-rose-200 inline-flex flex-wrap items-center gap-1.5 font-mono break-words [overflow-wrap:anywhere]">
+                              <span>{t.correctAnswerLabel}</span>
                               <span
                                 className="text-emerald-700 font-black break-words [overflow-wrap:anywhere]"
                                 dangerouslySetInnerHTML={{ __html: q.correctAnswer }}
@@ -1827,6 +1059,8 @@ export default function LiseisEksisoseonAsk() {
                             </div>
                           </div>
                         )}
+
+                        <SolutionDiagram spec={q.solutionDiagram} locale={locale} />
 
                         <div
                           className="text-slate-700 leading-loose font-normal pt-2 border-t border-slate-200/60 break-words [overflow-wrap:anywhere]"
@@ -1848,16 +1082,14 @@ export default function LiseisEksisoseonAsk() {
                 disabled={answeredCount === 0}
                 className="w-full sm:w-auto min-w-[260px] h-12 sm:h-13 px-6 sm:px-8 py-3 bg-indigo-600 hover:bg-indigo-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-xs sm:text-sm md:text-base rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2"
               >
-                <span>🎯</span>
                 <span>{toCleanUppercase(t.checkAnswersBtn)}</span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={generateQuestions}
+                onClick={() => generateQuestions(locale)}
                 className="w-full sm:w-auto min-w-[260px] h-12 sm:h-13 px-6 sm:px-8 py-3 bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-black text-xs sm:text-sm md:text-base rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2"
               >
-                <span>🔄</span>
                 <span>{toCleanUppercase(t.newExercisesBtn)}</span>
               </button>
             )}
@@ -1865,7 +1097,7 @@ export default function LiseisEksisoseonAsk() {
         </form>
       </div>
 
-      {/* FIXED BOTTOM SCORE BAR (12 Ασκήσεις) */}
+      {/* FIXED BOTTOM SCORE BAR */}
       <div className="fixed bottom-0 left-0 w-full z-50 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 text-white py-3 px-3 sm:px-8 shadow-2xl">
         <div className="w-full max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-3 sm:gap-6 min-w-0">
@@ -1874,7 +1106,7 @@ export default function LiseisEksisoseonAsk() {
                 {toCleanUppercase(isSubmitted ? t.finalScoreLabel : t.progressLabel)}
               </div>
               <div className="text-sm sm:text-xl font-black text-amber-400 font-mono">
-                {isSubmitted ? `${score} / 12` : `${answeredCount} / 12`}
+                {isSubmitted ? `${score} / ${questions.length}` : `${answeredCount} / ${questions.length}`}
               </div>
             </div>
 
@@ -1901,11 +1133,11 @@ export default function LiseisEksisoseonAsk() {
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
-              onClick={generateQuestions}
+              onClick={() => generateQuestions(locale)}
               className="px-2.5 sm:px-4 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-bold text-xs sm:text-sm rounded-xl border border-slate-700 transition flex items-center gap-1.5"
             >
-              <span>🔄</span>
               <span className="hidden sm:inline">{toCleanUppercase(t.newExercisesBtn)}</span>
+              <span className="sm:hidden">{toCleanUppercase(t.retryBtn)}</span>
             </button>
 
             {!isSubmitted ? (
@@ -1915,13 +1147,12 @@ export default function LiseisEksisoseonAsk() {
                 disabled={answeredCount === 0}
                 className="px-3 sm:px-6 py-2 bg-indigo-600 hover:bg-indigo-500 active:scale-95 disabled:opacity-50 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition flex items-center gap-1.5"
               >
-                <span>🎯</span>
                 <span>{toCleanUppercase(t.checkBtnShort)}</span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={generateQuestions}
+                onClick={() => generateQuestions(locale)}
                 className="px-3 sm:px-6 py-2 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-black text-xs sm:text-sm rounded-xl shadow-md transition"
               >
                 {toCleanUppercase(t.retryBtn)}

@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import Head from 'next/head';
 import Layout from '../../components/Layout';
 
 // Καθαρισμός τόνων στα ελληνικά κεφαλαία (διατηρείται μόνο το Α')
@@ -15,14 +16,104 @@ function toCleanUppercase(str) {
     .join('');
 }
 
-// Βοηθητική συνάρτηση κατακόρυφης κλασματικής μορφής (Safe, no-overflow)
-const renderFraction = (num, den, isNeg = false) =>
-  `<span class="inline-flex items-center align-middle mx-0.5 sm:mx-1 font-mono text-[0.85em] sm:text-[0.9em] leading-none shrink-0 max-w-full">` +
-  (isNeg ? `<span class="font-bold mr-0.5">－</span>` : ``) +
-  `<span class="inline-flex flex-col text-center">` +
-  `<span class="border-b border-current px-0.5 sm:px-1 pb-0.5 break-all">${num}</span>` +
-  `<span class="pt-0.5 break-all">${den}</span>` +
-  `</span></span>`;
+// Μετατροπή περιεχομένου σε καθαρό απλό κείμενο για JSON-LD
+function extractPlainText(node) {
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') {
+    return String(node).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  if (Array.isArray(node)) {
+    return node.map(extractPlainText).join(' ').replace(/\s+/g, ' ').trim();
+  }
+  if (typeof node === 'object' && node.props) {
+    return extractPlainText(node.props.children);
+  }
+  return '';
+}
+
+// Κατακόρυφο κλάσμα (<Frac num="..." den="..." small={false} />)
+function Frac({ num, den, small = false, isNeg = false, className = '' }) {
+  const numStr = String(num);
+  const denStr = String(den);
+  const hasMinus = numStr.startsWith('-') || denStr.startsWith('-') || isNeg;
+  const displayNum = numStr.replace(/^-/, '');
+  const displayDen = denStr.replace(/^-/, '');
+  const sizeClass = small ? 'text-[0.8em]' : 'text-[0.86em]';
+
+  return (
+    <span
+      className={`inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-0.5 font-mono ${sizeClass} leading-none ${className}`}
+    >
+      {hasMinus && (
+        <span className="row-span-3 self-center pr-1 font-bold">－</span>
+      )}
+      <span className="px-1 pb-0.5 text-center">{displayNum}</span>
+      <span className="w-full border-t border-current my-0.5" aria-hidden="true" />
+      <span className="px-1 pt-0.5 text-center">{displayDen}</span>
+    </span>
+  );
+}
+
+// Σύνθετο κλάσμα (<ComplexFrac num="..." den="..." />)
+function ComplexFrac({ num, den, className = '' }) {
+  return (
+    <span
+      className={`inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-1 font-mono text-[0.88em] leading-none ${className}`}
+    >
+      <span className="px-1.5 pb-1 text-center">{num}</span>
+      <span className="w-full border-t-[2.4px] border-current my-0.5" aria-hidden="true" />
+      <span className="px-1.5 pt-1 text-center">{den}</span>
+    </span>
+  );
+}
+
+// Δύναμη (<Pow base="..." exp="..." />) — χωρίς ^ ή εκθέτες Unicode
+function Pow({ base, exp, className = '' }) {
+  return (
+    <span className={`inline-flex items-baseline whitespace-nowrap align-baseline ${className}`}>
+      <span>{base}</span>
+      <sup className="text-[0.72em] leading-none ml-0.5 font-semibold">{exp}</sup>
+    </span>
+  );
+}
+
+// Τετραγωνική ρίζα (<Radical>...</Radical>) — inline SVG + vinculum
+function Radical({ children, className = '' }) {
+  return (
+    <span className={`inline-flex items-stretch align-middle whitespace-nowrap mx-0.5 ${className}`}>
+      <svg
+        viewBox="0 0 16 28"
+        className="w-3.5 h-[1.25em] shrink-0 self-end text-current"
+        role="img"
+        aria-label="√"
+      >
+        <polyline
+          points="1,16 5,25 11,3 16,3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className="border-t-[1.6px] border-current pt-0.5 px-0.5 leading-none">
+        {children}
+      </span>
+    </span>
+  );
+}
+
+// Καθαρό HTML κατακόρυφο κλάσμα για χρήση σε HTML strings
+const fracHtml = (num, den, small = true) => {
+  const sizeClass = small ? 'text-[0.8em]' : 'text-[0.86em]';
+  return (
+    `<span class="inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-0.5 font-mono ${sizeClass} leading-none">` +
+    `<span class="px-1 pb-0.5 text-center">${num}</span>` +
+    `<span class="w-full border-t border-current my-0.5" aria-hidden="true"></span>` +
+    `<span class="px-1 pt-0.5 text-center">${den}</span>` +
+    `</span>`
+  );
+};
 
 const shuffleArray = (array) => {
   const arr = [...array];
@@ -33,29 +124,87 @@ const shuffleArray = (array) => {
   return arr;
 };
 
+const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
 const makeUniqueOptions = (correct, wrongCandidates) => {
-  const unique = new Set([correct]);
+  const unique = new Set([String(correct)]);
   for (const opt of wrongCandidates) {
-    if (opt !== undefined && opt !== null && opt !== '') {
+    if (opt !== undefined && opt !== null && String(opt).trim() !== '') {
       unique.add(String(opt));
     }
     if (unique.size === 4) break;
   }
+  let idx = 1;
+  while (unique.size < 4) {
+    unique.add(`${String(correct)} (${idx})`);
+    idx += 1;
+  }
   return shuffleArray(Array.from(unique));
 };
 
-// Συγκεντρωτικό λεξικό όρων & μεταφράσεων (i18n)
-const TRANSLATIONS = {
+// Επεξηγηματικό σχήμα SVG στη λύση μετά την υποβολή
+function SolutionDiagram({ spec, locale }) {
+  if (!spec) return null;
+  const isEn = locale === 'en';
+  const signStr = spec.constant >= 0 ? `＋ ${spec.constant}` : `－ ${Math.abs(spec.constant)}`;
+  const netLeftCoeff = spec.netCoeff;
+  const netRightVal = spec.netRhs;
+
+  return (
+    <div className="w-full max-w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-950 p-2">
+      <svg
+        viewBox="0 0 640 155"
+        role="img"
+        aria-label={spec.ariaLabel}
+        className="w-full max-w-[600px] h-auto mx-auto block select-none"
+        preserveAspectRatio="xMidYMid meet"
+      >
+        <rect x="28" y="28" width="245" height="98" rx="12" fill="#1e293b" stroke="#38bdf8" strokeWidth="2" />
+        <text x="150" y="54" fill="#7dd3fc" fontSize="11" fontWeight="bold" textAnchor="middle">
+          {isEn ? 'SIMPLIFIED LHS' : 'ΑΠΛΟΠΟΙΗΜΕΝΟ 1ο ΜΕΛΟΣ'}
+        </text>
+        <text x="150" y="90" fill="#ffffff" fontSize="16" fontWeight="bold" textAnchor="middle">
+          {`${netLeftCoeff} · x`}
+        </text>
+        <text x="150" y="113" fill="#94a3b8" fontSize="10" fontWeight="bold" textAnchor="middle">
+          {spec.rawHint}
+        </text>
+
+        <path d="M 282 77 L 358 77" stroke="#f59e0b" strokeWidth="2.5" fill="none" />
+        <polygon points="358,77 348,72 348,82" fill="#f59e0b" />
+        <text x="320" y="64" fill="#fbbf24" fontSize="10" fontWeight="bold" textAnchor="middle">
+          {isEn ? 'EQUIVALENT' : 'ΙΣΟΔΥΝΑΜΗ'}
+        </text>
+
+        <rect x="367" y="28" width="245" height="98" rx="12" fill="#1e293b" stroke="#34d399" strokeWidth="2" />
+        <text x="489" y="54" fill="#6ee7b7" fontSize="11" fontWeight="bold" textAnchor="middle">
+          {isEn ? 'SOLUTION' : 'ΛΥΣΗ'}
+        </text>
+        <text x="489" y="90" fill="#ffffff" fontSize="17" fontWeight="bold" textAnchor="middle">
+          {`x ＝ ${spec.rootVal}`}
+        </text>
+        <text x="489" y="113" fill="#fcd34d" fontSize="10" fontWeight="bold" textAnchor="middle">
+          {`${netLeftCoeff}·x ＝ ${netRightVal} (${signStr !== '＋ 0' ? signStr : 'x'})`}
+        </text>
+      </svg>
+    </div>
+  );
+}
+
+// Συγκεντρωτικό λεξικό I18N (el / en)
+const I18N = {
   el: {
     pageTitle: "Ασκήσεις: Ισοδύναμες Εξισώσεις & Επίλυση | Α' Γυμνασίου",
-    pageDescription: "12 δυναμικές ασκήσεις και προβλήματα στις ισοδύναμες εξισώσεις, τη μεταφορά όρων και την επίλυση για την Α' Γυμνασίου.",
+    pageDescription:
+      "12 απαιτητικές ασκήσεις και προβλήματα στις ισοδύναμες εξισώσεις, τη μεταφορά όρων και την επίλυση για την Α' Γυμνασίου με δεξαμενές εκδοχών και αναλυτικές λύσεις.",
     backText: "Α' Γυμνασίου",
     theoryBtn: "ΘΕΩΡΙΑ",
     chapterBadge: "Α' ΓΥΜΝΑΣΙΟΥ • ΚΕΦΑΛΑΙΟ 28 • ΕΞΑΣΚΗΣΗ",
     mainTitle: "Ισοδύναμες Εξισώσεις & Επίλυση",
-    mainSubtitle: "Επίλυσε τις παρακάτω 12 επιλεγμένες ασκήσεις (10 ασκήσεις κατανόησης κανόνων ισοδυναμίας και επίλυσης ＋ 2 ρεαλιστικά προβλήματα). Στο τέλος πάτησε «ΕΛΕΓΧΟΣ ΑΠΑΝΤΗΣΕΩΝ» για να δεις τη βαθμολογία σου και αναλυτικές λύσεις.",
+    mainSubtitle:
+      "Επίλυσε 10 απαιτητικές ασκήσεις ισοδυναμίας εξισώσεων (με όρους και στα δύο μέλη, αρνητικούς συντελεστές, παρενθέσεις και κλάσματα) και 2 σύνθετα προβλήματα.",
     problemBadge: "ΠΡΟΒΛΗΜΑ",
-    placeholderInput: "π.χ. 7 ή -3",
+    placeholderInput: "π.χ. －4 ή 7",
     correctBadge: "ΣΩΣΤΟ",
     wrongBadge: "ΛΑΘΟΣ",
     correctAnswerLabel: "ΣΩΣΤΗ ΑΠΑΝΤΗΣΗ:",
@@ -66,17 +215,22 @@ const TRANSLATIONS = {
     successRateLabel: "ΕΠΙΤΥΧΙΑ",
     retryBtn: "ΕΠΑΝΑΛΗΨΗ",
     checkBtnShort: "ΕΛΕΓΧΟΣ",
+    breadcrumbHome: "Αρχική",
+    breadcrumbGrade: "Α' Γυμνασίου",
+    breadcrumbCurrent: "Ασκήσεις: Ισοδύναμες Εξισώσεις & Επίλυση",
   },
   en: {
     pageTitle: "Exercises: Equivalent Equations & Solving | Grade 7 Math",
-    pageDescription: "12 dynamic exercises and word problems on equivalent equations, transposing terms, and equation solving for Grade 7 Math.",
+    pageDescription:
+      "12 challenging exercises and word problems on equivalent equations, transposing terms, and solving for Grade 7 Math with multi-variant pools and solutions.",
     backText: "Grade 7 Math",
     theoryBtn: "THEORY",
     chapterBadge: "GRADE 7 • CHAPTER 28 • PRACTICE",
     mainTitle: "Equivalent Equations & Solving",
-    mainSubtitle: "Solve the 12 selected exercises below (10 questions on equivalence rules and solving ＋ 2 real-world application problems). Then click 'CHECK ANSWERS' to view your score and detailed step-by-step solutions.",
+    mainSubtitle:
+      "Solve 10 challenging equation-equivalence exercises (variables on both sides, negative coefficients, parentheses, and fractions) plus 2 multi-step problems.",
     problemBadge: "PROBLEM",
-    placeholderInput: "e.g. 7 or -3",
+    placeholderInput: "e.g. －4 or 7",
     correctBadge: "CORRECT",
     wrongBadge: "INCORRECT",
     correctAnswerLabel: "CORRECT ANSWER:",
@@ -87,677 +241,419 @@ const TRANSLATIONS = {
     successRateLabel: "SUCCESS RATE",
     retryBtn: "RETRY",
     checkBtnShort: "CHECK",
-  }
+    breadcrumbHome: "Home",
+    breadcrumbGrade: "Grade 7 Math",
+    breadcrumbCurrent: "Exercises: Equivalent Equations & Solving",
+  },
 };
 
 // ========================================================
-// ΔΕΞΑΜΕΝΗ 1: 20 ΑΣΚΗΣΕΙΣ ΙΣΟΔΥΝΑΜΩΝ ΕΞΙΣΩΣΕΩΝ & ΕΠΙΛΥΣΗΣ (el / en)
+// ΔΕΞΑΜΕΝΗ 1: 10 ΑΠΑΙΤΗΤΙΚΕΣ ΑΣΚΗΣΕΙΣ (≥10 ΕΚΔΟΣΕΙΣ Η ΚΑΘΕ ΜΙΑ)
 // ========================================================
 const CALCULATION_GENERATORS = [
-  // 1. Ορισμός ισοδύναμων εξισώσεων (MCQ)
+  // 1. Εξίσωση με x και στα δύο μέλη και σταθερούς όρους (Input) — ≥10 εκδοχές
   (locale) => {
-    const elCorrect = 'Όταν έχουν ακριβώς τις ίδιες λύσεις (ή ρίζες)';
-    const enCorrect = 'When they have exactly the same solutions (or roots)';
+    const x = randInt(2, 9);
+    const aL = randInt(5, 9);
+    const aR = randInt(2, aL - 1);
+    const bR = randInt(3, 14);
+    const bL = randInt(1, 10);
+    const rhsVal = (aL - aR) * x + bR;
+    const lhsConstDisplay = bL === 0 ? '' : ` ＋ ${bL}`;
+    const targetRight = rhsVal - bL;
+
+    return {
+      type: 'input',
+      topic: locale === 'el' ? 'ΑΓΝΩΣΤΟΣ ΣΤΑ ΔΥΟ ΜΕΛΗ' : 'VARIABLE ON BOTH SIDES',
+      question:
+        locale === 'el'
+          ? `Λύσε την εξίσωση: <strong>${aL} · x${lhsConstDisplay} ＝ ${aR} · x ＋ ${targetRight}</strong>`
+          : `Solve: <strong>${aL} · x${lhsConstDisplay} ＝ ${aR} · x ＋ ${targetRight}</strong>`,
+      correctAnswer: String(x),
+      solution:
+        locale === 'el'
+          ? `Μεταφέρουμε τους όρους με x αριστερά και τους αριθμούς δεξιά: ${aL - aR} · x ＝ ${rhsVal} ➔ x ＝ ${x}.`
+          : `Collect x terms on the left and constants on the right: ${aL - aR} · x ＝ ${rhsVal} ➔ x ＝ ${x}.`,
+      solutionDiagram: {
+        constant: bL,
+        netCoeff: aL - aR,
+        netRhs: rhsVal,
+        rootVal: x,
+        rawHint: `${aL}x － ${aR}x`,
+        ariaLabel: locale === 'el' ? `Λύση εξίσωσης x ＝ ${x}` : `Equation solution x ＝ ${x}`,
+      },
+    };
+  },
+
+  // 2. Κλασματική εξίσωση με σταθερό όρο (Input) — ≥10 εκδοχές
+  (locale) => {
+    const den = randInt(2, 6);
+    const rootX = den * randInt(2, 7);
+    const addConst = randInt(2, 11);
+    const rhs = rootX / den + addConst;
+
+    return {
+      type: 'input',
+      topic: locale === 'el' ? 'ΚΛΑΣΜΑΤΙΚΗ ΕΞΙΣΩΣΗ' : 'FRACTIONAL EQUATION',
+      question:
+        locale === 'el'
+          ? `Βρες το x στην εξίσωση: <strong>${fracHtml('x', den)} ＋ ${addConst} ＝ ${rhs}</strong>`
+          : `Find x in the equation: <strong>${fracHtml('x', den)} ＋ ${addConst} ＝ ${rhs}</strong>`,
+      correctAnswer: String(rootX),
+      solution:
+        locale === 'el'
+          ? `Πρώτα μεταφέρουμε το ＋${addConst} δεξιά: ${fracHtml('x', den)} ＝ ${rhs - addConst}. Έπειτα πολλαπλασιάζουμε με ${den}: x ＝ ${rootX}.`
+          : `First move ＋${addConst} to the right: ${fracHtml('x', den)} ＝ ${rhs - addConst}. Then multiply by ${den}: x ＝ ${rootX}.`,
+      solutionDiagram: {
+        constant: addConst,
+        netCoeff: 1,
+        netRhs: (rhs - addConst) * den,
+        rootVal: rootX,
+        rawHint: `x ： ${den}`,
+        ariaLabel: locale === 'el' ? `Κλασματική εξίσωση με λύση ${rootX}` : `Fractional equation with root ${rootX}`,
+      },
+    };
+  },
+
+  // 3. Αρνητικός συντελεστής & μεταφορά όρου (Input) — ≥10 εκδοχές
+  (locale) => {
+    const xNeg = -randInt(2, 8);
+    const coeff = randInt(2, 6);
+    const shift = randInt(3, 14);
+    const startConst = coeff * Math.abs(xNeg) + shift;
+    const rhs = coeff * xNeg + startConst;
+
+    return {
+      type: 'input',
+      topic: locale === 'el' ? 'ΑΡΝΗΤΙΚΗ ΡΙΖΑ & ΠΡΟΣΗΜΑ' : 'NEGATIVE ROOT & SIGNS',
+      question:
+        locale === 'el'
+          ? `Λύσε την εξίσωση: <strong>${startConst} － ${coeff} · x ＝ ${rhs}</strong>`
+          : `Solve: <strong>${startConst} － ${coeff} · x ＝ ${rhs}</strong>`,
+      correctAnswer: String(xNeg),
+      solution:
+        locale === 'el'
+          ? `Μεταφέρουμε το ${startConst} δεξιά: －${coeff} · x ＝ ${rhs - startConst}. Διαιρούμε με －${coeff}: x ＝ ${xNeg}.`
+          : `Move ${startConst} to the right: －${coeff} · x ＝ ${rhs - startConst}. Divide by －${coeff}: x ＝ ${xNeg}.`,
+      solutionDiagram: {
+        constant: startConst,
+        netCoeff: coeff,
+        netRhs: coeff * xNeg,
+        rootVal: xNeg,
+        rawHint: `－${coeff}x`,
+        ariaLabel: locale === 'el' ? `Λύση με αρνητική τιμή ${xNeg}` : `Solution with negative value ${xNeg}`,
+      },
+    };
+  },
+
+  // 4. Εξίσωση με παρένθεση & επιμεριστική ιδιότητα (Input) — ≥10 εκδοχές
+  (locale) => {
+    const mult = randInt(2, 5);
+    const x = randInt(2, 9);
+    const insideAdd = randInt(2, 7);
+    const extra = randInt(1, 8);
+    const total = mult * (x + insideAdd) + extra;
+
+    return {
+      type: 'input',
+      topic: locale === 'el' ? 'ΠΑΡΕΝΘΕΣΕΙΣ & ΕΠΙΛΥΣΗ' : 'PARENTHESES & SOLVING',
+      question:
+        locale === 'el'
+          ? `Λύσε την εξίσωση: <strong>${mult} · (x ＋ ${insideAdd}) ＋ ${extra} ＝ ${total}</strong>`
+          : `Solve: <strong>${mult} · (x ＋ ${insideAdd}) ＋ ${extra} ＝ ${total}</strong>`,
+      correctAnswer: String(x),
+      solution:
+        locale === 'el'
+          ? `Εφαρμόζουμε επιμεριστική: ${mult}x ＋ ${mult * insideAdd + extra} ＝ ${total} ➔ ${mult}x ＝ ${total - mult * insideAdd - extra} ➔ x ＝ ${x}.`
+          : `Expand parentheses: ${mult}x ＋ ${mult * insideAdd + extra} ＝ ${total} ➔ ${mult}x ＝ ${total - mult * insideAdd - extra} ➔ x ＝ ${x}.`,
+      solutionDiagram: {
+        constant: mult * insideAdd + extra,
+        netCoeff: mult,
+        netRhs: mult * x,
+        rootVal: x,
+        rawHint: `${mult}(x ＋ ${insideAdd})`,
+        ariaLabel: locale === 'el' ? `Εξίσωση με παρένθεση, x ＝ ${x}` : `Equation with parentheses, x ＝ ${x}`,
+      },
+    };
+  },
+
+  // 5. Ισοδυναμία εξισώσεων με κλάσμα ή πολλαπλασιασμό (MCQ) — ≥10 εκδοχές
+  (locale) => {
+    const x = randInt(3, 9);
+    const a = randInt(2, 6);
+    const b = randInt(2, 8);
+    const c = a * x - b;
+    const correct = `${a} · x ＝ ${c + b}`;
+    const wrong = [
+      `${a} · x ＝ ${c - b}`,
+      `x ＝ ${c + b}`,
+      `${a} · x ＋ ${b} ＝ ${c + b}`,
+    ];
+
     return {
       type: 'mcq',
-      topic: locale === 'el' ? 'ΟΡΙΣΜΟΣ ΙΣΟΔΥΝΑΜΙΑΣ' : 'DEFINITION OF EQUIVALENCE',
-      question: locale === 'el'
-        ? 'Πότε δύο εξισώσεις με τον ίδιο άγνωστο ονομάζονται <strong>ισοδύναμες</strong>;'
-        : 'When are two equations with the same variable called <strong>equivalent</strong>?',
-      options: locale === 'el'
-        ? makeUniqueOptions(elCorrect, [
-            'Όταν έχουν τους ίδιους συντελεστές',
-            'Όταν έχουν το ίδιο δεύτερο μέλος',
-            'Όταν έχουν τον ίδιο αριθμό όρων'
-          ])
-        : makeUniqueOptions(enCorrect, [
-            'When they have the same coefficients',
-            'When they have the same right-hand side',
-            'When they have the same number of terms'
-          ]),
-      correctAnswer: locale === 'el' ? elCorrect : enCorrect,
-      solution: locale === 'el'
-        ? 'Δύο εξισώσεις είναι ισοδύναμες αν και μόνο αν επαληθεύονται από τις ίδιες ακριβώς τιμές του αγνώστου.'
-        : 'Two equations are equivalent if and only if they are satisfied by the exact same values of the variable.',
+      topic: locale === 'el' ? 'ΙΣΟΔΥΝΑΜΕΣ ΜΟΡΦΕΣ' : 'EQUIVALENT FORMS',
+      question:
+        locale === 'el'
+          ? `Ποια εξίσωση είναι <strong>ισοδύναμη</strong> με την <strong>${a} · x － ${b} ＝ ${c}</strong> μετά από μεταφορά του －${b};`
+          : `Which equation is <strong>equivalent</strong> to <strong>${a} · x － ${b} ＝ ${c}</strong> after transposing －${b}?`,
+      options: makeUniqueOptions(correct, wrong),
+      correctAnswer: correct,
+      solution:
+        locale === 'el'
+          ? `Μεταφέροντας το －${b} στο δεξί μέλος γίνεται ＋${b}, άρα ${a} · x ＝ ${c} ＋ ${b} ＝ ${c + b}.`
+          : `Transposing －${b} to the right side yields ＋${b}, so ${a} · x ＝ ${c} ＋ ${b} ＝ ${c + b}.`,
+      solutionDiagram: {
+        constant: -b,
+        netCoeff: a,
+        netRhs: c + b,
+        rootVal: x,
+        rawHint: `${a}x － ${b}`,
+        ariaLabel: locale === 'el' ? `Ισοδύναμη εξίσωση ${correct}` : `Equivalent equation ${correct}`,
+      },
     };
   },
 
-  // 2. Μεταφορά όρου με αλλαγή προσήμου (MCQ)
+  // 6. Εξίσωση όπου ο άγνωστος βρίσκεται σε αρνητικό όρο στα δεξιά (Input) — ≥10 εκδοχές
   (locale) => {
+    const x = randInt(3, 10);
+    const cL = randInt(20, 45);
+    const diff = randInt(2, 9);
+    const k = randInt(2, 5);
+    const rhsConst = cL - k * x - diff;
+
+    return {
+      type: 'input',
+      topic: locale === 'el' ? 'ΜΕΤΑΦΟΡΑ ΑΓΝΩΣΤΟΥ' : 'TRANSPOSING UNKNOWN',
+      question:
+        locale === 'el'
+          ? `Λύσε την εξίσωση: <strong>${cL} ＝ ${rhsConst} ＋ ${k} · x ＋ ${diff}</strong>`
+          : `Solve: <strong>${cL} ＝ ${rhsConst} ＋ ${k} · x ＋ ${diff}</strong>`,
+      correctAnswer: String(x),
+      solution:
+        locale === 'el'
+          ? `Αναγάγουμε τους αριθμούς δεξιά: ${cL} ＝ ${rhsConst + diff} ＋ ${k} · x ➔ ${k} · x ＝ ${cL - rhsConst - diff} ➔ x ＝ ${x}.`
+          : `Combine constants on the right: ${cL} ＝ ${rhsConst + diff} ＋ ${k} · x ➔ ${k} · x ＝ ${cL - rhsConst - diff} ➔ x ＝ ${x}.`,
+      solutionDiagram: {
+        constant: rhsConst + diff,
+        netCoeff: k,
+        netRhs: k * x,
+        rootVal: x,
+        rawHint: `${k}x ＋ ${rhsConst + diff}`,
+        ariaLabel: locale === 'el' ? `Λύση εξίσωσης x ＝ ${x}` : `Equation solution x ＝ ${x}`,
+      },
+    };
+  },
+
+  // 7. Σύγκριση λύσεων δύο εξισώσεων (MCQ) — ≥10 εκδοχές
+  (locale) => {
+    const x1 = randInt(2, 7);
+    const x2 = x1 + randInt(1, 4);
+    const a1 = randInt(2, 5);
+    const b1 = randInt(1, 6);
+    const c1 = a1 * x1 + b1;
+    const a2 = randInt(2, 5);
+    const c2 = a2 * x2;
+
+    const correct =
+      locale === 'el'
+        ? `Όχι, η πρώτη έχει λύση x ＝ ${x1} και η δεύτερη x ＝ ${x2}`
+        : `No, the first has root x ＝ ${x1} and the second x ＝ ${x2}`;
+    const wrong =
+      locale === 'el'
+        ? [
+            `Ναι, και οι δύο έχουν λύση x ＝ ${x1}`,
+            `Ναι, γιατί ${c1} και ${c2} είναι άρτιοι`,
+            `Όχι, καμία δεν έχει λύση`,
+          ]
+        : [
+            `Yes, both have root x ＝ ${x1}`,
+            `Yes, because ${c1} and ${c2} are integers`,
+            `No, neither has a solution`,
+          ];
+
     return {
       type: 'mcq',
-      topic: locale === 'el' ? 'ΜΕΤΑΦΟΡΑ ΟΡΟΥ' : 'TRANSPOSING TERMS',
-      question: locale === 'el'
-        ? 'Ποια είναι η σωστή ισοδύναμη μορφή της εξίσωσης <strong>x ＋ 5 ＝ 12</strong> μετά τη μεταφορά του 5 στο 2ο μέλος;'
-        : 'What is the correct equivalent form of <strong>x ＋ 5 ＝ 12</strong> after moving 5 to the right-hand side?',
-      options: makeUniqueOptions('x ＝ 12 － 5', ['x ＝ 12 ＋ 5', 'x ＝ 5 － 12', 'x ＝ 12 · 5']),
-      correctAnswer: 'x ＝ 12 － 5',
-      solution: locale === 'el'
-        ? 'Όταν ένας όρος μεταφέρεται από το ένα μέλος στο άλλο, αλλάζει υποχρεωτικά το πρόσημό του: από ＋5 γίνεται －5.'
-        : 'When a term is moved to the opposite side, its sign must be inverted: from ＋5 it becomes －5.',
+      topic: locale === 'el' ? 'ΚΡΙΤΗΡΙΟ ΙΣΟΔΥΝΑΜΙΑΣ' : 'EQUIVALENCE CRITERION',
+      question:
+        locale === 'el'
+          ? `Είναι ισοδύναμες οι εξισώσεις <strong>${a1} · x ＋ ${b1} ＝ ${c1}</strong> και <strong>${a2} · x ＝ ${c2}</strong>;`
+          : `Are <strong>${a1} · x ＋ ${b1} ＝ ${c1}</strong> and <strong>${a2} · x ＝ ${c2}</strong> equivalent?`,
+      options: makeUniqueOptions(correct, wrong),
+      correctAnswer: correct,
+      solution:
+        locale === 'el'
+          ? `Η πρώτη δίνει x ＝ ${x1}, ενώ η δεύτερη δίνει x ＝ ${x2}. Επειδή δεν έχουν την ίδια λύση, δεν είναι ισοδύναμες.`
+          : `The first gives x ＝ ${x1}, while the second gives x ＝ ${x2}. Different roots mean they are not equivalent.`,
+      solutionDiagram: {
+        constant: b1,
+        netCoeff: a1,
+        netRhs: c1 - b1,
+        rootVal: x1,
+        rawHint: `${a1}x ＋ ${b1} ＝ ${c1}`,
+        ariaLabel: locale === 'el' ? `Έλεγχος λύσης x ＝ ${x1}` : `Root check x ＝ ${x1}`,
+      },
     };
   },
 
-  // 3. Επίλυση απλής εξίσωσης (Input)
+  // 8. Εξίσωση με κλάσμα στο 2ο μέλος (Input) — ≥10 εκδοχές
   (locale) => {
+    const den = randInt(2, 6);
+    const numRight = den * randInt(3, 9);
+    const addVal = randInt(2, 9);
+    const x = numRight / den + addVal;
+
     return {
       type: 'input',
-      topic: locale === 'el' ? 'ΕΠΙΛΥΣΗ ΜΕ ΔΙΑΙΡΕΣΗ' : 'SOLVING VIA DIVISION',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση <strong>3 · x ＝ 21</strong> και βρες την τιμή του <strong>x</strong>:'
-        : 'Solve the equation <strong>3 · x ＝ 21</strong> and find the value of <strong>x</strong>:',
-      correctAnswer: '7',
-      solution: locale === 'el'
-        ? `Διαιρούμε και τα δύο μέλη με τον συντελεστή 3: x ＝ ${renderFraction('21', '3')} ＝ 7.`
-        : `Divide both sides by the coefficient 3: x ＝ ${renderFraction('21', '3')} ＝ 7.`,
+      topic: locale === 'el' ? 'ΜΕΤΑΦΟΡΑ & ΚΛΑΣΜΑ' : 'TRANSPOSITION & FRACTION',
+      question:
+        locale === 'el'
+          ? `Λύσε: <strong>x － ${addVal} ＝ ${fracHtml(numRight, den)}</strong>`
+          : `Solve: <strong>x － ${addVal} ＝ ${fracHtml(numRight, den)}</strong>`,
+      correctAnswer: String(x),
+      solution:
+        locale === 'el'
+          ? `Μεταφέρουμε το －${addVal} δεξιά: x ＝ ${numRight / den} ＋ ${addVal} ＝ ${x}.`
+          : `Move －${addVal} to the right: x ＝ ${numRight / den} ＋ ${addVal} ＝ ${x}.`,
+      solutionDiagram: {
+        constant: -addVal,
+        netCoeff: 1,
+        netRhs: x,
+        rootVal: x,
+        rawHint: `x － ${addVal}`,
+        ariaLabel: locale === 'el' ? `Λύση εξίσωσης x ＝ ${x}` : `Solution x ＝ ${x}`,
+      },
     };
   },
 
-  // 4. Μεταφορά αρνητικού όρου (MCQ)
+  // 9. Πολλαπλασιασμός όλης της εξίσωσης για απαλοιφή κλάσματος (MCQ) — ≥10 εκδοχές
   (locale) => {
+    const den = randInt(3, 8);
+    const rhs = randInt(2, 9);
+    const correct = locale === 'el' ? `Με το ${den}` : `By ${den}`;
+    const wrong =
+      locale === 'el'
+        ? [`Με το ${rhs}`, `Με το ${den + rhs}`, `Με το 0`]
+        : [`By ${rhs}`, `By ${den + rhs}`, `By 0`];
+
     return {
       type: 'mcq',
-      topic: locale === 'el' ? 'ΜΕΤΑΦΟΡΑ ΟΡΟΥ' : 'TRANSPOSING TERMS',
-      question: locale === 'el'
-        ? 'Αν στην εξίσωση <strong>2 · x － 4 ＝ 10</strong> μεταφέρουμε το －4 στο δεύτερο μέλος, ποια ισοδύναμη εξίσωση προκύπτει;'
-        : 'If we move －4 to the right-hand side in <strong>2 · x － 4 ＝ 10</strong>, which equivalent equation is formed?',
-      options: makeUniqueOptions('2 · x ＝ 10 ＋ 4', ['2 · x ＝ 10 － 4', 'x ＝ 10 ＋ 4', '2 · x ＝ 4 － 10']),
-      correctAnswer: '2 · x ＝ 10 ＋ 4',
-      solution: locale === 'el'
-        ? 'Ο όρος －4 μεταφέρεται στο δεξί μέλος και αλλάζει πρόσημο σε ＋4: 2x ＝ 10 ＋ 4.'
-        : 'The term －4 is moved to the right side and changes sign to ＋4: 2x ＝ 10 ＋ 4.',
+      topic: locale === 'el' ? 'ΑΠΑΛΟΙΦΗ ΠΑΡΟΝΟΜΑΣΤΗ' : 'CLEARING DENOMINATOR',
+      question:
+        locale === 'el'
+          ? `Με ποιον αριθμό πολλαπλασιάζουμε και τα δύο μέλη της <strong>${fracHtml('x ＋ 2', den)} ＝ ${rhs}</strong> ώστε να απαλείψουμε τον παρονομαστή;`
+          : `By what number do we multiply both sides of <strong>${fracHtml('x ＋ 2', den)} ＝ ${rhs}</strong> to clear the denominator?`,
+      options: makeUniqueOptions(correct, wrong),
+      correctAnswer: correct,
+      solution:
+        locale === 'el'
+          ? `Πολλαπλασιάζουμε και τα δύο μέλη με τον παρονομαστή ${den}: x ＋ 2 ＝ ${den * rhs} ➔ x ＝ ${den * rhs - 2}.`
+          : `Multiply both sides by the denominator ${den}: x ＋ 2 ＝ ${den * rhs} ➔ x ＝ ${den * rhs - 2}.`,
+      solutionDiagram: {
+        constant: 2,
+        netCoeff: 1,
+        netRhs: den * rhs - 2,
+        rootVal: den * rhs - 2,
+        rawHint: `(x ＋ 2) ： ${den}`,
+        ariaLabel: locale === 'el' ? `Απαλοιφή παρονομαστή ${den}` : `Clearing denominator ${den}`,
+      },
     };
   },
 
-  // 5. Πλήρης επίλυση εξίσωσης a*x + b = c (Input)
+  // 10. Εξίσωση με δύο όρους x και αντίθετα πρόσημα (Input) — ≥10 εκδοχές
   (locale) => {
+    const x = randInt(2, 8);
+    const k1 = randInt(4, 8);
+    const k2 = randInt(2, 5);
+    const add1 = randInt(2, 9);
+    const rhs = (k1 - k2) * x + add1;
+
     return {
       type: 'input',
-      topic: locale === 'el' ? 'ΠΛΗΡΗΣ ΕΠΙΛΥΣΗ' : 'FULL EQUATION SOLVING',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>4 · x ＋ 3 ＝ 19</strong>'
-        : 'Solve the equation: <strong>4 · x ＋ 3 ＝ 19</strong>',
-      correctAnswer: '4',
-      solution: locale === 'el'
-        ? `1. Μεταφορά όρου: 4x ＝ 19 － 3 ➔ 4x ＝ 16.<br/>2. Διαίρεση με το 4: x ＝ ${renderFraction('16', '4')} ＝ 4.`
-        : `1. Transpose term: 4x ＝ 19 － 3 ➔ 4x ＝ 16.<br/>2. Divide by 4: x ＝ ${renderFraction('16', '4')} ＝ 4.`,
-    };
-  },
-
-  // 6. Εξίσωση με αρνητικό αποτέλεσμα (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΑΡΝΗΤΙΚΗ ΡΙΖΑ' : 'NEGATIVE ROOT',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>5 · x ＋ 20 ＝ 5</strong>'
-        : 'Solve the equation: <strong>5 · x ＋ 20 ＝ 5</strong>',
-      correctAnswer: '-3',
-      solution: locale === 'el'
-        ? `5x ＝ 5 － 20 ➔ 5x ＝ －15. Διαιρούμε με το 5: x ＝ ${renderFraction('15', '5', true)} ＝ －3.`
-        : `5x ＝ 5 － 20 ➔ 5x ＝ －15. Divide by 5: x ＝ ${renderFraction('15', '5', true)} ＝ －3.`,
-    };
-  },
-
-  // 7. Έλεγχος ισοδυναμίας δύο εξισώσεων (MCQ)
-  (locale) => {
-    const elCorrect = 'Ναι, διότι έχουν και οι δύο μοναδική λύση το x ＝ 4';
-    const enCorrect = 'Yes, because both share the unique solution x ＝ 4';
-    return {
-      type: 'mcq',
-      topic: locale === 'el' ? 'ΕΛΕΓΧΟΣ ΙΣΟΔΥΝΑΜΙΑΣ' : 'EQUIVALENCE CHECK',
-      question: locale === 'el'
-        ? 'Είναι οι εξισώσεις <strong>2 · x ＝ 8</strong> και <strong>3 · x － 2 ＝ 10</strong> ισοδύναμες;'
-        : 'Are the equations <strong>2 · x ＝ 8</strong> and <strong>3 · x － 2 ＝ 10</strong> equivalent?',
-      options: locale === 'el'
-        ? makeUniqueOptions(elCorrect, [
-            'Όχι, διότι έχουν διαφορετικούς συντελεστές',
-            'Όχι, διότι η μία έχει δύο όρους και η άλλη έναν',
-            'Ναι, διότι 8 ＋ 2 ＝ 10'
-          ])
-        : makeUniqueOptions(enCorrect, [
-            'No, because they have different coefficients',
-            'No, because one has two terms and the other has one',
-            'Yes, because 8 ＋ 2 ＝ 10'
-          ]),
-      correctAnswer: locale === 'el' ? elCorrect : enCorrect,
-      solution: locale === 'el'
-        ? `Η πρώτη δίνει x ＝ ${renderFraction('8', '2')} ＝ 4. Η δεύτερη δίνει 3x ＝ 12 ➔ x ＝ ${renderFraction('12', '3')} ＝ 4. Έχουν την ίδια λύση, άρα είναι ισοδύναμες.`
-        : `The first yields x ＝ ${renderFraction('8', '2')} ＝ 4. The second yields 3x ＝ 12 ➔ x ＝ ${renderFraction('12', '3')} ＝ 4. They share the same root, so they are equivalent.`,
-    };
-  },
-
-  // 8. Επίλυση με αρνητικό συντελεστή (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΑΡΝΗΤΙΚΟΣ ΣΥΝΤΕΛΕΣΤΗΣ' : 'NEGATIVE COEFFICIENT',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>－3 · x ＋ 2 ＝ 14</strong>'
-        : 'Solve the equation: <strong>－3 · x ＋ 2 ＝ 14</strong>',
-      correctAnswer: '-4',
-      solution: locale === 'el'
-        ? `－3x ＝ 14 － 2 ➔ －3x ＝ 12. Διαιρούμε με το －3: x ＝ ${renderFraction('12', '－3')} ＝ －4.`
-        : `－3x ＝ 14 － 2 ➔ －3x ＝ 12. Divide by －3: x ＝ ${renderFraction('12', '－3')} ＝ －4.`,
-    };
-  },
-
-  // 9. Πολλαπλασιασμός με τον ίδιο αριθμό (MCQ)
-  (locale) => {
-    return {
-      type: 'mcq',
-      topic: locale === 'el' ? 'ΚΑΝΟΝΕΣ ΙΣΟΤΗΤΑΣ' : 'PROPERTIES OF EQUALITY',
-      question: locale === 'el'
-        ? 'Αν στην εξίσωση <strong>x ＝ 6</strong> πολλαπλασιάσουμε και τα δύο μέλη με το 4, ποια ισοδύναμη εξίσωση προκύπτει;'
-        : 'If both sides of the equation <strong>x ＝ 6</strong> are multiplied by 4, what equivalent equation is obtained?',
-      options: makeUniqueOptions('4 · x ＝ 24', ['4 · x ＝ 6', 'x ＋ 4 ＝ 10', 'x ＝ 24']),
-      correctAnswer: '4 · x ＝ 24',
-      solution: locale === 'el'
-        ? 'Πολλαπλασιάζουμε και τα δύο μέλη με το 4: 4 · x ＝ 4 · 6 ＝ 24.'
-        : 'Multiply both sides by 4: 4 · x ＝ 4 · 6 ＝ 24.',
-    };
-  },
-
-  // 10. Επίλυση με άγνωστο και στα δύο μέλη (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΑΓΝΩΣΤΟΣ ΚΑΙ ΣΤΑ ΔΥΟ ΜΕΛΗ' : 'VARIABLE ON BOTH SIDES',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>5 · x ＝ 2 · x ＋ 12</strong>'
-        : 'Solve the equation: <strong>5 · x ＝ 2 · x ＋ 12</strong>',
-      correctAnswer: '4',
-      solution: locale === 'el'
-        ? `Μεταφέρουμε το 2x αριστερά: 5x － 2x ＝ 12 ➔ 3x ＝ 12. Διαιρούμε με το 3: x ＝ ${renderFraction('12', '3')} ＝ 4.`
-        : `Move 2x to the left: 5x － 2x ＝ 12 ➔ 3x ＝ 12. Divide by 3: x ＝ ${renderFraction('12', '3')} ＝ 4.`,
-    };
-  },
-
-  // 11. Διαίρεση με μηδέν (MCQ)
-  (locale) => {
-    const elCorrect = 'Όχι, η διαίρεση με το μηδέν δεν ορίζεται στα Μαθηματικά';
-    const enCorrect = 'No, division by zero is undefined in mathematics';
-    return {
-      type: 'mcq',
-      topic: locale === 'el' ? 'ΙΔΙΟΤΗΤΕΣ ΙΣΟΤΗΤΑΣ' : 'PROPERTIES OF EQUALITY',
-      question: locale === 'el'
-        ? 'Επιτρέπεται να διαιρέσουμε και τα δύο μέλη μιας εξίσωσης με το <strong>0</strong>;'
-        : 'Is it allowed to divide both sides of an equation by <strong>0</strong>?',
-      options: locale === 'el'
-        ? makeUniqueOptions(elCorrect, [
-            'Ναι, αρκεί να αλλάξουμε το πρόσημο',
-            'Ναι, πάντοτε δίνει αποτέλεσμα 0',
-            'Επιτρέπεται μόνο αν και το 2ο μέλος είναι 0'
-          ])
-        : makeUniqueOptions(enCorrect, [
-            'Yes, provided we reverse the signs',
-            'Yes, it always evaluates to 0',
-            'Only allowed if the right-hand side is also 0'
-          ]),
-      correctAnswer: locale === 'el' ? elCorrect : enCorrect,
-      solution: locale === 'el'
-        ? 'Στον κανόνα της ισοδυναμίας, ο αριθμός με τον οποίο διαιρούμε ή πολλαπλασιάζουμε πρέπει απαραίτητα να είναι διάφορος του μηδενός (γ ≠ 0).'
-        : 'Under equivalence transformation rules, any multiplier or divisor must be strictly non-zero (c ≠ 0).',
-    };
-  },
-
-  // 12. Επίλυση εξίσωσης με κλάσμα (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΕΠΙΛΥΣΗ ΜΕ ΠΟΛΛΑΠΛΑΣΙΑΣΜΟ' : 'SOLVING VIA MULTIPLICATION',
-      question: locale === 'el'
-        ? `Αν <strong>${renderFraction('x', '3')} ＝ 5</strong>, ποια είναι η τιμή του <strong>x</strong>;`
-        : `If <strong>${renderFraction('x', '3')} ＝ 5</strong>, what is the value of <strong>x</strong>?`,
-      correctAnswer: '15',
-      solution: locale === 'el'
-        ? 'Πολλαπλασιάζουμε και τα δύο μέλη με το 3: x ＝ 5 · 3 ＝ 15.'
-        : 'Multiply both sides by 3: x ＝ 5 · 3 ＝ 15.',
-    };
-  },
-
-  // 13. Ποια εξίσωση ΔΕΝ είναι ισοδύναμη (MCQ)
-  (locale) => {
-    return {
-      type: 'mcq',
-      topic: locale === 'el' ? 'ΕΛΕΓΧΟΣ ΙΣΟΔΥΝΑΜΙΑΣ' : 'EQUIVALENCE CHECK',
-      question: locale === 'el'
-        ? 'Ποια από τις παρακάτω εξισώσεις <strong>ΔΕΝ είναι ισοδύναμη</strong> με την <strong>x ＝ 5</strong>;'
-        : 'Which of the following equations is <strong>NOT equivalent</strong> to <strong>x ＝ 5</strong>?',
-      options: makeUniqueOptions('2 · x ＋ 1 ＝ 9', ['2 · x ＝ 10', 'x ＋ 3 ＝ 8', '3 · x － 1 ＝ 14']),
-      correctAnswer: '2 · x ＋ 1 ＝ 9',
-      solution: locale === 'el'
-        ? `Η εξίσωση 2x ＋ 1 ＝ 9 δίνει 2x ＝ 8 ➔ x ＝ ${renderFraction('8', '2')} ＝ 4 (όχι 5), άρα δεν είναι ισοδύναμη.`
-        : `The equation 2x ＋ 1 ＝ 9 gives 2x ＝ 8 ➔ x ＝ ${renderFraction('8', '2')} ＝ 4 (not 5), hence it is not equivalent.`,
-    };
-  },
-
-  // 14. Επίλυση: 6x - 7 = 2x + 9 (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΧΩΡΙΣΜΟΣ ΓΝΩΣΤΩΝ ΑΠΟ ΑΓΝΩΣΤΟΥΣ' : 'SEPARATING VARIABLES AND CONSTANTS',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>6 · x － 7 ＝ 2 · x ＋ 9</strong>'
-        : 'Solve the equation: <strong>6 · x － 7 ＝ 2 · x ＋ 9</strong>',
-      correctAnswer: '4',
-      solution: locale === 'el'
-        ? `Χωρίζουμε γνωστούς από αγνώστους: 6x － 2x ＝ 9 ＋ 7 ➔ 4x ＝ 16. Διαιρούμε με το 4: x ＝ ${renderFraction('16', '4')} ＝ 4.`
-        : `Group variables and constants: 6x － 2x ＝ 9 ＋ 7 ➔ 4x ＝ 16. Divide by 4: x ＝ ${renderFraction('16', '4')} ＝ 4.`,
-    };
-  },
-
-  // 15. Εύρεση ρίζας 0 (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΜΗΔΕΝΙΚΗ ΡΙΖΑ' : 'ZERO ROOT',
-      question: locale === 'el'
-        ? 'Ποια είναι η λύση της εξίσωσης <strong>7 · x ＋ 5 ＝ 5</strong>;'
-        : 'What is the solution to the equation <strong>7 · x ＋ 5 ＝ 5</strong>?',
-      correctAnswer: '0',
-      solution: locale === 'el'
-        ? `7x ＝ 5 － 5 ➔ 7x ＝ 0. Διαιρούμε με το 7: x ＝ ${renderFraction('0', '7')} ＝ 0.`
-        : `7x ＝ 5 － 5 ➔ 7x ＝ 0. Divide by 7: x ＝ ${renderFraction('0', '7')} ＝ 0.`,
-    };
-  },
-
-  // 16. Πράξη απαλοιφής παρονομαστή (MCQ)
-  (locale) => {
-    const elCorrect = 'Με το 4';
-    const enCorrect = 'By 4';
-    return {
-      type: 'mcq',
-      topic: locale === 'el' ? 'ΑΠΑΛΟΙΦΗ ΠΑΡΟΝΟΜΑΣΤΗ' : 'CLEARING FRACTION DENOMINATORS',
-      question: locale === 'el'
-        ? `Για να λύσουμε την εξίσωση <strong>${renderFraction('x', '4')} ＝ 3</strong>, με ποιον αριθμό πολλαπλασιάζουμε και τα δύο μέλη;`
-        : `To solve <strong>${renderFraction('x', '4')} ＝ 3</strong>, by what number do we multiply both sides?`,
-      options: locale === 'el'
-        ? makeUniqueOptions(elCorrect, ['Με το 3', 'Με το 12', 'Με το 1'])
-        : makeUniqueOptions(enCorrect, ['By 3', 'By 12', 'By 1']),
-      correctAnswer: locale === 'el' ? elCorrect : enCorrect,
-      solution: locale === 'el'
-        ? `Πολλαπλασιάζουμε με τον παρονομαστή 4 για να απλοποιηθεί το κλάσμα: 4 · ${renderFraction('x', '4')} ＝ 4 · 3 ➔ x ＝ 12.`
-        : `Multiply by the denominator 4 to eliminate the fraction: 4 · ${renderFraction('x', '4')} ＝ 4 · 3 ➔ x ＝ 12.`,
-    };
-  },
-
-  // 17. Επίλυση: 8x - 14 = 10 (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΕΠΙΛΥΣΗ ΕΞΙΣΩΣΗΣ' : 'EQUATION SOLVING',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>8 · x － 14 ＝ 10</strong>'
-        : 'Solve the equation: <strong>8 · x － 14 ＝ 10</strong>',
-      correctAnswer: '3',
-      solution: locale === 'el'
-        ? `8x ＝ 10 ＋ 14 ➔ 8x ＝ 24. Διαιρούμε με το 8: x ＝ ${renderFraction('24', '8')} ＝ 3.`
-        : `8x ＝ 10 ＋ 14 ➔ 8x ＝ 24. Divide by 8: x ＝ ${renderFraction('24', '8')} ＝ 3.`,
-    };
-  },
-
-  // 18. Σωστή διατύπωση κανόνα προσήμων (MCQ)
-  (locale) => {
-    const elCorrect = 'Αλλάζει υποχρεωτικά το πρόσημό του (από ＋ σε － ή από － σε ＋)';
-    const enCorrect = 'Its sign is inverted (from ＋ to － or from － to ＋)';
-    return {
-      type: 'mcq',
-      topic: locale === 'el' ? 'ΚΑΝΟΝΑΣ ΜΕΤΑΦΟΡΑΣ' : 'TRANSPOSITION RULE',
-      question: locale === 'el'
-        ? 'Όταν ένας όρος αλλάζει μέλος σε μια εξίσωση:'
-        : 'When a term is transposed to the other side of an equation:',
-      options: locale === 'el'
-        ? makeUniqueOptions(elCorrect, [
-            'Διατηρεί πάντα το αρχικό του πρόσημο',
-            'Γίνεται υποχρεωτικά θετικός αριθμός',
-            'Αντιστρέφεται σε κλάσμα'
-          ])
-        : makeUniqueOptions(enCorrect, [
-            'It always retains its original sign',
-            'It necessarily becomes a positive number',
-            'It turns into its reciprocal fraction'
-          ]),
-      correctAnswer: locale === 'el' ? elCorrect : enCorrect,
-      solution: locale === 'el'
-        ? 'Βάσει των ιδιοτήτων της ισότητας, η μεταφορά όρου ισοδυναμεί με πρόσθεση ή αφαίρεση του ίδιου όρου και στα δύο μέλη, άρα αλλάζει πρόσημο.'
-        : 'Based on the properties of equality, transposing a term is equivalent to adding or subtracting that quantity on both sides, thus reversing its sign.',
-    };
-  },
-
-  // 19. Επίλυση με αναγωγή ομοίων στο 1ο μέλος (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΑΝΑΓΩΓΗ ΚΑΙ ΕΠΙΛΥΣΗ' : 'COLLECTING LIKE TERMS',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>3 · x ＋ 2 · x － 5 ＝ 20</strong>'
-        : 'Solve the equation: <strong>3 · x ＋ 2 · x － 5 ＝ 20</strong>',
-      correctAnswer: '5',
-      solution: locale === 'el'
-        ? `Κάνουμε αναγωγή ομοίων όρων: 5x － 5 ＝ 20 ➔ 5x ＝ 25. Διαιρούμε με το 5: x ＝ ${renderFraction('25', '5')} ＝ 5.`
-        : `Collect like terms: 5x － 5 ＝ 20 ➔ 5x ＝ 25. Divide by 5: x ＝ ${renderFraction('25', '5')} ＝ 5.`,
-    };
-  },
-
-  // 20. Επίλυση: -x + 4 = -3 (Input)
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΕΠΙΛΥΣΗ ΜΕ ΠΡΟΣΗΜΑ' : 'SIGNS IN EQUATIONS',
-      question: locale === 'el'
-        ? 'Λύσε την εξίσωση: <strong>－x ＋ 4 ＝ －3</strong>'
-        : 'Solve the equation: <strong>－x ＋ 4 ＝ －3</strong>',
-      correctAnswer: '7',
-      solution: locale === 'el'
-        ? `－x ＝ －3 － 4 ➔ －x ＝ －7. Διαιρούμε με το －1: x ＝ ${renderFraction('－7', '－1')} ＝ 7.`
-        : `－x ＝ －3 － 4 ➔ －x ＝ －7. Divide by －1: x ＝ ${renderFraction('－7', '－1')} ＝ 7.`,
+      topic: locale === 'el' ? 'ΑΝΑΓΩΓΗ & ΜΕΤΑΦΟΡΑ' : 'COLLECTING & TRANSPOSING',
+      question:
+        locale === 'el'
+          ? `Λύσε: <strong>${k1} · x ＋ ${add1} － ${k2} · x ＝ ${rhs}</strong>`
+          : `Solve: <strong>${k1} · x ＋ ${add1} － ${k2} · x ＝ ${rhs}</strong>`,
+      correctAnswer: String(x),
+      solution:
+        locale === 'el'
+          ? `Αναγάγουμε τους όρους με x: ${k1 - k2} · x ＋ ${add1} ＝ ${rhs} ➔ ${k1 - k2} · x ＝ ${rhs - add1} ➔ x ＝ ${x}.`
+          : `Combine x terms: ${k1 - k2} · x ＋ ${add1} ＝ ${rhs} ➔ ${k1 - k2} · x ＝ ${rhs - add1} ➔ x ＝ ${x}.`,
+      solutionDiagram: {
+        constant: add1,
+        netCoeff: k1 - k2,
+        netRhs: rhs - add1,
+        rootVal: x,
+        rawHint: `${k1 - k2}x ＋ ${add1}`,
+        ariaLabel: locale === 'el' ? `Λύση εξίσωσης x ＝ ${x}` : `Equation solution x ＝ ${x}`,
+      },
     };
   },
 ];
 
 // ========================================================
-// ΔΕΞΑΜΕΝΗ 2: 20 ΡΕΑΛΙΣΤΙΚΑ ΠΡΟΒΛΗΜΑΤΑ (el / en)
+// ΔΕΞΑΜΕΝΗ 2: 2 ΣΥΝΘΕΤΑ ΠΡΟΒΛΗΜΑΤΑ (≥10 ΕΚΔΟΣΕΙΣ ΜΕ ΤΥΧΑΙΑ ΝΟΥΜΕΡΑ)
 // ========================================================
 const WORD_PROBLEM_GENERATORS = [
-  // 1. Αγορά ρούχων
+  // Πρόβλημα 1: Σύγκριση δύο επιλογών / χρεώσεων (≥10 εκδοχές)
   (locale) => {
+    const rateA = randInt(4, 8);
+    const baseB = randInt(12, 28);
+    const rateB = randInt(2, rateA - 1);
+    const hours = randInt(5, 12);
+    const targetDiff = rateA * hours - (baseB + rateB * hours);
+
     return {
       type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΑΓΟΡΕΣ' : 'PROBLEMS: PURCHASES',
-      question: locale === 'el'
-        ? 'Ο Νίκος αγόρασε 3 όμοια μπλουζάκια και ένα καπέλο που κόστιζε 8 €. Πλήρωσε συνολικά 50 €. Πόσα ευρώ κόστισε το κάθε μπλουζάκι;'
-        : 'Nikos bought 3 identical shirts and a cap costing 8 €. He paid 50 € in total. How much did each shirt cost in euros?',
-      correctAnswer: '14',
-      solution: locale === 'el'
-        ? `Έστω x η τιμή για κάθε μπλουζάκι. Εξίσωση: 3x ＋ 8 ＝ 50 ➔ 3x ＝ 42. Διαιρούμε με το 3: x ＝ ${renderFraction('42', '3')} ＝ 14 €.`
-        : `Let x be the shirt price. Equation: 3x ＋ 8 ＝ 50 ➔ 3x ＝ 42. Divide by 3: x ＝ ${renderFraction('42', '3')} ＝ 14 €.`,
+      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑ: ΣΥΓΚΡΙΣΗ ΧΡΕΩΣΕΩΝ' : 'PROBLEM: RATE COMPARISON',
+      question:
+        locale === 'el'
+          ? `Το πρόγραμμα Α χρεώνει <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${rateA} €</span> ανά ώρα, ενώ το πρόγραμμα Β χρεώνει πάγιο <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${baseB} €</span> συν <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${rateB} €</span> ανά ώρα. Σε πόσες ώρες x το πρόγραμμα Α θα κοστίζει ακριβώς <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${targetDiff} €</span> περισσότερο από το Β;`
+          : `Plan A charges <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${rateA} €</span> per hour, while Plan B charges a <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${baseB} €</span> base fee plus <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${rateB} €</span> per hour. For how many hours x will Plan A cost <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${targetDiff} €</span> more than Plan B?`,
+      correctAnswer: String(hours),
+      solution:
+        locale === 'el'
+          ? `${rateA}x － (${baseB} ＋ ${rateB}x) ＝ ${targetDiff} ➔ ${rateA - rateB}x ＝ ${baseB + targetDiff} ➔ x ＝ ${hours} ώρες.`
+          : `${rateA}x － (${baseB} ＋ ${rateB}x) ＝ ${targetDiff} ➔ ${rateA - rateB}x ＝ ${baseB + targetDiff} ➔ x ＝ ${hours} hours.`,
+      solutionDiagram: {
+        constant: -baseB,
+        netCoeff: rateA - rateB,
+        netRhs: baseB + targetDiff,
+        rootVal: hours,
+        rawHint: `${rateA - rateB}x － ${baseB} ＝ ${targetDiff}`,
+        ariaLabel: locale === 'el' ? `Σύγκριση χρεώσεων, x ＝ ${hours}` : `Rate comparison, x ＝ ${hours}`,
+      },
     };
   },
 
-  // 2. Περίμετρος ισοσκελούς τριγώνου
+  // Πρόβλημα 2: Περίμετρος & σχέση πλευρών σε σχήμα (≥10 εκδοχές)
   (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΓΕΩΜΕΤΡΙΑ' : 'PROBLEMS: GEOMETRY',
-      question: locale === 'el'
-        ? 'Ένα ισοσκελές τρίγωνο έχει βάση 10 cm και περίμετρο 36 cm. Πόσα εκατοστά είναι το μήκος καθεμιάς από τις δύο ίσες πλευρές του;'
-        : 'An isosceles triangle has a base of 10 cm and a perimeter of 36 cm. What is the length of each of its two equal sides in cm?',
-      correctAnswer: '13',
-      solution: locale === 'el'
-        ? `Έστω x το μήκος καθεμιάς από τις ίσες πλευρές. Εξίσωση: 2x ＋ 10 ＝ 36 ➔ 2x ＝ 26. Διαιρούμε με το 2: x ＝ ${renderFraction('26', '2')} ＝ 13 cm.`
-        : `Let x be the length of each equal side. Equation: 2x ＋ 10 ＝ 36 ➔ 2x ＝ 26. Divide by 2: x ＝ ${renderFraction('26', '2')} ＝ 13 cm.`,
-    };
-  },
+    const width = randInt(4, 12);
+    const extraLength = randInt(3, 10);
+    const length = width + extraLength;
+    const perimeter = 2 * (width + length);
 
-  // 3. Ενοικίαση ποδηλάτων
-  (locale) => {
     return {
       type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΜΕΤΑΚΙΝΗΣΗ' : 'PROBLEMS: TRANSPORTATION',
-      question: locale === 'el'
-        ? 'Η ενοικίαση ποδηλάτου κοστίζει 4 € πάγια ασφάλεια συν 3 € για κάθε ώρα χρήσης. Ένας τουρίστας πλήρωσε συνολικά 22 €. Πόσες ώρες κράτησε το ποδήλατο;'
-        : 'Bicycle rental costs a fixed insurance fee of 4 € plus 3 € per hour of usage. A tourist paid 22 € in total. For how many hours was the bicycle rented?',
-      correctAnswer: '6',
-      solution: locale === 'el'
-        ? `Έστω x οι ώρες. Εξίσωση: 3x ＋ 4 ＝ 22 ➔ 3x ＝ 18. Διαιρούμε με το 3: x ＝ ${renderFraction('18', '3')} ＝ 6 ώρες.`
-        : `Let x be the hours. Equation: 3x ＋ 4 ＝ 22 ➔ 3x ＝ 18. Divide by 3: x ＝ ${renderFraction('18', '3')} ＝ 6 hours.`,
-    };
-  },
-
-  // 4. Ηλικία πατέρα και γιου
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΗΛΙΚΙΕΣ' : 'PROBLEMS: AGES',
-      question: locale === 'el'
-        ? 'Ένας πατέρας είναι 28 χρόνια μεγαλύτερος από τον γιο του. Αν το άθροισμα των ηλικιών τους είναι 44 χρόνια, ποια είναι η ηλικία του γιου;'
-        : 'A father is 28 years older than his son. If the sum of their ages is 44 years, what is the age of the son?',
-      correctAnswer: '8',
-      solution: locale === 'el'
-        ? `Έστω x η ηλικία του γιου. Ο πατέρας είναι x ＋ 28. Εξίσωση: x ＋ (x ＋ 28) ＝ 44 ➔ 2x ＋ 28 ＝ 44 ➔ 2x ＝ 16. Διαιρούμε με το 2: x ＝ ${renderFraction('16', '2')} ＝ 8 ετών.`
-        : `Let x be the son\'s age. The father is x ＋ 28. Equation: x ＋ (x ＋ 28) ＝ 44 ➔ 2x ＋ 28 ＝ 44 ➔ 2x ＝ 16. Divide by 2: x ＝ ${renderFraction('16', '2')} ＝ 8 years.`,
-    };
-  },
-
-  // 5. Αποταμίευση για τάμπλετ
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΟΙΚΟΝΟΜΙΚΑ' : 'PROBLEMS: SAVINGS',
-      question: locale === 'el'
-        ? 'Η Μαρία θέλει να αγοράσει ένα τάμπλετ αξίας 150 €. Έχει ήδη 30 € και αποταμιεύει 12 € κάθε εβδομάδα. Σε πόσες εβδομάδες θα συγκεντρώσει το απαιτούμενο ποσό;'
-        : 'Maria wants to buy a tablet worth 150 €. She already has 30 € and saves 12 € per week. In how many weeks will she reach her goal?',
-      correctAnswer: '10',
-      solution: locale === 'el'
-        ? `Έστω x οι εβδομάδες. Εξίσωση: 12x ＋ 30 ＝ 150 ➔ 12x ＝ 120. Διαιρούμε με το 12: x ＝ ${renderFraction('120', '12')} ＝ 10 εβδομάδες.`
-        : `Let x be the weeks. Equation: 12x ＋ 30 ＝ 150 ➔ 12x ＝ 120. Divide by 12: x ＝ ${renderFraction('120', '12')} ＝ 10 weeks.`,
-    };
-  },
-
-  // 6. Κόστος εκτύπωσης φυλλαδίων
-  (locale) => {
-    const rate = locale === 'el' ? '0,10' : '0.10';
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΕΚΤΥΠΩΣΕΙΣ' : 'PROBLEMS: PRINTING',
-      question: locale === 'el'
-        ? `Ένα τυπογραφείο χρεώνει 15 € πάγια έξοδα σχεδίασης συν ${rate} € για κάθε φυλλάδιο. Αν ο λογαριασμός ήταν 45 €, πόσα φυλλάδια τυπώθηκαν;`
-        : `A print shop charges a 15 € fixed setup fee plus ${rate} € per leaflet. If the final bill was 45 €, how many leaflets were printed?`,
-      correctAnswer: '300',
-      solution: locale === 'el'
-        ? `Έστω x τα φυλλάδια. Εξίσωση: 0,10x ＋ 15 ＝ 45 ➔ 0,10x ＝ 30. Διαιρούμε με το 0,10: x ＝ ${renderFraction('30', '0,10')} ＝ 300 φυλλάδια.`
-        : `Let x be the leaflets. Equation: 0.10x ＋ 15 ＝ 45 ➔ 0.10x ＝ 30. Divide by 0.10: x ＝ ${renderFraction('30', '0.10')} ＝ 300 leaflets.`,
-    };
-  },
-
-  // 7. Πρόβλημα διαδοχικών αριθμών
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΑΡΙΘΜΟΙ' : 'PROBLEMS: NUMBERS',
-      question: locale === 'el'
-        ? 'Το άθροισμα δύο διαδοχικών ακεραίων αριθμών είναι 45. Ποιος είναι ο μικρότερος από τους δύο αριθμούς;'
-        : 'The sum of two consecutive integers is 45. What is the smaller integer?',
-      correctAnswer: '22',
-      solution: locale === 'el'
-        ? `Έστω x ο μικρότερος και x ＋ 1 ο επόμενος. Εξίσωση: x ＋ (x ＋ 1) ＝ 45 ➔ 2x ＋ 1 ＝ 45 ➔ 2x ＝ 44. Διαιρούμε με το 2: x ＝ ${renderFraction('44', '2')} ＝ 22.`
-        : `Let x be the smaller and x ＋ 1 the next integer. Equation: x ＋ (x ＋ 1) ＝ 45 ➔ 2x ＋ 1 ＝ 45 ➔ 2x ＝ 44. Divide by 2: x ＝ ${renderFraction('44', '2')} ＝ 22.`,
-    };
-  },
-
-  // 8. Πλήρωση κιβωτίων με μήλα
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΣΥΣΚΕΥΑΣΙΑ' : 'PROBLEMS: PACKAGING',
-      question: locale === 'el'
-        ? 'Ένας παραγωγός έχει 85 κιλά μήλα. Κράτησε 5 κιλά για την οικογένειά του και τα υπόλοιπα τα μοίρασε εξίσου σε 8 ίδια τελάρα. Πόσα κιλά μήλα περιέχει κάθε τελάρο;'
-        : 'A farmer picked 85 kg of apples. He set aside 5 kg for his family and divided the rest equally into 8 crates. How many kg of apples are in each crate?',
-      correctAnswer: '10',
-      solution: locale === 'el'
-        ? `Έστω x τα κιλά ανά τελάρο. Εξίσωση: 8x ＋ 5 ＝ 85 ➔ 8x ＝ 80. Διαιρούμε με το 8: x ＝ ${renderFraction('80', '8')} ＝ 10 kg.`
-        : `Let x be the kg per crate. Equation: 8x ＋ 5 ＝ 85 ➔ 8x ＝ 80. Divide by 8: x ＝ ${renderFraction('80', '8')} ＝ 10 kg.`,
-    };
-  },
-
-  // 9. Περίμετρος ορθογωνίου με σχέση πλευρών
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΓΕΩΜΕΤΡΙΑ' : 'PROBLEMS: GEOMETRY',
-      question: locale === 'el'
-        ? 'Σε ένα ορθογώνιο το μήκος είναι διπλάσιο από το πλάτος. Αν η περίμετρος του ορθογωνίου είναι 48 μέτρα, ποιο είναι το πλάτος του σε μέτρα;'
-        : 'In a rectangle, the length is double the width. If the perimeter is 48 meters, what is the width in meters?',
-      correctAnswer: '8',
-      solution: locale === 'el'
-        ? `Έστω x το πλάτος, άρα το μήκος είναι 2x. Περίμετρος: 2 · (x ＋ 2x) ＝ 48 ➔ 2 · 3x ＝ 48 ➔ 6x ＝ 48. Διαιρούμε με το 6: x ＝ ${renderFraction('48', '6')} ＝ 8 m.`
-        : `Let x be the width, so length is 2x. Perimeter: 2 · (x ＋ 2x) ＝ 48 ➔ 2 · 3x ＝ 48 ➔ 6x ＝ 48. Divide by 6: x ＝ ${renderFraction('48', '6')} ＝ 8 m.`,
-    };
-  },
-
-  // 10. Ταξί με απόσταση
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΜΕΤΑΦΟΡΕΣ' : 'PROBLEMS: TRANSPORTATION',
-      question: locale === 'el'
-        ? 'Ένα ταξί χρεώνει 3 € σημαία και 2 € για κάθε χιλιόμετρο διαδρομής. Αν ένας επιβάτης πλήρωσε 27 €, πόσα χιλιόμετρα ήταν η διαδρομή;'
-        : 'A taxi charges a 3 € base fare plus 2 € per kilometer. If a passenger paid 27 €, how long was the ride in kilometers?',
-      correctAnswer: '12',
-      solution: locale === 'el'
-        ? `Έστω x τα χιλιόμετρα. Εξίσωση: 2x ＋ 3 ＝ 27 ➔ 2x ＝ 24. Διαιρούμε με το 2: x ＝ ${renderFraction('24', '2')} ＝ 12 km.`
-        : `Let x be the distance in km. Equation: 2x ＋ 3 ＝ 27 ➔ 2x ＝ 24. Divide by 2: x ＝ ${renderFraction('24', '2')} ＝ 12 km.`,
-    };
-  },
-
-  // 11. Κατανάλωση κεριού
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΜΕΤΡΗΣΕΙΣ' : 'PROBLEMS: MEASUREMENTS',
-      question: locale === 'el'
-        ? 'Ένα κερί έχει αρχικό ύψος 25 cm και κάθε ώρα που καίει μειώνεται κατά 2 cm. Μετά από πόσες ώρες το ύψος του θα είναι 11 cm;'
-        : 'A candle has an initial height of 25 cm and shortens by 2 cm each hour it burns. After how many hours will its height reach 11 cm?',
-      correctAnswer: '7',
-      solution: locale === 'el'
-        ? `Έστω x οι ώρες. Εξίσωση: 25 － 2x ＝ 11 ➔ －2x ＝ 11 － 25 ➔ －2x ＝ －14. Διαιρούμε με το －2: x ＝ ${renderFraction('－14', '－2')} ＝ 7 ώρες.`
-        : `Let x be the hours. Equation: 25 － 2x ＝ 11 ➔ －2x ＝ 11 － 25 ➔ －2x ＝ －14. Divide by －2: x ＝ ${renderFraction('－14', '－2')} ＝ 7 hours.`,
-    };
-  },
-
-  // 12. Αμοιβή τεχνικού
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΥΠΗΡΕΣΙΕΣ' : 'PROBLEMS: SERVICES',
-      question: locale === 'el'
-        ? 'Ένας ηλεκτρολόγος χρεώνει 25 € για την επίσκεψη και 16 € για κάθε ώρα εργασίας. Αν η συνολική αμοιβή του ήταν 89 €, πόσες ώρες εργάστηκε;'
-        : 'An electrician charges 25 € for a visit plus 16 € for each hour of work. If the total bill was 89 €, how many hours did he work?',
-      correctAnswer: '4',
-      solution: locale === 'el'
-        ? `Έστω x οι ώρες. Εξίσωση: 16x ＋ 25 ＝ 89 ➔ 16x ＝ 64. Διαιρούμε με το 16: x ＝ ${renderFraction('64', '16')} ＝ 4 ώρες.`
-        : `Let x be the hours. Equation: 16x ＋ 25 ＝ 89 ➔ 16x ＝ 64. Divide by 16: x ＝ ${renderFraction('64', '16')} ＝ 4 hours.`,
-    };
-  },
-
-  // 13. Πρόβλημα με εισιτήρια συναυλίας
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΕΙΣΙΤΗΡΙΑ' : 'PROBLEMS: TICKETS',
-      question: locale === 'el'
-        ? 'Μια παρέα αγόρασε 5 εισιτήρια για συναυλία και πλήρωσε επιπλέον 4 € συνολικά έξοδα κράτησης. Αν το συνολικό ποσό ήταν 79 €, πόσο κόστιζε το κάθε εισιτήριο;'
-        : 'A group of friends purchased 5 concert tickets and paid an additional 4 € booking fee in total. If the final amount was 79 €, how much did each ticket cost?',
-      correctAnswer: '15',
-      solution: locale === 'el'
-        ? `Έστω x η τιμή του εισιτηρίου. Εξίσωση: 5x ＋ 4 ＝ 79 ➔ 5x ＝ 75. Διαιρούμε με το 5: x ＝ ${renderFraction('75', '5')} ＝ 15 €.`
-        : `Let x be the ticket price. Equation: 5x ＋ 4 ＝ 79 ➔ 5x ＝ 75. Divide by 5: x ＝ ${renderFraction('75', '5')} ＝ 15 €.`,
-    };
-  },
-
-  // 14. Μοίρασμα καραμελών
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΚΑΤΑΜΕΡΙΣΜΟΣ' : 'PROBLEMS: DISTRIBUTION',
-      question: locale === 'el'
-        ? 'Η δασκάλα μοίρασε 48 καραμέλες σε ίσα σακουλάκια των 6 καραμελών. Πόσα σακουλάκια έφτιαξε;'
-        : 'A teacher distributed 48 candies into bags containing 6 candies each. How many bags did she prepare?',
-      correctAnswer: '8',
-      solution: locale === 'el'
-        ? `Έστω x τα σακουλάκια. Εξίσωση: 6x ＝ 48. Διαιρούμε με το 6: x ＝ ${renderFraction('48', '6')} ＝ 8 σακουλάκια.`
-        : `Let x be the number of bags. Equation: 6x ＝ 48. Divide by 6: x ＝ ${renderFraction('48', '6')} ＝ 8 bags.`,
-    };
-  },
-
-  // 15. Φόρτιση μπαταρίας
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΤΕΧΝΟΛΟΓΙΑ' : 'PROBLEMS: TECHNOLOGY',
-      question: locale === 'el'
-        ? 'Ένα κινητό έχει στάθμη μπαταρίας 12% και φορτίζει κατά 4% κάθε λεπτό. Σε πόσα λεπτά η μπαταρία θα φτάσει στο 60%;'
-        : 'A phone battery is at 12% and charges by 4% every minute. In how many minutes will the battery level reach 60%?',
-      correctAnswer: '12',
-      solution: locale === 'el'
-        ? `Έστω x τα λεπτά. Εξίσωση: 4x ＋ 12 ＝ 60 ➔ 4x ＝ 48. Διαιρούμε με το 4: x ＝ ${renderFraction('48', '4')} ＝ 12 λεπτά.`
-        : `Let x be the minutes. Equation: 4x ＋ 12 ＝ 60 ➔ 4x ＝ 48. Divide by 4: x ＝ ${renderFraction('48', '4')} ＝ 12 minutes.`,
-    };
-  },
-
-  // 16. Γραφική ύλη
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΑΓΟΡΕΣ' : 'PROBLEMS: PURCHASES',
-      question: locale === 'el'
-        ? 'Ο Γιώργος αγόρασε 4 ίδια στυλό και πλήρωσε με χαρτονόμισμα των 10 €. Πήρε ρέστα 2 €. Πόσα ευρώ κόστισε το κάθε στυλό;'
-        : 'George bought 4 identical pens, paid with a 10 € bill, and received 2 € in change. How much did each pen cost in euros?',
-      correctAnswer: '2',
-      solution: locale === 'el'
-        ? `Τα στυλό κόστισαν 10 － 2 ＝ 8 €. Εξίσωση: 4x ＝ 8. Διαιρούμε με το 4: x ＝ ${renderFraction('8', '4')} ＝ 2 €.`
-        : `The pens cost 10 － 2 ＝ 8 €. Equation: 4x ＝ 8. Divide by 4: x ＝ ${renderFraction('8', '4')} ＝ 2 €.`,
-    };
-  },
-
-  // 17. Εμβαδόν ορθογωνίου με σταθερό πλάτος
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΓΕΩΜΕΤΡΙΑ' : 'PROBLEMS: GEOMETRY',
-      question: locale === 'el'
-        ? 'Ένα ορθογώνιο δωμάτιο έχει πλάτος 4 μέτρα και συνολικό εμβαδόν 28 τ.μ. Πόσα μέτρα είναι το μήκος του δωματίου;'
-        : 'A rectangular room has a width of 4 meters and a total area of 28 sq. meters. What is the length of the room in meters?',
-      correctAnswer: '7',
-      solution: locale === 'el'
-        ? `Έστω x το μήκος. Εμβαδόν: 4 · x ＝ 28. Διαιρούμε με το 4: x ＝ ${renderFraction('28', '4')} ＝ 7 m.`
-        : `Let x be the length. Area: 4 · x ＝ 28. Divide by 4: x ＝ ${renderFraction('28', '4')} ＝ 7 m.`,
-    };
-  },
-
-  // 18. Σχολικά βιβλία
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΒΙΒΛΙΑ' : 'PROBLEMS: BOOKS',
-      question: locale === 'el'
-        ? 'Ένα σχολείο αγόρασε 7 όμοια επιστημονικά βιβλία. Μαζί με έξοδα αποστολής 5 €, ο συνολικός λογαριασμός ήταν 96 €. Πόσο κόστιζε το κάθε βιβλίο;'
-        : 'A school ordered 7 identical science books. Together with a 5 € shipping fee, the total was 96 €. How much did each book cost?',
-      correctAnswer: '13',
-      solution: locale === 'el'
-        ? `Έστω x η τιμή του βιβλίου. Εξίσωση: 7x ＋ 5 ＝ 96 ➔ 7x ＝ 91. Διαιρούμε με το 7: x ＝ ${renderFraction('91', '7')} ＝ 13 €.`
-        : `Let x be the price per book. Equation: 7x ＋ 5 ＝ 96 ➔ 7x ＝ 91. Divide by 7: x ＝ ${renderFraction('91', '7')} ＝ 13 €.`,
-    };
-  },
-
-  // 19. Άθροισμα τριπλάσιου
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΑΡΙΘΜΟΙ' : 'PROBLEMS: NUMBERS',
-      question: locale === 'el'
-        ? 'Αν σε έναν αριθμό προσθέσουμε το τριπλάσιό του, το αποτέλεσμα ισούται με 36. Ποιος είναι αυτός ο αριθμός;'
-        : 'If triple a number is added to the number itself, the result is 36. What is the number?',
-      correctAnswer: '9',
-      solution: locale === 'el'
-        ? `Έστω x ο αριθμός. Εξίσωση: x ＋ 3x ＝ 36 ➔ 4x ＝ 36. Διαιρούμε με το 4: x ＝ ${renderFraction('36', '4')} ＝ 9.`
-        : `Let x be the number. Equation: x ＋ 3x ＝ 36 ➔ 4x ＝ 36. Divide by 4: x ＝ ${renderFraction('36', '4')} ＝ 9.`,
-    };
-  },
-
-  // 20. Αγορά πίτσας
-  (locale) => {
-    return {
-      type: 'input',
-      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑΤΑ: ΕΣΤΙΑΣΗ' : 'PROBLEMS: FOOD & DINING',
-      question: locale === 'el'
-        ? 'Μια παρέα παρήγγειλε 3 ίδιες πίτσες και πλήρωσε επιπλέον 2 € για τη διανομή. Αν πλήρωσαν συνολικά 29 €, πόσο κόστισε η κάθε πίτσα;'
-        : 'A group of friends ordered 3 identical pizzas and paid an extra 2 € delivery fee. If their total bill was 29 €, how much did each pizza cost?',
-      correctAnswer: '9',
-      solution: locale === 'el'
-        ? `Έστω x η τιμή της πίτσας. Εξίσωση: 3x ＋ 2 ＝ 29 ➔ 3x ＝ 27. Διαιρούμε με το 3: x ＝ ${renderFraction('27', '3')} ＝ 9 €.`
-        : `Let x be the pizza price. Equation: 3x ＋ 2 ＝ 29 ➔ 3x ＝ 27. Divide by 3: x ＝ ${renderFraction('27', '3')} ＝ 9 €.`,
+      topic: locale === 'el' ? 'ΠΡΟΒΛΗΜΑ: ΓΕΩΜΕΤΡΙΑ' : 'PROBLEM: GEOMETRY',
+      question:
+        locale === 'el'
+          ? `Σε ένα ορθογώνιο το μήκος είναι μεγαλύτερο από το πλάτος x κατά <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${extraLength} m</span>. Αν η περίμετρος του ορθογωνίου είναι <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${perimeter} m</span>, βρες το πλάτος x σε μέτρα:`
+          : `In a rectangle, the length exceeds the width x by <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${extraLength} m</span>. If the perimeter is <span className="inline-flex items-center gap-1.5 whitespace-nowrap">${perimeter} m</span>, find the width x in meters:`,
+      correctAnswer: String(width),
+      solution:
+        locale === 'el'
+          ? `2 · [x ＋ (x ＋ ${extraLength})] ＝ ${perimeter} ➔ 4x ＋ ${2 * extraLength} ＝ ${perimeter} ➔ 4x ＝ ${perimeter - 2 * extraLength} ➔ x ＝ ${width} m.`
+          : `2 · [x ＋ (x ＋ ${extraLength})] ＝ ${perimeter} ➔ 4x ＋ ${2 * extraLength} ＝ ${perimeter} ➔ 4x ＝ ${perimeter - 2 * extraLength} ➔ x ＝ ${width} m.`,
+      solutionDiagram: {
+        constant: 2 * extraLength,
+        netCoeff: 4,
+        netRhs: perimeter - 2 * extraLength,
+        rootVal: width,
+        rawHint: `4x ＋ ${2 * extraLength} ＝ ${perimeter}`,
+        ariaLabel: locale === 'el' ? `Περίμετρος ορθογωνίου, x ＝ ${width}` : `Rectangle perimeter, x ＝ ${width}`,
+      },
     };
   },
 ];
@@ -765,29 +661,27 @@ const WORD_PROBLEM_GENERATORS = [
 export default function IsodinamesEksisoseisAsk() {
   const router = useRouter();
   const locale = router?.locale === 'en' ? 'en' : 'el';
-  const t = TRANSLATIONS[locale];
+  const isEn = locale === 'en';
+  const t = I18N[locale];
+  const baseUrl = isEn ? 'https://learnmaths.gr/en' : 'https://learnmaths.gr';
 
   const [questions, setQuestions] = useState([]);
   const [userAnswers, setUserAnswers] = useState({});
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [score, setScore] = useState(0);
 
-  // Παραγωγή: 10 ασκήσεις υπολογισμών/θεωρίας + 2 ρεαλιστικά προβλήματα = 12 συνολικά
-  const generateQuestions = () => {
-    const shuffledCalcs = shuffleArray(CALCULATION_GENERATORS);
-    const shuffledProblems = shuffleArray(WORD_PROBLEM_GENERATORS);
-
-    const selectedCalcs = shuffledCalcs.slice(0, 10).map((gen, idx) => ({
+  const generateQuestions = (targetLocale = locale) => {
+    const selectedCalcs = CALCULATION_GENERATORS.map((gen, idx) => ({
       id: idx + 1,
-      ...gen(locale),
+      ...gen(targetLocale),
     }));
 
-    const selectedProblems = shuffledProblems.slice(0, 2).map((gen, idx) => ({
+    const selectedProblems = WORD_PROBLEM_GENERATORS.map((gen, idx) => ({
       id: 11 + idx,
-      ...gen(locale),
+      ...gen(targetLocale),
     }));
 
-    setQuestions([...selectedCalcs, ...selectedProblems]);
+    setQuestions(shuffleArray([...selectedCalcs, ...selectedProblems]));
     setUserAnswers({});
     setIsSubmitted(false);
     setScore(0);
@@ -797,16 +691,17 @@ export default function IsodinamesEksisoseisAsk() {
   };
 
   useEffect(() => {
-    generateQuestions();
+    setUserAnswers({});
+    setIsSubmitted(false);
+    setScore(0);
+    generateQuestions(locale);
   }, [locale]);
 
   const handleInputChange = (id, val) => {
     if (isSubmitted) return;
     let clean = val.replace('.', ',');
     clean = clean.replace(/[^0-9,/,\-x,X,*,+]/g, '');
-
     if (clean.length > 14) return;
-
     setUserAnswers((prev) => ({ ...prev, [id]: clean }));
   };
 
@@ -828,7 +723,7 @@ export default function IsodinamesEksisoseisAsk() {
         .replace(/·/g, '*')
         .replace(/,/g, '.');
 
-      let correctAns = q.correctAnswer
+      let correctAns = extractPlainText(q.correctAnswer)
         .trim()
         .toUpperCase()
         .replace(/\s+/g, '')
@@ -841,7 +736,12 @@ export default function IsodinamesEksisoseisAsk() {
       const parsedUser = parseFloat(userAns);
       const parsedCorrect = parseFloat(correctAns);
 
-      if (!isNaN(parsedUser) && !isNaN(parsedCorrect) && userAns === String(parsedUser) && correctAns === String(parsedCorrect)) {
+      if (
+        !isNaN(parsedUser) &&
+        !isNaN(parsedCorrect) &&
+        userAns === String(parsedUser) &&
+        correctAns === String(parsedCorrect)
+      ) {
         if (Math.abs(parsedUser - parsedCorrect) <= 0.05) {
           totalCorrect += 1;
         }
@@ -858,7 +758,89 @@ export default function IsodinamesEksisoseisAsk() {
     (k) => userAnswers[k] && String(userAnswers[k]).trim() !== ''
   ).length;
 
-  const scorePercentage = Math.round((score / 12) * 100);
+  const scorePercentage = questions.length > 0 ? Math.round((score / questions.length) * 100) : 0;
+
+  const jsonLdData = useMemo(() => {
+    const breadcrumbList = {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: t.breadcrumbHome,
+          item: `${baseUrl}/`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: t.breadcrumbGrade,
+          item: `${baseUrl}/a-gymnasiou`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
+          name: t.breadcrumbCurrent,
+          item: `${baseUrl}/a-gymnasiou/32-isodinames-eksisoseis-ask`,
+        },
+      ],
+    };
+
+    const quizPart = questions.map((q) => {
+      const correctText = extractPlainText(q.correctAnswer);
+      const wrongList = Array.isArray(q.options)
+        ? q.options
+            .map((opt) => extractPlainText(opt))
+            .filter((optText) => optText !== correctText)
+        : [];
+
+      return {
+        '@type': 'Question',
+        name: extractPlainText(q.question),
+        text: extractPlainText(q.question),
+        acceptedAnswer: {
+          '@type': 'Answer',
+          position: 1,
+          text: correctText,
+          answerExplanation: {
+            '@type': 'Answer',
+            text: extractPlainText(q.solution),
+          },
+        },
+        ...(wrongList.length > 0
+          ? {
+              suggestedAnswer: wrongList.map((wrongText, wIdx) => ({
+                '@type': 'Answer',
+                position: wIdx + 2,
+                text: wrongText,
+              })),
+            }
+          : {}),
+      };
+    });
+
+    const quizSchema = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Quiz',
+          '@id': `${baseUrl}/a-gymnasiou/32-isodinames-eksisoseis-ask#quiz`,
+          name: extractPlainText(t.pageTitle),
+          description: extractPlainText(t.pageDescription),
+          inLanguage: locale,
+          educationalLevel: isEn ? 'Grade 7' : "Α' Γυμνασίου",
+          typicalAgeRange: '11-12',
+          isAccessibleForFree: true,
+          provider: {
+            '@id': 'https://learnmaths.gr/#organization',
+          },
+          hasPart: quizPart,
+        },
+        breadcrumbList,
+      ],
+    };
+
+    return JSON.stringify(quizSchema);
+  }, [baseUrl, isEn, locale, questions, t]);
 
   return (
     <Layout
@@ -870,17 +852,24 @@ export default function IsodinamesEksisoseisAsk() {
       actionButton={
         <Link
           href="/a-gymnasiou/32-isodinames-eksisoseis"
+          locale={locale}
           className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm md:text-base transition-all shadow-md shrink-0"
         >
-          <span>📖</span>
           <span>{toCleanUppercase(t.theoryBtn)}</span>
         </Link>
       }
     >
-      <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 py-6 pb-32 sm:pb-36 overflow-x-hidden space-y-6 sm:space-y-8">
+      <Head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLdData }}
+        />
+      </Head>
+
+      <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 4k:px-24 py-6 pb-32 sm:pb-36 overflow-x-hidden box-border space-y-6 sm:space-y-8">
         {/* Banner Header */}
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-indigo-800 text-white p-5 sm:p-8 lg:p-10 shadow-xl border border-indigo-700/50">
-          <div className="max-w-4xl space-y-3 sm:space-y-4">
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-indigo-800 text-white p-5 sm:p-8 lg:p-10 shadow-xl border border-indigo-700/50 min-w-0">
+          <div className="max-w-4xl space-y-3 sm:space-y-4 min-w-0">
             <span className="inline-block px-3 py-1 rounded-full text-xs sm:text-sm font-bold tracking-wider bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 break-words [overflow-wrap:anywhere]">
               {toCleanUppercase(t.chapterBadge)}
             </span>
@@ -894,8 +883,8 @@ export default function IsodinamesEksisoseisAsk() {
         </section>
 
         {/* Φόρμα Ασκήσεων */}
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6">
+        <form onSubmit={handleSubmit} className="space-y-6 min-w-0">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6 min-w-0">
             {questions.map((q) => {
               const userAns = userAnswers[q.id] || '';
               const cleanUser = userAns
@@ -905,7 +894,7 @@ export default function IsodinamesEksisoseisAsk() {
                 .replace(/·/g, '*')
                 .replace(/,/g, '.');
 
-              const cleanCorrect = q.correctAnswer
+              const cleanCorrect = extractPlainText(q.correctAnswer)
                 .trim()
                 .toUpperCase()
                 .replace(/\s+/g, '')
@@ -917,7 +906,12 @@ export default function IsodinamesEksisoseisAsk() {
               let isCorrect = false;
 
               if (isSubmitted) {
-                if (!isNaN(parsedUser) && !isNaN(parsedCorrect) && cleanUser === String(parsedUser) && cleanCorrect === String(parsedCorrect)) {
+                if (
+                  !isNaN(parsedUser) &&
+                  !isNaN(parsedCorrect) &&
+                  cleanUser === String(parsedUser) &&
+                  cleanCorrect === String(parsedCorrect)
+                ) {
                   isCorrect = Math.abs(parsedUser - parsedCorrect) <= 0.05;
                 } else {
                   isCorrect = cleanUser === cleanCorrect;
@@ -942,13 +936,6 @@ export default function IsodinamesEksisoseisAsk() {
                   <div className="space-y-3 min-w-0">
                     <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5 flex-wrap">
                       <div className="flex items-center gap-2">
-                        <span
-                          className={`inline-flex items-center justify-center w-7 h-7 rounded-lg font-extrabold text-xs sm:text-sm shrink-0 ${
-                            isWordProblem ? 'bg-amber-100 text-amber-900' : 'bg-indigo-50 text-indigo-700'
-                          }`}
-                        >
-                          {q.id}
-                        </span>
                         {isWordProblem && (
                           <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded shrink-0">
                             {toCleanUppercase(t.problemBadge)}
@@ -1014,10 +1001,10 @@ export default function IsodinamesEksisoseisAsk() {
                       </div>
                     )}
 
-                    {/* Feedback & Λύση */}
+                    {/* Feedback, Επεξηγηματικό Σχήμα & Λύση μετά την υποβολή */}
                     {isSubmitted && (
                       <div
-                        className={`p-3.5 sm:p-4 rounded-xl text-xs sm:text-sm space-y-2 mt-3 border break-words [overflow-wrap:anywhere] ${
+                        className={`p-3.5 sm:p-4 rounded-xl text-xs sm:text-sm space-y-2.5 mt-3 border break-words [overflow-wrap:anywhere] ${
                           isCorrect
                             ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
                             : 'bg-rose-50/80 border-rose-200 text-rose-950'
@@ -1025,24 +1012,24 @@ export default function IsodinamesEksisoseisAsk() {
                       >
                         {isCorrect ? (
                           <div className="font-black flex items-center gap-1.5 text-emerald-700 text-xs sm:text-sm">
-                            <span>✅</span>
                             <span>{toCleanUppercase(t.correctBadge)}</span>
                           </div>
                         ) : (
                           <div className="space-y-1.5">
                             <div className="font-black flex items-center gap-1.5 text-rose-700 text-xs sm:text-sm">
-                              <span>❌</span>
                               <span>{toCleanUppercase(t.wrongBadge)}</span>
                             </div>
-                            <div className="text-xs sm:text-sm font-bold text-slate-800 bg-white/80 py-1.5 px-3 rounded-lg border border-rose-200 inline-flex flex-wrap items-center gap-1 font-mono break-words [overflow-wrap:anywhere]">
+                            <div className="text-xs sm:text-sm font-bold text-slate-800 bg-white/80 py-1.5 px-3 rounded-lg border border-rose-200 inline-flex flex-wrap items-center gap-1.5 font-mono break-words [overflow-wrap:anywhere]">
                               <span>{t.correctAnswerLabel}</span>
                               <span
-                                className="text-emerald-700 font-black ml-1 break-words [overflow-wrap:anywhere]"
+                                className="text-emerald-700 font-black break-words [overflow-wrap:anywhere]"
                                 dangerouslySetInnerHTML={{ __html: q.correctAnswer }}
                               />
                             </div>
                           </div>
                         )}
+
+                        <SolutionDiagram spec={q.solutionDiagram} locale={locale} />
 
                         <div
                           className="text-slate-700 leading-relaxed font-normal pt-1.5 border-t border-slate-200/60 break-words [overflow-wrap:anywhere]"
@@ -1064,16 +1051,14 @@ export default function IsodinamesEksisoseisAsk() {
                 disabled={answeredCount === 0}
                 className="w-full sm:w-auto min-w-[260px] h-12 sm:h-13 px-6 sm:px-8 py-3 bg-indigo-600 hover:bg-indigo-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-xs sm:text-sm md:text-base rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2"
               >
-                <span>🎯</span>
                 <span>{toCleanUppercase(t.checkAnswersBtn)}</span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={generateQuestions}
+                onClick={() => generateQuestions(locale)}
                 className="w-full sm:w-auto min-w-[260px] h-12 sm:h-13 px-6 sm:px-8 py-3 bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-black text-xs sm:text-sm md:text-base rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2"
               >
-                <span>🔄</span>
                 <span>{toCleanUppercase(t.newExercisesBtn)}</span>
               </button>
             )}
@@ -1081,7 +1066,7 @@ export default function IsodinamesEksisoseisAsk() {
         </form>
       </div>
 
-      {/* FIXED BOTTOM SCORE BAR (12 Ασκήσεις) */}
+      {/* FIXED BOTTOM SCORE BAR */}
       <div className="fixed bottom-0 left-0 w-full z-50 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 text-white py-3 px-3 sm:px-8 shadow-2xl">
         <div className="w-full max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-3 sm:gap-6 min-w-0">
@@ -1090,7 +1075,7 @@ export default function IsodinamesEksisoseisAsk() {
                 {toCleanUppercase(isSubmitted ? t.finalScoreLabel : t.progressLabel)}
               </div>
               <div className="text-sm sm:text-xl font-black text-amber-400 font-mono">
-                {isSubmitted ? `${score} / 12` : `${answeredCount} / 12`}
+                {isSubmitted ? `${score} / ${questions.length}` : `${answeredCount} / ${questions.length}`}
               </div>
             </div>
 
@@ -1117,11 +1102,11 @@ export default function IsodinamesEksisoseisAsk() {
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
-              onClick={generateQuestions}
+              onClick={() => generateQuestions(locale)}
               className="px-2.5 sm:px-4 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-bold text-xs sm:text-sm rounded-xl border border-slate-700 transition flex items-center gap-1.5"
             >
-              <span>🔄</span>
               <span className="hidden sm:inline">{toCleanUppercase(t.newExercisesBtn)}</span>
+              <span className="sm:hidden">{toCleanUppercase(t.retryBtn)}</span>
             </button>
 
             {!isSubmitted ? (
@@ -1131,13 +1116,12 @@ export default function IsodinamesEksisoseisAsk() {
                 disabled={answeredCount === 0}
                 className="px-3 sm:px-6 py-2 bg-indigo-600 hover:bg-indigo-500 active:scale-95 disabled:opacity-50 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition flex items-center gap-1.5"
               >
-                <span>🎯</span>
                 <span>{toCleanUppercase(t.checkBtnShort)}</span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={generateQuestions}
+                onClick={() => generateQuestions(locale)}
                 className="px-3 sm:px-6 py-2 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-black text-xs sm:text-sm rounded-xl shadow-md transition"
               >
                 {toCleanUppercase(t.retryBtn)}
