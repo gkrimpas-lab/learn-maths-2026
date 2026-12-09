@@ -16,7 +16,7 @@ export const G_GYMNASIOU_SECTIONS = [
 export const G_GYMNASIOU_CHAPTERS = [
   // --- ΜΕΡΟΣ Α: ΑΛΓΕΒΡΑ & ΠΡΑΓΜΑΤΙΚΟΙ ΑΡΙΘΜΟΙ ---
   {
-    id: '01',
+    id: '01-dekadiki-morfi-riton',
     section: 'algebra',
     slug: '01-dekadiki-morfi-riton',
     icon: '🪙',
@@ -30,7 +30,7 @@ export const G_GYMNASIOU_CHAPTERS = [
     keywords: ['ασκήσεις άλγεβρα', 'ρητοί αριθμοί', 'περιοδικοί δεκαδικοί']
   },
   {
-    id: '02',
+    id: '02-dekadiki-morfi-arriton',
     section: 'algebra',
     slug: '02-dekadiki-morfi-arriton',
     icon: '♾️',
@@ -44,7 +44,7 @@ export const G_GYMNASIOU_CHAPTERS = [
     keywords: ['άρρητοι αριθμοί', 'ασκήσεις άλγεβρα', 'προσέγγιση αρρήτων']
   },
   {
-    id: '03',
+    id: '03-pragmatikoi',
     section: 'algebra',
     slug: '03-pragmatikoi',
     icon: 'ℝ',
@@ -58,7 +58,7 @@ export const G_GYMNASIOU_CHAPTERS = [
     keywords: ['πραγματικοί αριθμοί', 'διάταξη πραγματικών', 'ασκήσεις μαθηματικά']
   },
   {
-    id: '04',
+    id: '04-prakseis-pragmatikon',
     section: 'algebra',
     slug: '04-prakseis-pragmatikon',
     icon: '🧮',
@@ -72,7 +72,7 @@ export const G_GYMNASIOU_CHAPTERS = [
     keywords: ['πράξεις πραγματικών αριθμών', 'ασκήσεις άλγεβρα', 'ιδιότητες πράξεων']
   },
   {
-    id: '05',
+    id: '05-dinameis-pragmatikon',
     section: 'algebra',
     slug: '05-dinameis-pragmatikon',
     icon: '⚡',
@@ -86,7 +86,7 @@ export const G_GYMNASIOU_CHAPTERS = [
     keywords: ['δυνάμεις πραγματικών', 'ιδιότητες δυνάμεων', 'ασκήσεις άλγεβρα']
   },
   {
-    id: '06',
+    id: '06-idiotites-rizon',
     section: 'algebra',
     slug: '06-idiotites-rizon',
     icon: '√',
@@ -100,7 +100,7 @@ export const G_GYMNASIOU_CHAPTERS = [
     keywords: ['τετραγωνικές ρίζες', 'ιδιότητες ριζών', 'απλοποίηση ριζικών', 'ασκήσεις άλγεβρα']
   },
   {
-    id: '07',
+    id: '07-epanalipsi-1',
     section: 'algebra',
     slug: '07-epanalipsi-1',
     icon: '🏆',
@@ -115,7 +115,7 @@ export const G_GYMNASIOU_CHAPTERS = [
     keywords: ['ασκήσεις μαθηματικά', 'επαναληπτικές ασκήσεις άλγεβρας']
   },
   {
-    id: '08',
+    id: '08-mononima',
     section: 'algebra',
     slug: '08-mononima',
     icon: '🧩',
@@ -147,7 +147,7 @@ export const G_GYMNASIOU_CHAPTERS = [
     ]
   },
   {
-    id: '09',
+    id: '09-polionima',
     section: 'algebra',
     slug: '09-polionima',
     icon: '📐',
@@ -180,7 +180,7 @@ export const G_GYMNASIOU_CHAPTERS = [
     ]
   },
   {
-    id: '10',
+    id: '10-prosthesi-polionimon',
     section: 'algebra',
     slug: '10-prosthesi-polionimon',
     icon: '➕',
@@ -214,7 +214,7 @@ export const G_GYMNASIOU_CHAPTERS = [
     ]
   },
   {
-    id: '11',
+    id: '11-afairesi-polionimon',
     section: 'algebra',
     slug: '11-afairesi-polionimon',
     icon: '➖',
@@ -249,7 +249,40 @@ export const G_GYMNASIOU_CHAPTERS = [
       'grade 9'
     ]
   },
-
+  {
+    id: '12-pollaplasiasmos-polionimon',
+    section: 'algebra',
+    slug: '12-pollaplasiasmos-polionimon',
+    icon: '✖️',
+    title: 'Πολλαπλασιασμός Πολυωνύμων',
+    titleEn: 'Multiplication of Polynomials',
+    desc: 'Πολλαπλασιασμός μονωνύμων, επιμεριστική ιδιότητα, πολλαπλασιασμός πολυωνύμων, αλγεβρικά πλακίδια και βαθμός γινομένου.',
+    descEn: 'Multiplying monomials, distributive property, multiplying polynomials, algebra tiles, and degree of a product.',
+    badge: 'ΚΕΦΑΛΑΙΟ 11',
+    badgeEn: 'CHAPTER 11',
+    active: true,
+    keywords: [
+      'πολλαπλασιασμός πολυωνύμων',
+      'γινόμενο πολυωνύμων',
+      'πολλαπλασιασμός μονωνύμων',
+      'επιμεριστική ιδιότητα',
+      'αλγεβρικά πλακίδια',
+      'βαθμός γινομένου',
+      'αναγωγή ομοίων όρων',
+      'άλγεβρα',
+      'γ γυμνασίου',
+      'multiplication of polynomials',
+      'multiplying polynomials',
+      'product of polynomials',
+      'multiplying monomials',
+      'distributive property',
+      'algebra tiles',
+      'degree of product',
+      'combining like terms',
+      'algebra',
+      'grade 9'
+    ]
+  },
   // --- ΜΕΡΟΣ Β: ΓΕΩΜΕΤΡΙΑ & ΤΡΙΓΩΝΟΜΕΤΡΙΑ ---
   {
     id: 'g01',
