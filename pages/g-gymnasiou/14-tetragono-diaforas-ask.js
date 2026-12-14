@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -92,6 +92,27 @@ const Radical = ({ children, className = '' }) => {
   );
 };
 
+function randomInt(maxExclusive) {
+  if (maxExclusive <= 0) return 0;
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    const arr = new Uint32Array(1);
+    window.crypto.getRandomValues(arr);
+    return arr[0] % maxExclusive;
+  }
+  return Math.floor(Math.random() * maxExclusive);
+}
+
+function generateNextSeeds(prevSeeds, count = 10) {
+  return Array.from({ length: count }, (_, idx) => {
+    const prev = prevSeeds?.[idx] ?? 0;
+    let next = randomInt(100000);
+    if (next % 10 === prev % 10) {
+      next = (next + 1 + randomInt(9)) % 100000;
+    }
+    return next;
+  });
+}
+
 function deterministicOrder(items, seed) {
   const arr = [...items];
   if (arr.length <= 1) return arr;
@@ -149,14 +170,15 @@ function formatMidSigned(val, suffix = '') {
 }
 
 function QuadraticExpr({ a, b, c }) {
-  const firstTerm = a === 1 ? (
-    <Pow base="x" exp="2" />
-  ) : (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap">
-      <span>{formatSigned(a)} ·</span>
+  const firstTerm =
+    a === 1 ? (
       <Pow base="x" exp="2" />
-    </span>
-  );
+    ) : (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <span>{formatSigned(a)} ·</span>
+        <Pow base="x" exp="2" />
+      </span>
+    );
   return (
     <span className="inline-flex flex-wrap items-center gap-1 break-words [overflow-wrap:anywhere]">
       {firstTerm}
@@ -229,7 +251,7 @@ const I18N = {
   }
 };
 
-// 10 εκδοχές για Q1 (Σωστό / Λάθος - (α - β)²)
+// 10 εκδοχές για Q1
 const Q1_VARIANTS = [
   { isTrue: true, mode: 'squareDiffFormula' },
   { isTrue: false, mode: 'diffOfSquaresMistake' },
@@ -243,7 +265,9 @@ const Q1_VARIANTS = [
   { isTrue: true, mode: 'trinomialResult' }
 ];
 
-function renderQ1Statement(v, isEn) {
+function renderQ1Statement(v, isEn, mult) {
+  const k1 = 3 + (mult % 8);
+  const k2 = 2 + ((mult * 2) % 7);
   if (v.mode === 'squareDiffFormula') {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -278,8 +302,12 @@ function renderQ1Statement(v, isEn) {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'In the expansion of' : 'Στο ανάπτυγμα της παράστασης'}</span>
-        <Pow base="(x － 6)" exp="2" className="font-mono font-bold" />
-        <span>{isEn ? 'the constant term is ＋36.' : 'ο σταθερός όρος είναι ＋36.'}</span>
+        <Pow base={`(x － ${k1})`} exp="2" className="font-mono font-bold" />
+        <span>
+          {isEn
+            ? ` the constant term is ＋${k1 * k1}.`
+            : ` ο σταθερός όρος είναι ＋${k1 * k1}.`}
+        </span>
       </span>
     );
   }
@@ -287,11 +315,11 @@ function renderQ1Statement(v, isEn) {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Expanding' : 'Αναπτύσσοντας την παράσταση'}</span>
-        <Pow base="(x － 4)" exp="2" className="font-mono font-bold" />
+        <Pow base={`(x － ${k2})`} exp="2" className="font-mono font-bold" />
         <span>{isEn ? 'gives' : 'προκύπτει'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
           <Pow base="x" exp="2" />
-          <span>－ 8 · x － 16</span>
+          <span>{`－ ${2 * k2} · x － ${k2 * k2}`}</span>
         </span>
         <span>.</span>
       </span>
@@ -314,11 +342,11 @@ function renderQ1Statement(v, isEn) {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Expanding' : 'Το ανάπτυγμα της παράστασης'}</span>
-        <Pow base="(x － 7)" exp="2" className="font-mono font-bold" />
+        <Pow base={`(x － ${k1})`} exp="2" className="font-mono font-bold" />
         <span>{isEn ? 'gives' : 'είναι'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
           <Pow base="x" exp="2" />
-          <span>＋ 49</span>
+          <span>{`＋ ${k1 * k1}`}</span>
         </span>
         <span>.</span>
       </span>
@@ -341,12 +369,12 @@ function renderQ1Statement(v, isEn) {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Expanding' : 'Αναπτύσσοντας την παράσταση'}</span>
-        <Pow base="(3 · x － 1)" exp="2" className="font-mono font-bold" />
+        <Pow base={`(${k2} · x － 1)`} exp="2" className="font-mono font-bold" />
         <span>{isEn ? 'gives' : 'προκύπτει'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <span>3 ·</span>
+          <span>{`${k2} ·`}</span>
           <Pow base="x" exp="2" />
-          <span>－ 6 · x ＋ 1</span>
+          <span>{`－ ${2 * k2} · x ＋ 1`}</span>
         </span>
         <span>.</span>
       </span>
@@ -368,7 +396,7 @@ function renderQ1Statement(v, isEn) {
     : 'Στο ανάπτυγμα (α － β)², μόνο ο μεσαίος όρος －2 · α · β έχει πρόσημο πλην, ενώ τα α² και β² είναι θετικά.';
 }
 
-// 10 εκδοχές για Q2 (MCQ - Ανάπτυγμα (x - b)²)
+// 10 εκδοχές για Q2
 const Q2_VARIANTS = [
   { b: 3 },
   { b: 4 },
@@ -382,7 +410,7 @@ const Q2_VARIANTS = [
   { b: 11 }
 ];
 
-// 10 εκδοχές για Q3 (Input - Συντελεστής του x στο (x - b)²)
+// 10 εκδοχές για Q3
 const Q3_VARIANTS = [
   { b: 4 },
   { b: 5 },
@@ -396,7 +424,7 @@ const Q3_VARIANTS = [
   { b: 15 }
 ];
 
-// 10 εκδοχές για Q4 (Input - Συντελεστής του x στο (m·x - b)²)
+// 10 εκδοχές για Q4
 const Q4_VARIANTS = [
   { m: 2, b: 3 },
   { m: 3, b: 2 },
@@ -410,7 +438,7 @@ const Q4_VARIANTS = [
   { m: 5, b: 4 }
 ];
 
-// 10 εκδοχές για Q5 (Input - Σταθερός όρος στο (m·x - b)²)
+// 10 εκδοχές για Q5
 const Q5_VARIANTS = [
   { m: 2, b: 5 },
   { m: 3, b: 4 },
@@ -424,7 +452,7 @@ const Q5_VARIANTS = [
   { m: 7, b: 12 }
 ];
 
-// 10 εκδοχές για Q6 (Input - Συμπλήρωση κενού συντελεστή k: (x - b)² = x² - k·x + b²)
+// 10 εκδοχές για Q6
 const Q6_VARIANTS = [
   { b: 6 },
   { b: 7 },
@@ -438,7 +466,7 @@ const Q6_VARIANTS = [
   { b: 16 }
 ];
 
-// 10 εκδοχές για Q7 (MCQ - Πλήρες ανάπτυγμα (m·x - b)²)
+// 10 εκδοχές για Q7
 const Q7_VARIANTS = [
   { m: 2, b: 3 },
   { m: 3, b: 2 },
@@ -452,7 +480,7 @@ const Q7_VARIANTS = [
   { m: 6, b: 1 }
 ];
 
-// 10 εκδοχές για Q8 (Problem - Υπολογισμός τετραγώνου αριθμού με (100 - k)² ή (30 - k)²)
+// 10 εκδοχές για Q8
 const Q8_VARIANTS = [
   { base10: 100, k: 2 },
   { base10: 100, k: 3 },
@@ -466,7 +494,7 @@ const Q8_VARIANTS = [
   { base10: 30, k: 1 }
 ];
 
-// 10 εκδοχές για Q9 (Problem - Εμβαδόν τετραγώνου πλευράς (x - k))
+// 10 εκδοχές για Q9
 const Q9_VARIANTS = [
   { k: 3 },
   { k: 4 },
@@ -480,7 +508,7 @@ const Q9_VARIANTS = [
   { k: 12 }
 ];
 
-// 10 εκδοχές για Q10 (Problem - Απλοποίηση (x - a)² + k·x + c και τιμή σε x)
+// 10 εκδοχές για Q10
 const Q10_VARIANTS = [
   { a: 3, k: 6, c: 1, x: 5 },
   { a: 4, k: 8, c: -6, x: 5 },
@@ -497,12 +525,14 @@ const Q10_VARIANTS = [
 function buildQuestionsFromSeeds(seeds, isEn, t) {
   const qList = [];
 
-  // Q1
-  const v1 = Q1_VARIANTS[seeds[0] % Q1_VARIANTS.length];
+  // Q1 (10 εκδοχές × πολλαπλασιαστής)
+  const s0 = seeds[0] ?? 0;
+  const v1 = Q1_VARIANTS[s0 % Q1_VARIANTS.length];
+  const mult1 = Math.floor(s0 / 10);
   qList.push({
     id: 1,
     title: isEn ? 'Square of a Difference Identity' : 'Ταυτότητα Τετραγώνου Διαφοράς',
-    prompt: renderQ1Statement(v1, isEn),
+    prompt: renderQ1Statement(v1, isEn, mult1),
     type: 'tf',
     correct: v1.isTrue ? t.trueLabel : t.falseLabel,
     options: [t.trueLabel, t.falseLabel],
@@ -511,16 +541,18 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       : 'Η ταυτότητα (α － β)² ＝ α² － 2 · α · β ＋ β² έχει πρόσημο πλην μόνο στον μεσαίο όρο －2 · α · β, ενώ τα α² και β² είναι θετικά.'
   });
 
-  // Q2
-  const v2 = Q2_VARIANTS[seeds[1] % Q2_VARIANTS.length];
-  const mid2 = -2 * v2.b;
-  const sq2 = v2.b * v2.b;
+  // Q2 (10 εκδοχές × 6 μετατοπίσεις b = 60 μοναδικές ασκήσεις)
+  const s1 = seeds[1] ?? 1;
+  const v2 = Q2_VARIANTS[s1 % Q2_VARIANTS.length];
+  const b2 = v2.b + (Math.floor(s1 / 10) % 6);
+  const mid2 = -2 * b2;
+  const sq2 = b2 * b2;
   const q2Correct = `1|${mid2}|${sq2}`;
   const q2Distractors = [
     `1|${-mid2}|${sq2}`,
     `1|${mid2}|${-sq2}`,
-    `1|${-v2.b}|${sq2}`,
-    `1|${mid2}|${v2.b * 2}`
+    `1|${-b2}|${sq2}`,
+    `1|${mid2}|${b2 * 2}`
   ];
   qList.push({
     id: 2,
@@ -528,12 +560,12 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Expand the expression:' : 'Αναπτύξτε την παράσταση:'}</span>
-        <Pow base={`(x － ${v2.b})`} exp="2" className="font-mono font-bold" />
+        <Pow base={`(x － ${b2})`} exp="2" className="font-mono font-bold" />
       </span>
     ),
     type: 'mcq',
     correct: q2Correct,
-    options: buildFourUniqueOptions(q2Correct, q2Distractors, seeds[1]),
+    options: buildFourUniqueOptions(q2Correct, q2Distractors, s1),
     renderOption: (opt) => {
       const [aa, bb, cc] = opt.split('|').map(Number);
       return <QuadraticExpr a={aa} b={bb} c={cc} />;
@@ -541,14 +573,14 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     tableData: [
       {
         label: isEn ? 'Middle term －2·x·b' : 'Μεσαίος όρος －2·x·b',
-        details: <span className="whitespace-nowrap">{`－2 · x · ${v2.b} ＝ ${formatSigned(mid2)} · x`}</span>
+        details: <span className="whitespace-nowrap">{`－2 · x · ${b2} ＝ ${formatSigned(mid2)} · x`}</span>
       },
       {
         label: isEn ? 'Last term ＋b²' : 'Τελευταίος όρος ＋b²',
         details: (
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
             <span>＋</span>
-            <Pow base={v2.b} exp="2" />
+            <Pow base={b2} exp="2" />
             <span>{`＝ ＋${sq2}`}</span>
           </span>
         )
@@ -565,16 +597,18 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // Q3
-  const v3 = Q3_VARIANTS[seeds[2] % Q3_VARIANTS.length];
-  const ansX3 = -2 * v3.b;
+  // Q3 (10 εκδοχές × 7 μετατοπίσεις b = 70 μοναδικές ασκήσεις)
+  const s2 = seeds[2] ?? 2;
+  const v3 = Q3_VARIANTS[s2 % Q3_VARIANTS.length];
+  const b3 = v3.b + (Math.floor(s2 / 10) % 7);
+  const ansX3 = -2 * b3;
   qList.push({
     id: 3,
     title: isEn ? 'Coefficient of x in (x － b)²' : 'Συντελεστής του x στο (x － b)²',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'In the expansion of' : 'Στο ανάπτυγμα της παράστασης'}</span>
-        <Pow base={`(x － ${v3.b})`} exp="2" className="font-mono font-bold" />
+        <Pow base={`(x － ${b3})`} exp="2" className="font-mono font-bold" />
         <span>
           {isEn
             ? ', what is the coefficient of x?'
@@ -587,24 +621,26 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     tableData: [
       {
         label: isEn ? 'Middle term －2·x·b' : 'Μεσαίος όρος －2·x·b',
-        details: <span className="whitespace-nowrap">{`－2 · x · ${v3.b} ＝ ${formatSigned(ansX3)} · x`}</span>
+        details: <span className="whitespace-nowrap">{`－2 · x · ${b3} ＝ ${formatSigned(ansX3)} · x`}</span>
       }
     ],
     explanation: isEn
-      ? `The middle term is －2 · x · ${v3.b} ＝ ${formatSigned(ansX3)} · x, so the coefficient of x is ${formatSigned(ansX3)}.`
-      : `Ο μεσαίος όρος είναι －2 · x · ${v3.b} ＝ ${formatSigned(ansX3)} · x, άρα ο συντελεστής του x είναι ${formatSigned(ansX3)}.`
+      ? `The middle term is －2 · x · ${b3} ＝ ${formatSigned(ansX3)} · x, so the coefficient of x is ${formatSigned(ansX3)}.`
+      : `Ο μεσαίος όρος είναι －2 · x · ${b3} ＝ ${formatSigned(ansX3)} · x, άρα ο συντελεστής του x είναι ${formatSigned(ansX3)}.`
   });
 
-  // Q4
-  const v4 = Q4_VARIANTS[seeds[3] % Q4_VARIANTS.length];
-  const ansX4 = -2 * v4.m * v4.b;
+  // Q4 (10 εκδοχές × 5 μετατοπίσεις m = 50 μοναδικές ασκήσεις)
+  const s3 = seeds[3] ?? 3;
+  const v4 = Q4_VARIANTS[s3 % Q4_VARIANTS.length];
+  const m4 = v4.m + (Math.floor(s3 / 10) % 5);
+  const ansX4 = -2 * m4 * v4.b;
   qList.push({
     id: 4,
     title: isEn ? 'Middle Term Coefficient in (m·x － b)²' : 'Συντελεστής του x στο (m·x － b)²',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'In the expansion of' : 'Στο ανάπτυγμα της παράστασης'}</span>
-        <Pow base={`(${v4.m} · x － ${v4.b})`} exp="2" className="font-mono font-bold" />
+        <Pow base={`(${m4} · x － ${v4.b})`} exp="2" className="font-mono font-bold" />
         <span>
           {isEn
             ? ', what is the coefficient of x?'
@@ -619,27 +655,29 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Middle term －2·α·β' : 'Μεσαίος όρος －2·α·β',
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <span className="whitespace-nowrap">{`－2 · (${v4.m} · x) · ${v4.b}`}</span>
+            <span className="whitespace-nowrap">{`－2 · (${m4} · x) · ${v4.b}`}</span>
             <span className="whitespace-nowrap">{`＝ ${formatSigned(ansX4)} · x`}</span>
           </span>
         )
       }
     ],
     explanation: isEn
-      ? `The middle term is －2 · (${v4.m} · x) · ${v4.b} ＝ ${formatSigned(ansX4)} · x, so the coefficient is ${formatSigned(ansX4)}.`
-      : `Ο μεσαίος όρος είναι －2 · (${v4.m} · x) · ${v4.b} ＝ ${formatSigned(ansX4)} · x, άρα ο συντελεστής είναι ${formatSigned(ansX4)}.`
+      ? `The middle term is －2 · (${m4} · x) · ${v4.b} ＝ ${formatSigned(ansX4)} · x, so the coefficient is ${formatSigned(ansX4)}.`
+      : `Ο μεσαίος όρος είναι －2 · (${m4} · x) · ${v4.b} ＝ ${formatSigned(ansX4)} · x, άρα ο συντελεστής είναι ${formatSigned(ansX4)}.`
   });
 
-  // Q5
-  const v5 = Q5_VARIANTS[seeds[4] % Q5_VARIANTS.length];
-  const ansC5 = v5.b * v5.b;
+  // Q5 (10 εκδοχές × 6 μετατοπίσεις b = 60 μοναδικές ασκήσεις)
+  const s4 = seeds[4] ?? 4;
+  const v5 = Q5_VARIANTS[s4 % Q5_VARIANTS.length];
+  const b5 = v5.b + (Math.floor(s4 / 10) % 6);
+  const ansC5 = b5 * b5;
   qList.push({
     id: 5,
     title: isEn ? 'Constant Term in (m·x － b)²' : 'Σταθερός Όρος στο (m·x － b)²',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'What is the constant term in the expansion of' : 'Ποιος είναι ο σταθερός όρος στο ανάπτυγμα του'}</span>
-        <Pow base={`(${v5.m} · x － ${v5.b})`} exp="2" className="font-mono font-bold" />
+        <Pow base={`(${v5.m} · x － ${b5})`} exp="2" className="font-mono font-bold" />
         <span>{isEn ? '?' : ';'}</span>
       </span>
     ),
@@ -650,23 +688,25 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Last term ＋b²' : 'Τελευταίος όρος ＋b²',
         details: (
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <Pow base={`(－${v5.b})`} exp="2" />
+            <Pow base={`(－${b5})`} exp="2" />
             <span>＝</span>
-            <Pow base={v5.b} exp="2" />
+            <Pow base={b5} exp="2" />
             <span>{`＝ ＋${ansC5}`}</span>
           </span>
         )
       }
     ],
     explanation: isEn
-      ? `The constant term is ＋(${v5.b})² ＝ ＋${ansC5} (always positive).`
-      : `Ο σταθερός όρος είναι ＋(${v5.b})² ＝ ＋${ansC5} (πάντα θετικός).`
+      ? `The constant term is ＋(${b5})² ＝ ＋${ansC5} (always positive).`
+      : `Ο σταθερός όρος είναι ＋(${b5})² ＝ ＋${ansC5} (πάντα θετικός).`
   });
 
-  // Q6
-  const v6 = Q6_VARIANTS[seeds[5] % Q6_VARIANTS.length];
-  const ansMid6 = 2 * v6.b;
-  const sq6 = v6.b * v6.b;
+  // Q6 (10 εκδοχές × 7 μετατοπίσεις b = 70 μοναδικές ασκήσεις)
+  const s5 = seeds[5] ?? 5;
+  const v6 = Q6_VARIANTS[s5 % Q6_VARIANTS.length];
+  const b6 = v6.b + (Math.floor(s5 / 10) % 7);
+  const ansMid6 = 2 * b6;
+  const sq6 = b6 * b6;
   qList.push({
     id: 6,
     title: isEn ? 'Missing Coefficient in Identity' : 'Συμπλήρωση Κενού Συντελεστή',
@@ -674,7 +714,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Find the positive number k so that' : 'Βρείτε τον θετικό αριθμό k ώστε να ισχύει η ταυτότητα'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <Pow base={`(x － ${v6.b})`} exp="2" />
+          <Pow base={`(x － ${b6})`} exp="2" />
           <span>＝</span>
           <Pow base="x" exp="2" />
           <span className="whitespace-nowrap">－ k · x</span>
@@ -688,25 +728,27 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     tableData: [
       {
         label: isEn ? 'Middle term －k · x' : 'Μεσαίος όρος －k · x',
-        details: <span className="whitespace-nowrap">{`－k · x ＝ －2 · x · ${v6.b} ＝ －${ansMid6} · x`}</span>
+        details: <span className="whitespace-nowrap">{`－k · x ＝ －2 · x · ${b6} ＝ －${ansMid6} · x`}</span>
       }
     ],
     explanation: isEn
-      ? `The middle term is －2 · x · ${v6.b} ＝ －${ansMid6} · x, so k ＝ ${ansMid6}.`
-      : `Ο μεσαίος όρος της ταυτότητας είναι －2 · x · ${v6.b} ＝ －${ansMid6} · x, άρα k ＝ ${ansMid6}.`
+      ? `The middle term is －2 · x · ${b6} ＝ －${ansMid6} · x, so k ＝ ${ansMid6}.`
+      : `Ο μεσαίος όρος της ταυτότητας είναι －2 · x · ${b6} ＝ －${ansMid6} · x, άρα k ＝ ${ansMid6}.`
   });
 
-  // Q7
-  const v7 = Q7_VARIANTS[seeds[6] % Q7_VARIANTS.length];
+  // Q7 (10 εκδοχές × 5 μετατοπίσεις b = 50 μοναδικές ασκήσεις)
+  const s6 = seeds[6] ?? 6;
+  const v7 = Q7_VARIANTS[s6 % Q7_VARIANTS.length];
+  const b7 = v7.b + (Math.floor(s6 / 10) % 5);
   const a7 = v7.m * v7.m;
-  const b7 = -2 * v7.m * v7.b;
-  const c7 = v7.b * v7.b;
-  const q7Correct = `${a7}|${b7}|${c7}`;
+  const mid7 = -2 * v7.m * b7;
+  const c7 = b7 * b7;
+  const q7Correct = `${a7}|${mid7}|${c7}`;
   const q7Distractors = [
-    `${a7}|${-b7}|${c7}`,
-    `${a7}|${b7}|${-c7}`,
-    `${v7.m}|${b7}|${c7}`,
-    `${a7}|${-v7.m * v7.b}|${c7}`
+    `${a7}|${-mid7}|${c7}`,
+    `${a7}|${mid7}|${-c7}`,
+    `${v7.m}|${mid7}|${c7}`,
+    `${a7}|${-v7.m * b7}|${c7}`
   ];
   qList.push({
     id: 7,
@@ -714,12 +756,12 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Expand and simplify:' : 'Αναπτύξτε την παράσταση:'}</span>
-        <Pow base={`(${v7.m} · x － ${v7.b})`} exp="2" className="font-mono font-bold" />
+        <Pow base={`(${v7.m} · x － ${b7})`} exp="2" className="font-mono font-bold" />
       </span>
     ),
     type: 'mcq',
     correct: q7Correct,
-    options: buildFourUniqueOptions(q7Correct, q7Distractors, seeds[6]),
+    options: buildFourUniqueOptions(q7Correct, q7Distractors, s6),
     renderOption: (opt) => {
       const [aa, bb, cc] = opt.split('|').map(Number);
       return <QuadraticExpr a={aa} b={bb} c={cc} />;
@@ -737,14 +779,14 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       },
       {
         label: isEn ? '2. Minus double product' : '2. Μείον διπλάσιο γινόμενο',
-        details: <span className="whitespace-nowrap">{`－2 · (${v7.m} · x) · ${v7.b} ＝ ${formatSigned(b7)} · x`}</span>
+        details: <span className="whitespace-nowrap">{`－2 · (${v7.m} · x) · ${b7} ＝ ${formatSigned(mid7)} · x`}</span>
       },
       {
         label: isEn ? '3. Plus square of second' : '3. Συν τετράγωνο δεύτερου',
         details: (
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
             <span>＋</span>
-            <Pow base={v7.b} exp="2" />
+            <Pow base={b7} exp="2" />
             <span>{`＝ ＋${c7}`}</span>
           </span>
         )
@@ -754,19 +796,21 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Full expansion:' : 'Πλήρες ανάπτυγμα:'}</span>
         <span className="font-mono font-bold">
-          <QuadraticExpr a={a7} b={b7} c={c7} />
+          <QuadraticExpr a={a7} b={mid7} c={c7} />
         </span>
         <span>.</span>
       </span>
     )
   });
 
-  // Q8
-  const v8 = Q8_VARIANTS[seeds[7] % Q8_VARIANTS.length];
-  const num8 = v8.base10 - v8.k;
+  // Q8 (10 εκδοχές × 4 μετατοπίσεις k = 40 μοναδικά προβλήματα)
+  const s7 = seeds[7] ?? 7;
+  const v8 = Q8_VARIANTS[s7 % Q8_VARIANTS.length];
+  const k8 = v8.k + (Math.floor(s7 / 10) % 4);
+  const num8 = v8.base10 - k8;
   const sqBase8 = v8.base10 * v8.base10;
-  const midNum8 = 2 * v8.base10 * v8.k;
-  const sqK8 = v8.k * v8.k;
+  const midNum8 = 2 * v8.base10 * k8;
+  const sqK8 = k8 * k8;
   const ans8 = sqBase8 - midNum8 + sqK8;
   qList.push({
     id: 8,
@@ -779,8 +823,8 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         <Pow base={num8} exp="2" className="font-mono font-bold" />
         <span>
           {isEn
-            ? `by writing ${num8} ＝ ${v8.base10} － ${v8.k}.`
-            : `γράφοντας ${num8} ＝ ${v8.base10} － ${v8.k}.`}
+            ? `by writing ${num8} ＝ ${v8.base10} － ${k8}.`
+            : `γράφοντας ${num8} ＝ ${v8.base10} － ${k8}.`}
         </span>
       </span>
     ),
@@ -792,10 +836,10 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
             <Pow base={v8.base10} exp="2" />
-            <span className="whitespace-nowrap">{`－ 2 · ${v8.base10} · ${v8.k}`}</span>
+            <span className="whitespace-nowrap">{`－ 2 · ${v8.base10} · ${k8}`}</span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span>＋</span>
-              <Pow base={v8.k} exp="2" />
+              <Pow base={k8} exp="2" />
             </span>
           </span>
         )
@@ -806,20 +850,22 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       }
     ],
     explanation: isEn
-      ? `${num8}² ＝ (${v8.base10} － ${v8.k})² ＝ ${sqBase8} － ${midNum8} ＋ ${sqK8} ＝ ${ans8}.`
-      : `${num8}² ＝ (${v8.base10} － ${v8.k})² ＝ ${sqBase8} － ${midNum8} ＋ ${sqK8} ＝ ${ans8}.`
+      ? `${num8}² ＝ (${v8.base10} － ${k8})² ＝ ${sqBase8} － ${midNum8} ＋ ${sqK8} ＝ ${ans8}.`
+      : `${num8}² ＝ (${v8.base10} － ${k8})² ＝ ${sqBase8} － ${midNum8} ＋ ${sqK8} ＝ ${ans8}.`
   });
 
-  // Q9
-  const v9 = Q9_VARIANTS[seeds[8] % Q9_VARIANTS.length];
-  const b9 = -2 * v9.k;
-  const c9 = v9.k * v9.k;
+  // Q9 (10 εκδοχές × 5 μετατοπίσεις k = 50 μοναδικά προβλήματα)
+  const s8 = seeds[8] ?? 8;
+  const v9 = Q9_VARIANTS[s8 % Q9_VARIANTS.length];
+  const k9 = v9.k + (Math.floor(s8 / 10) % 5);
+  const b9 = -2 * k9;
+  const c9 = k9 * k9;
   const q9Correct = `1|${b9}|${c9}`;
   const q9Distractors = [
     `1|${-b9}|${c9}`,
     `1|${b9}|${-c9}`,
-    `1|${-v9.k}|${c9}`,
-    `1|${b9}|${v9.k * 2}`
+    `1|${-k9}|${c9}`,
+    `1|${b9}|${k9 * 2}`
   ];
   qList.push({
     id: 9,
@@ -827,17 +873,17 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'A square has side length' : 'Ένα τετράγωνο έχει πλευρά μήκους'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">{`x － ${v9.k}`}</span>
+        <span className="whitespace-nowrap font-mono font-bold">{`x － ${k9}`}</span>
         <span>
           {isEn
-            ? ` (with x ＞ ${v9.k}). Express its area E(x) as a simplified trinomial.`
-            : ` (με x ＞ ${v9.k}). Εκφράστε το εμβαδόν του E(x) ως ανηγμένο τριώνυμο.`}
+            ? ` (with x ＞ ${k9}). Express its area E(x) as a simplified trinomial.`
+            : ` (με x ＞ ${k9}). Εκφράστε το εμβαδόν του E(x) ως ανηγμένο τριώνυμο.`}
         </span>
       </span>
     ),
     type: 'mcq',
     correct: q9Correct,
-    options: buildFourUniqueOptions(q9Correct, q9Distractors, seeds[8]),
+    options: buildFourUniqueOptions(q9Correct, q9Distractors, s8),
     renderOption: (opt) => {
       const [aa, bb, cc] = opt.split('|').map(Number);
       return <QuadraticExpr a={aa} b={bb} c={cc} />;
@@ -848,7 +894,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         details: (
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
             <span>E(x) ＝</span>
-            <Pow base={`(x － ${v9.k})`} exp="2" />
+            <Pow base={`(x － ${k9})`} exp="2" />
           </span>
         )
       },
@@ -868,11 +914,13 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // Q10
-  const v10 = Q10_VARIANTS[seeds[9] % Q10_VARIANTS.length];
+  // Q10 (10 εκδοχές × 4 μετατοπίσεις x = 40 μοναδικά προβλήματα)
+  const s9 = seeds[9] ?? 9;
+  const v10 = Q10_VARIANTS[s9 % Q10_VARIANTS.length];
+  const x10 = v10.x + (Math.floor(s9 / 10) % 4);
   const lin10 = -2 * v10.a + v10.k;
   const const10 = v10.a * v10.a + v10.c;
-  const val10 = v10.x * v10.x + lin10 * v10.x + const10;
+  const val10 = x10 * x10 + lin10 * x10 + const10;
   qList.push({
     id: 10,
     title: isEn ? 'Simplifying & Evaluating an Expression' : 'Απλοποίηση & Τιμή Αλγεβρικής Παράστασης',
@@ -887,8 +935,8 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         </span>
         <span>
           {isEn
-            ? ` and calculate A(${v10.x}).`
-            : ` και υπολογίστε την τιμή A(${v10.x}).`}
+            ? ` and calculate A(${x10}).`
+            : ` και υπολογίστε την τιμή A(${x10}).`}
         </span>
       </span>
     ),
@@ -916,13 +964,13 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         )
       },
       {
-        label: isEn ? `3. Value A(${v10.x})` : `3. Τιμή A(${v10.x})`,
-        details: <span className="whitespace-nowrap">{`A(${v10.x}) ＝ ${val10}`}</span>
+        label: isEn ? `3. Value A(${x10})` : `3. Τιμή A(${x10})`,
+        details: <span className="whitespace-nowrap">{`A(${x10}) ＝ ${val10}`}</span>
       }
     ],
     explanation: isEn
-      ? `Expanding and combining like terms gives A(${v10.x}) ＝ ${val10}.`
-      : `Αναπτύσσοντας το τετράγωνο και ανάγοντας τους όμοιους όρους προκύπτει A(${v10.x}) ＝ ${val10}.`
+      ? `Expanding and combining like terms gives A(${x10}) ＝ ${val10}.`
+      : `Αναπτύσσοντας το τετράγωνο και ανάγοντας τους όμοιους όρους προκύπτει A(${x10}) ＝ ${val10}.`
   });
 
   return qList;
@@ -942,9 +990,12 @@ export default function TetragonoDiaforasExercises() {
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
 
+  useEffect(() => {
+    setSeeds((prev) => generateNextSeeds(prev, 10));
+  }, []);
+
   const loadNewSet = useCallback(() => {
-    const nextSeeds = Array.from({ length: 10 }, () => Math.floor(Math.random() * 100));
-    setSeeds(nextSeeds);
+    setSeeds((prev) => generateNextSeeds(prev, 10));
     setUserAnswers({});
     setSubmitted(false);
     setScore(0);

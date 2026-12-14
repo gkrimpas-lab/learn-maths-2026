@@ -13,6 +13,15 @@ const EXAM_YEARS = [
   { year: 2020, slug: 'themata-2020', highlight: false },
 ];
 
+const NANDU_YEARS = [
+  { year: 2026, slug: 'nandu-2026', highlight: true },
+  { year: 2025, slug: 'nandu-2025', highlight: false },
+  { year: 2024, slug: 'nandu-2024', highlight: false },
+  { year: 2023, slug: 'nandu-2023', highlight: false },
+  { year: 2022, slug: 'nandu-2022', highlight: false },
+  { year: 2021, slug: 'nandu-2021', highlight: false },
+];
+
 const I18N = {
   el: {
     pageTitle: "Ενδεικτικά Θέματα Προτύπων 2026 & Τεστ Προσομοίωσης - LearnMaths.gr",
@@ -39,6 +48,17 @@ const I18N = {
     card2Desc: "Λύσε διαδραστικά τα θέματα εξετάσεων εισαγωγής στα Πρότυπα Γυμνάσια ανά σχολικό έτος (2020 έως 2026), δες αναλυτικά σχήματα επίλυσης και υπολόγισε το σκορ σου.",
     card2Btn: "🔍 Όλα τα Έτη (2020–2026)",
     quickYearsLabel: "Άμεση πρόσβαση ανά έτος:",
+
+    // Row 2: International Olympiads
+    olympiadSecTitle: "Διεθνείς Μαθηματικές Ολυμπιάδες & Διαγωνισμοί",
+    olympiadSecSubtitle: "Επιπλέον προβλήματα κριτικής σκέψης και συνδυαστικής λογικής από διεθνείς διαγωνισμούς ανά έτος και επίπεδο.",
+
+    // Card 3: Ñandú (Argentina)
+    nanduBadge: "ΑΡΓΕΝΤΙΝΗ • 3 ΕΠΙΠΕΔΑ (2021–2026)",
+    nanduTitle: "Ολυμπιάδα Μαθηματικών Ñandú (Αργεντινή)",
+    nanduDesc: "Διαδραστικά τεστ από τα θέματα της Ολυμπιάδας Μαθηματικών Ñandú (2021–2026) με και τα 3 επίπεδα ανά έτος σε ξεχωριστό αρχείο για καλλιέργεια μαθηματικής σκέψης.",
+    nanduQuickYearsLabel: "Άμεση πρόσβαση ανά έτος (και τα 3 επίπεδα):",
+    nanduBtn: "🇦🇷 Έτη Ñandú (2021–2026)",
 
     // Section 2: PDF Downloads
     sec2Title: "Επίσημα Θέματα Προτύπων σε PDF (Δωρεάν Λήψη)",
@@ -113,6 +133,17 @@ const I18N = {
     card2Desc: "Solve authentic past papers from official testing cycles (2020–2026), review step-by-step mathematical answers, and assess your progress.",
     card2Btn: "🔍 All Exam Years (2020–2026)",
     quickYearsLabel: "Direct access by year:",
+
+    // Row 2: International Olympiads
+    olympiadSecTitle: "International Math Olympiads & Competitions",
+    olympiadSecSubtitle: "Additional problem-solving and logical reasoning sets from international competitions by year and level.",
+
+    // Card 3: Ñandú (Argentina)
+    nanduBadge: "ARGENTINA • 3 LEVELS (2021–2026)",
+    nanduTitle: "Ñandú Mathematics Olympiad (Argentina)",
+    nanduDesc: "Interactive practice tests from the Ñandú Mathematics Olympiad (2021–2026), organized with all 3 levels per year in dedicated yearly files to build strong problem-solving skills.",
+    nanduQuickYearsLabel: "Direct access by year (all 3 levels):",
+    nanduBtn: "🇦🇷 Ñandú Years (2021–2026)",
 
     // Section 2: PDF Downloads
     sec2Title: "Download Official Exam Papers in PDF (Free)",
@@ -207,6 +238,12 @@ export default function ProtipaHubPage() {
             "position": 3,
             "name": locale === 'en' ? "Official Exam Papers Archive (2020–2026)" : "Αρχείο Επίσημων Θεμάτων Εξετάσεων (2020–2026)",
             "url": `${baseUrl}/protipa/pragmatika-themata`
+          },
+          {
+            "@type": "ListItem",
+            "position": 4,
+            "name": locale === 'en' ? "Ñandú Mathematics Olympiad (2021–2026)" : "Ολυμπιάδα Μαθηματικών Ñandú (2021–2026)",
+            "url": `${baseUrl}/protipa/nandu-2026`
           }
         ]
       }
@@ -274,7 +311,7 @@ export default function ProtipaHubPage() {
         </header>
 
         {/* SECTION 1: ΔΙΑΔΡΑΣΤΙΚΗ ΕΞΑΣΚΗΣΗ & ΠΡΟΣΟΜΟΙΩΣΗ */}
-        <section className="space-y-4">
+        <section className="space-y-5">
           <div>
             <h2 className="text-lg sm:text-xl md:text-2xl font-black text-slate-900 flex items-center gap-2">
               <span aria-hidden="true">💻</span> {t.sec1Title}
@@ -284,6 +321,7 @@ export default function ProtipaHubPage() {
             </p>
           </div>
 
+          {/* ΠΡΩΤΗ ΓΡΑΜΜΗ: ΠΡΟΣΟΜΟΙΩΣΗ & ΕΠΙΣΗΜΑ ΘΕΜΑΤΑ */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
 
             {/* ΚΑΡΤΑ 1: ΤΕΣΤ ΠΡΟΣΟΜΟΙΩΣΗΣ */}
@@ -367,6 +405,74 @@ export default function ProtipaHubPage() {
               </Link>
             </article>
 
+          </div>
+
+          {/* ΔΕΥΤΕΡΗ ΓΡΑΜΜΗ: ΔΙΕΘΝΕΙΣ ΟΛΥΜΠΙΑΔΕΣ (ÑANDÚ ΑΡΓΕΝΤΙΝΗΣ + ΜΕΛΛΟΝΤΙΚΗ ΧΩΡΑ) */}
+          <div className="pt-2 space-y-3">
+            <div>
+              <h3 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
+                <span aria-hidden="true">🌍</span> {t.olympiadSecTitle}
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-500">
+                {t.olympiadSecSubtitle}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+
+              {/* ΚΑΡΤΑ 3: ΟΛΥΜΠΙΑΔΑ ΜΑΘΗΜΑΤΙΚΩΝ ÑANDÚ (ΑΡΓΕΝΤΙΝΗ) */}
+              <article className="bg-white border-2 border-sky-200 hover:border-sky-400 rounded-3xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-5">
+                <div className="space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-sky-100 text-sky-800 flex items-center justify-center text-2xl font-black shadow-xs">
+                    <span aria-hidden="true">🇦🇷</span>
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-black uppercase tracking-wider text-sky-700 block mb-1">
+                      {t.nanduBadge}
+                    </span>
+                    <h4 className="text-lg sm:text-xl font-black text-slate-900">
+                      {t.nanduTitle}
+                    </h4>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    {t.nanduDesc}
+                  </p>
+
+                  {/* Άμεσα Links ανά Έτος (2021–2026) */}
+                  <div className="pt-1">
+                    <span className="text-[11px] font-bold text-slate-500 block mb-2">
+                      {t.nanduQuickYearsLabel}
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {NANDU_YEARS.map((item) => (
+                        <Link
+                          key={item.year}
+                          href={`/protipa/${item.slug}`}
+                          locale={locale}
+                          className={`px-2.5 py-1 rounded-xl text-xs font-black transition ${
+                            item.highlight
+                              ? 'bg-sky-400 hover:bg-sky-500 text-slate-950 shadow-xs'
+                              : 'bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-900'
+                          }`}
+                        >
+                          {item.highlight ? `🔥 ${item.year}` : item.year}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <Link
+                  href="/protipa/nandu-2026"
+                  locale={locale}
+                  className="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 px-4 rounded-2xl text-xs sm:text-sm transition shadow-sm flex items-center justify-center gap-2 active:scale-95 touch-manipulation cursor-pointer"
+                >
+                  <span>{t.nanduBtn}</span>
+                  <span aria-hidden="true">➔</span>
+                </Link>
+              </article>
+
+            </div>
           </div>
         </section>
 

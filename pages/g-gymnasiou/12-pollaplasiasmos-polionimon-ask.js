@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -91,6 +91,27 @@ const Radical = ({ children, className = '' }) => {
     </span>
   );
 };
+
+function randomInt(maxExclusive) {
+  if (maxExclusive <= 0) return 0;
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    const arr = new Uint32Array(1);
+    window.crypto.getRandomValues(arr);
+    return arr[0] % maxExclusive;
+  }
+  return Math.floor(Math.random() * maxExclusive);
+}
+
+function generateNextSeeds(prevSeeds, count = 10) {
+  return Array.from({ length: count }, (_, idx) => {
+    const prev = prevSeeds?.[idx] ?? 0;
+    let next = randomInt(100000);
+    if (next % 10 === prev % 10) {
+      next = (next + 1 + randomInt(9)) % 100000;
+    }
+    return next;
+  });
+}
 
 function deterministicOrder(items, seed) {
   const arr = [...items];
@@ -245,7 +266,7 @@ const I18N = {
   }
 };
 
-// 10 εκδοχές για Q1 (Σωστό / Λάθος - Κανόνες πολλαπλασιασμού)
+// 10 εκδοχές για Q1
 const Q1_VARIANTS = [
   { isTrue: true, mode: 'addExponents' },
   { isTrue: false, mode: 'multiplyExponents' },
@@ -259,7 +280,9 @@ const Q1_VARIANTS = [
   { isTrue: true, mode: 'algebraTilesArea' }
 ];
 
-function renderQ1Statement(v, isEn) {
+function renderQ1Statement(v, isEn, mult) {
+  const k1 = 2 + (mult % 7);
+  const k2 = 3 + ((mult * 2) % 7);
   if (v.mode === 'addExponents') {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -306,14 +329,14 @@ function renderQ1Statement(v, isEn) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'For every real number x, the product' : 'Για κάθε πραγματικό αριθμό x, το γινόμενο'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <span className="whitespace-nowrap">(x ＋ 2)</span>
+          <span className="whitespace-nowrap">{`(x ＋ ${k1})`}</span>
           <span>·</span>
-          <span className="whitespace-nowrap">(x ＋ 3)</span>
+          <span className="whitespace-nowrap">{`(x ＋ ${k2})`}</span>
         </span>
         <span>{isEn ? 'equals' : 'ισούται με'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
           <Pow base="x" exp="2" />
-          <span>＋ 6</span>
+          <span>{`＋ ${k1 * k2}`}</span>
         </span>
         <span>.</span>
       </span>
@@ -328,9 +351,9 @@ function renderQ1Statement(v, isEn) {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Expanding' : 'Αναπτύσσοντας την παράσταση'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">－3 · (x － 4)</span>
+        <span className="whitespace-nowrap font-mono font-bold">{`－${k1} · (x － ${k2})`}</span>
         <span>{isEn ? 'gives' : 'προκύπτει'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">－3 · x － 12</span>
+        <span className="whitespace-nowrap font-mono font-bold">{`－${k1} · x － ${k1 * k2}`}</span>
         <span>.</span>
       </span>
     );
@@ -363,7 +386,7 @@ function renderQ1Statement(v, isEn) {
   );
 }
 
-// 10 εκδοχές για Q2 (MCQ - Πολλαπλασιασμός δύο μονωνύμων)
+// 10 εκδοχές για Q2
 const Q2_VARIANTS = [
   { c1: -3, e1: 2, c2: 4, e2: 3 },
   { c1: 5, e1: 3, c2: -2, e2: 4 },
@@ -377,7 +400,7 @@ const Q2_VARIANTS = [
   { c1: 4, e1: 3, c2: 7, e2: 4 }
 ];
 
-// 10 εκδοχές για Q3 (MCQ - Πολλαπλασιασμός μονωνύμου με διώνυμο)
+// 10 εκδοχές για Q3
 const Q3_VARIANTS = [
   { m: 3, a: 2, b: -5 },
   { m: -4, a: 3, b: -2 },
@@ -391,7 +414,7 @@ const Q3_VARIANTS = [
   { m: -6, a: -2, b: 3 }
 ];
 
-// 10 εκδοχές για Q4 (Input - Συντελεστής του x στο γινόμενο (x + a)(x + b))
+// 10 εκδοχές για Q4
 const Q4_VARIANTS = [
   { a: 3, b: 5 },
   { a: -4, b: 7 },
@@ -405,7 +428,7 @@ const Q4_VARIANTS = [
   { a: -2, b: -8 }
 ];
 
-// 10 εκδοχές για Q5 (Input - Σταθερός όρος στο γινόμενο (2x + a)(3x + b))
+// 10 εκδοχές για Q5
 const Q5_VARIANTS = [
   { m: 2, a: -3, n: 3, b: 4 },
   { m: 3, a: 5, n: 2, b: -2 },
@@ -419,7 +442,7 @@ const Q5_VARIANTS = [
   { m: 2, a: 8, n: 4, b: -5 }
 ];
 
-// 10 εκδοχές για Q6 (Input - Συντελεστής του x στο γινόμενο (m·x + a)(n·x + b))
+// 10 εκδοχές για Q6
 const Q6_VARIANTS = [
   { m: 2, a: 3, n: 4, b: -1 },
   { m: 3, a: -2, n: 2, b: 5 },
@@ -433,7 +456,7 @@ const Q6_VARIANTS = [
   { m: 3, a: -4, n: 2, b: -3 }
 ];
 
-// 10 εκδοχές για Q7 (MCQ - Βαθμός γινομένου δύο πολυωνύμων)
+// 10 εκδοχές για Q7
 const Q7_VARIANTS = [
   { deg1: 2, deg2: 3 },
   { deg1: 1, deg2: 4 },
@@ -447,7 +470,7 @@ const Q7_VARIANTS = [
   { deg1: 4, deg2: 5 }
 ];
 
-// 10 εκδοχές για Q8 (MCQ - Πλήρες ανάπτυγμα (x + a)(x + b))
+// 10 εκδοχές για Q8
 const Q8_VARIANTS = [
   { a: 4, b: 2 },
   { a: 5, b: -2 },
@@ -461,7 +484,7 @@ const Q8_VARIANTS = [
   { a: -2, b: -7 }
 ];
 
-// 10 εκδοχές για Q9 (Problem - Εμβαδόν ορθογωνίου ως πολυώνυμο)
+// 10 εκδοχές για Q9
 const Q9_VARIANTS = [
   { m: 2, a: 3, n: 1, b: 4 },
   { m: 3, a: 1, n: 2, b: -1 },
@@ -475,7 +498,7 @@ const Q9_VARIANTS = [
   { m: 4, a: 3, n: 2, b: -1 }
 ];
 
-// 10 εκδοχές για Q10 (Problem - Αριθμητική τιμή εμβαδού / γινομένου σε συγκεκριμένο x)
+// 10 εκδοχές για Q10
 const Q10_VARIANTS = [
   { m: 2, a: 1, n: 3, b: -2, x: 3 },
   { m: 3, a: -1, n: 2, b: 4, x: 2 },
@@ -492,12 +515,14 @@ const Q10_VARIANTS = [
 function buildQuestionsFromSeeds(seeds, isEn, t) {
   const qList = [];
 
-  // Q1
-  const v1 = Q1_VARIANTS[seeds[0] % Q1_VARIANTS.length];
+  // Q1 (10 εκδοχές × πολλαπλασιαστής)
+  const s0 = seeds[0] ?? 0;
+  const v1 = Q1_VARIANTS[s0 % Q1_VARIANTS.length];
+  const mult1 = Math.floor(s0 / 10);
   qList.push({
     id: 1,
     title: isEn ? 'Rules of Polynomial Multiplication' : 'Κανόνες Πολλαπλασιασμού Πολυωνύμων',
-    prompt: renderQ1Statement(v1, isEn),
+    prompt: renderQ1Statement(v1, isEn, mult1),
     type: 'tf',
     correct: v1.isTrue ? t.trueLabel : t.falseLabel,
     options: [t.trueLabel, t.falseLabel],
@@ -506,16 +531,19 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       : 'Στον πολλαπλασιασμό δυνάμεων του x προσθέτουμε τους εκθέτες, πολλαπλασιάζουμε κάθε όρο του πρώτου πολυωνύμου με κάθε όρο του δεύτερου και ο βαθμός του γινομένου είναι το άθροισμα των βαθμών.'
   });
 
-  // Q2
-  const v2 = Q2_VARIANTS[seeds[1] % Q2_VARIANTS.length];
-  const prodC2 = v2.c1 * v2.c2;
+  // Q2 (10 εκδοχές × κλιμάκωση = 30+ μοναδικές ασκήσεις)
+  const s1 = seeds[1] ?? 1;
+  const v2 = Q2_VARIANTS[s1 % Q2_VARIANTS.length];
+  const sc2 = 1 + (Math.floor(s1 / 10) % 3);
+  const c1_2 = v2.c1 * sc2;
+  const prodC2 = c1_2 * v2.c2;
   const sumE2 = v2.e1 + v2.e2;
   const prodE2 = v2.e1 * v2.e2;
   const q2Correct = `${prodC2}|${sumE2}`;
   const q2Distractors = [
     `${prodC2}|${prodE2 === sumE2 ? sumE2 + 2 : prodE2}`,
     `${-prodC2}|${sumE2}`,
-    `${v2.c1 + v2.c2 === 0 ? prodC2 + 3 : v2.c1 + v2.c2}|${sumE2}`,
+    `${c1_2 + v2.c2 === 0 ? prodC2 + 3 : c1_2 + v2.c2}|${sumE2}`,
     `${prodC2}|${sumE2 + 1}`
   ];
   qList.push({
@@ -527,7 +555,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
           <span className="inline-flex items-center whitespace-nowrap">
             <span>(</span>
-            <MonomialPow coef={v2.c1} exp={v2.e1} />
+            <MonomialPow coef={c1_2} exp={v2.e1} />
             <span>)</span>
           </span>
           <span>·</span>
@@ -541,7 +569,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     ),
     type: 'mcq',
     correct: q2Correct,
-    options: buildFourUniqueOptions(q2Correct, q2Distractors, seeds[1]),
+    options: buildFourUniqueOptions(q2Correct, q2Distractors, s1),
     renderOption: (opt) => {
       const [cc, ee] = opt.split('|').map(Number);
       return <MonomialPow coef={cc} exp={ee} />;
@@ -551,7 +579,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Coefficients' : 'Γινόμενο συντελεστών',
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <span className="whitespace-nowrap">{`(${formatSigned(v2.c1)}) · (${formatSigned(v2.c2)})`}</span>
+            <span className="whitespace-nowrap">{`(${formatSigned(c1_2)}) · (${formatSigned(v2.c2)})`}</span>
             <span className="whitespace-nowrap">{`＝ ${formatSigned(prodC2)}`}</span>
           </span>
         )
@@ -588,14 +616,16 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // Q3
-  const v3 = Q3_VARIANTS[seeds[2] % Q3_VARIANTS.length];
+  // Q3 (10 εκδοχές × 5 μετατοπίσεις b = 50 μοναδικές ασκήσεις)
+  const s2 = seeds[2] ?? 2;
+  const v3 = Q3_VARIANTS[s2 % Q3_VARIANTS.length];
+  const b3 = v3.b + ((Math.floor(s2 / 10) % 5) - 2);
   const pA3 = v3.m * v3.a;
-  const pB3 = v3.m * v3.b;
+  const pB3 = v3.m * b3;
   const q3Correct = `${pA3}|${pB3}`;
   const q3Distractors = [
     `${pA3}|${-pB3}`,
-    `${pA3}|${v3.b}`,
+    `${pA3}|${b3}`,
     `${-pA3}|${pB3}`,
     `${pA3 + 1}|${pB3}`
   ];
@@ -607,13 +637,13 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         <span>{isEn ? 'Expand the product:' : 'Αναπτύξτε το γινόμενο:'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
           <span className="whitespace-nowrap">{`${formatSigned(v3.m)} · x ·`}</span>
-          <BinomialFactor m={v3.a} a={v3.b} />
+          <BinomialFactor m={v3.a} a={b3} />
         </span>
       </span>
     ),
     type: 'mcq',
     correct: q3Correct,
-    options: buildFourUniqueOptions(q3Correct, q3Distractors, seeds[2]),
+    options: buildFourUniqueOptions(q3Correct, q3Distractors, s2),
     renderOption: (opt) => {
       const [aa, bb] = opt.split('|').map(Number);
       return (
@@ -643,7 +673,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Second term' : 'Δεύτερο γινόμενο',
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <span className="whitespace-nowrap">{`(${formatSigned(v3.m)} · x) · (${formatSigned(v3.b)})`}</span>
+            <span className="whitespace-nowrap">{`(${formatSigned(v3.m)} · x) · (${formatSigned(b3)})`}</span>
             <span className="whitespace-nowrap">{`＝ ${formatSigned(pB3)} · x`}</span>
           </span>
         )
@@ -652,21 +682,21 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     explanation: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Applying the distributive property gives' : 'Με την επιμεριστική ιδιότητα προκύπτει'}</span>
-        <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{formatSigned(pA3)} ·</span>
-            <Pow base="x" exp="2" />
-          </span>
-          <span className="whitespace-nowrap">{formatMidSigned(pB3, ' · x')}</span>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
+          <span>{formatSigned(pA3)} ·</span>
+          <Pow base="x" exp="2" />
+          <span>{formatMidSigned(pB3, ' · x')}</span>
         </span>
         <span>.</span>
       </span>
     )
   });
 
-  // Q4
-  const v4 = Q4_VARIANTS[seeds[3] % Q4_VARIANTS.length];
-  const ansX4 = v4.a + v4.b;
+  // Q4 (10 εκδοχές × 6 μετατοπίσεις b = 60 μοναδικές ασκήσεις)
+  const s3 = seeds[3] ?? 3;
+  const v4 = Q4_VARIANTS[s3 % Q4_VARIANTS.length];
+  const b4 = v4.b + ((Math.floor(s3 / 10) % 6) - 2);
+  const ansX4 = v4.a + b4;
   qList.push({
     id: 4,
     title: isEn ? 'Linear Coefficient in (x ＋ a)(x ＋ b)' : 'Συντελεστής του x στο Γινόμενο (x ＋ a)(x ＋ b)',
@@ -676,7 +706,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
           <BinomialFactor m={1} a={v4.a} />
           <span>·</span>
-          <BinomialFactor m={1} a={v4.b} />
+          <BinomialFactor m={1} a={b4} />
         </span>
         <span>
           {isEn
@@ -692,7 +722,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Cross terms with x' : 'Όροι με x',
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <span className="whitespace-nowrap">{`${formatSigned(v4.b)} · x`}</span>
+            <span className="whitespace-nowrap">{`${formatSigned(b4)} · x`}</span>
             <span className="whitespace-nowrap">{formatMidSigned(v4.a, ' · x')}</span>
           </span>
         )
@@ -701,20 +731,22 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Coefficient of x' : 'Συντελεστής του x',
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <span className="whitespace-nowrap">{`${formatSigned(v4.a)} ${formatMidSigned(v4.b)}`}</span>
+            <span className="whitespace-nowrap">{`${formatSigned(v4.a)} ${formatMidSigned(b4)}`}</span>
             <span className="whitespace-nowrap">{`＝ ${formatSigned(ansX4)}`}</span>
           </span>
         )
       }
     ],
     explanation: isEn
-      ? `Combining the x terms gives (${formatSigned(v4.a)} ${formatMidSigned(v4.b)}) · x ＝ ${formatSigned(ansX4)} · x.`
-      : `Ανάγοντας τους όρους του x προκύπτει (${formatSigned(v4.a)} ${formatMidSigned(v4.b)}) · x ＝ ${formatSigned(ansX4)} · x.`
+      ? `Combining the x terms gives (${formatSigned(v4.a)} ${formatMidSigned(b4)}) · x ＝ ${formatSigned(ansX4)} · x.`
+      : `Ανάγοντας τους όρους του x προκύπτει (${formatSigned(v4.a)} ${formatMidSigned(b4)}) · x ＝ ${formatSigned(ansX4)} · x.`
   });
 
-  // Q5
-  const v5 = Q5_VARIANTS[seeds[4] % Q5_VARIANTS.length];
-  const ansC5 = v5.a * v5.b;
+  // Q5 (10 εκδοχές × 5 μετατοπίσεις b = 50 μοναδικές ασκήσεις)
+  const s4 = seeds[4] ?? 4;
+  const v5 = Q5_VARIANTS[s4 % Q5_VARIANTS.length];
+  const b5 = v5.b + ((Math.floor(s4 / 10) % 5) - 2);
+  const ansC5 = v5.a * b5;
   qList.push({
     id: 5,
     title: isEn ? 'Constant Term of Product' : 'Σταθερός Όρος του Γινομένου',
@@ -724,7 +756,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
           <BinomialFactor m={v5.m} a={v5.a} />
           <span>·</span>
-          <BinomialFactor m={v5.n} a={v5.b} />
+          <BinomialFactor m={v5.n} a={b5} />
         </span>
         <span>{isEn ? '?' : ';'}</span>
       </span>
@@ -736,20 +768,22 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Product of constants' : 'Γινόμενο σταθερών όρων',
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <span className="whitespace-nowrap">{`(${formatSigned(v5.a)}) · (${formatSigned(v5.b)})`}</span>
+            <span className="whitespace-nowrap">{`(${formatSigned(v5.a)}) · (${formatSigned(b5)})`}</span>
             <span className="whitespace-nowrap">{`＝ ${formatSigned(ansC5)}`}</span>
           </span>
         )
       }
     ],
     explanation: isEn
-      ? `The constant term is the product of the two constant terms: (${formatSigned(v5.a)}) · (${formatSigned(v5.b)}) ＝ ${formatSigned(ansC5)}.`
-      : `Ο σταθερός όρος είναι το γινόμενο των σταθερών όρων: (${formatSigned(v5.a)}) · (${formatSigned(v5.b)}) ＝ ${formatSigned(ansC5)}.`
+      ? `The constant term is the product of the two constant terms: (${formatSigned(v5.a)}) · (${formatSigned(b5)}) ＝ ${formatSigned(ansC5)}.`
+      : `Ο σταθερός όρος είναι το γινόμενο των σταθερών όρων: (${formatSigned(v5.a)}) · (${formatSigned(b5)}) ＝ ${formatSigned(ansC5)}.`
   });
 
-  // Q6
-  const v6 = Q6_VARIANTS[seeds[5] % Q6_VARIANTS.length];
-  const ansB6 = v6.m * v6.b + v6.a * v6.n;
+  // Q6 (10 εκδοχές × 5 μετατοπίσεις b = 50 μοναδικές ασκήσεις)
+  const s5 = seeds[5] ?? 5;
+  const v6 = Q6_VARIANTS[s5 % Q6_VARIANTS.length];
+  const b6 = v6.b + ((Math.floor(s5 / 10) % 5) - 2);
+  const ansB6 = v6.m * b6 + v6.a * v6.n;
   qList.push({
     id: 6,
     title: isEn ? 'Coefficient of x in Binomial Product' : 'Συντελεστής του x σε Γινόμενο Διωνύμων',
@@ -759,7 +793,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
           <BinomialFactor m={v6.m} a={v6.a} />
           <span>·</span>
-          <BinomialFactor m={v6.n} a={v6.b} />
+          <BinomialFactor m={v6.n} a={b6} />
         </span>
         <span>.</span>
       </span>
@@ -771,9 +805,9 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Outer & inner x products' : 'Εξωτερικά & εσωτερικά γινόμενα x',
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <span className="whitespace-nowrap">{`${v6.m} · (${formatSigned(v6.b)}) · x`}</span>
+            <span className="whitespace-nowrap">{`${v6.m} · (${formatSigned(b6)}) · x`}</span>
             <span className="whitespace-nowrap">{`＋ (${formatSigned(v6.a)}) · ${v6.n} · x`}</span>
-            <span className="whitespace-nowrap">{`＝ ${formatSigned(v6.m * v6.b)} · x`}</span>
+            <span className="whitespace-nowrap">{`＝ ${formatSigned(v6.m * b6)} · x`}</span>
             <span className="whitespace-nowrap">{formatMidSigned(v6.a * v6.n, ' · x')}</span>
           </span>
         )
@@ -782,20 +816,22 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Total coefficient' : 'Συνολικός συντελεστής',
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <span className="whitespace-nowrap">{`${formatSigned(v6.m * v6.b)} ${formatMidSigned(v6.a * v6.n)}`}</span>
+            <span className="whitespace-nowrap">{`${formatSigned(v6.m * b6)} ${formatMidSigned(v6.a * v6.n)}`}</span>
             <span className="whitespace-nowrap">{`＝ ${formatSigned(ansB6)}`}</span>
           </span>
         )
       }
     ],
     explanation: isEn
-      ? `Combining the x terms gives ${formatSigned(v6.m * v6.b)} · x ${formatMidSigned(v6.a * v6.n, ' · x')} ＝ ${formatSigned(ansB6)} · x.`
-      : `Ανάγοντας τους όρους με x προκύπτει ${formatSigned(v6.m * v6.b)} · x ${formatMidSigned(v6.a * v6.n, ' · x')} ＝ ${formatSigned(ansB6)} · x.`
+      ? `Combining the x terms gives ${formatSigned(v6.m * b6)} · x ${formatMidSigned(v6.a * v6.n, ' · x')} ＝ ${formatSigned(ansB6)} · x.`
+      : `Ανάγοντας τους όρους με x προκύπτει ${formatSigned(v6.m * b6)} · x ${formatMidSigned(v6.a * v6.n, ' · x')} ＝ ${formatSigned(ansB6)} · x.`
   });
 
-  // Q7
-  const v7 = Q7_VARIANTS[seeds[6] % Q7_VARIANTS.length];
-  const sumDeg7 = v7.deg1 + v7.deg2;
+  // Q7 (10 εκδοχές × 3 μετατοπίσεις deg2 = 30+ μοναδικές ασκήσεις)
+  const s6 = seeds[6] ?? 6;
+  const v7 = Q7_VARIANTS[s6 % Q7_VARIANTS.length];
+  const deg2_7 = v7.deg2 + (Math.floor(s6 / 10) % 3);
+  const sumDeg7 = v7.deg1 + deg2_7;
   const q7Correct = `${sumDeg7}${t.degreeSuffix}`;
   const q7Distractors = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20]
     .filter((d) => d !== sumDeg7)
@@ -807,29 +843,31 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>
           {isEn
-            ? `If P(x) is a polynomial of degree ${v7.deg1} and Q(x) is a polynomial of degree ${v7.deg2}, what is the degree of P(x) · Q(x)?`
-            : `Αν το P(x) είναι πολυώνυμο ${v7.deg1}ου βαθμού και το Q(x) είναι πολυώνυμο ${v7.deg2}ου βαθμού, ποιος είναι ο βαθμός του γινομένου P(x) · Q(x);`}
+            ? `If P(x) is a polynomial of degree ${v7.deg1} and Q(x) is a polynomial of degree ${deg2_7}, what is the degree of P(x) · Q(x)?`
+            : `Αν το P(x) είναι πολυώνυμο ${v7.deg1}ου βαθμού και το Q(x) είναι πολυώνυμο ${deg2_7}ου βαθμού, ποιος είναι ο βαθμός του γινομένου P(x) · Q(x);`}
         </span>
       </span>
     ),
     type: 'mcq',
     correct: q7Correct,
-    options: buildFourUniqueOptions(q7Correct, q7Distractors, seeds[6]),
+    options: buildFourUniqueOptions(q7Correct, q7Distractors, s6),
     tableData: [
       {
         label: isEn ? 'Degree rule' : 'Κανόνας βαθμού γινομένου',
-        details: <span className="whitespace-nowrap">{`${v7.deg1} ＋ ${v7.deg2} ＝ ${sumDeg7}`}</span>
+        details: <span className="whitespace-nowrap">{`${v7.deg1} ＋ ${deg2_7} ＝ ${sumDeg7}`}</span>
       }
     ],
     explanation: isEn
-      ? `The degree of the product equals the sum of the degrees: ${v7.deg1} ＋ ${v7.deg2} ＝ ${sumDeg7}.`
-      : `Ο βαθμός του γινομένου ισούται με το άθροισμα των βαθμών: ${v7.deg1} ＋ ${v7.deg2} ＝ ${sumDeg7}.`
+      ? `The degree of the product equals the sum of the degrees: ${v7.deg1} ＋ ${deg2_7} ＝ ${sumDeg7}.`
+      : `Ο βαθμός του γινομένου ισούται με το άθροισμα των βαθμών: ${v7.deg1} ＋ ${deg2_7} ＝ ${sumDeg7}.`
   });
 
-  // Q8
-  const v8 = Q8_VARIANTS[seeds[7] % Q8_VARIANTS.length];
-  const sB8 = v8.a + v8.b;
-  const sC8 = v8.a * v8.b;
+  // Q8 (10 εκδοχές × 5 μετατοπίσεις b = 50 μοναδικές ασκήσεις)
+  const s7 = seeds[7] ?? 7;
+  const v8 = Q8_VARIANTS[s7 % Q8_VARIANTS.length];
+  const b8 = v8.b + ((Math.floor(s7 / 10) % 5) - 2);
+  const sB8 = v8.a + b8;
+  const sC8 = v8.a * b8;
   const q8Correct = `1|${sB8}|${sC8}`;
   const q8Distractors = [
     `1|${sC8}|${sB8}`,
@@ -846,13 +884,13 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
           <BinomialFactor m={1} a={v8.a} />
           <span>·</span>
-          <BinomialFactor m={1} a={v8.b} />
+          <BinomialFactor m={1} a={b8} />
         </span>
       </span>
     ),
     type: 'mcq',
     correct: q8Correct,
-    options: buildFourUniqueOptions(q8Correct, q8Distractors, seeds[7]),
+    options: buildFourUniqueOptions(q8Correct, q8Distractors, s7),
     renderOption: (opt) => {
       const [, bb, cc] = opt.split('|').map(Number);
       return (
@@ -868,7 +906,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Sum (a ＋ b)' : 'Άθροισμα (a ＋ b)',
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <span className="whitespace-nowrap">{`${formatSigned(v8.a)} ${formatMidSigned(v8.b)}`}</span>
+            <span className="whitespace-nowrap">{`${formatSigned(v8.a)} ${formatMidSigned(b8)}`}</span>
             <span className="whitespace-nowrap">{`＝ ${formatSigned(sB8)}`}</span>
           </span>
         )
@@ -877,7 +915,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Product (a · b)' : 'Γινόμενο (a · b)',
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <span className="whitespace-nowrap">{`(${formatSigned(v8.a)}) · (${formatSigned(v8.b)})`}</span>
+            <span className="whitespace-nowrap">{`(${formatSigned(v8.a)}) · (${formatSigned(b8)})`}</span>
             <span className="whitespace-nowrap">{`＝ ${formatSigned(sC8)}`}</span>
           </span>
         )
@@ -898,11 +936,13 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // Q9
-  const v9 = Q9_VARIANTS[seeds[8] % Q9_VARIANTS.length];
+  // Q9 (10 εκδοχές × 4 μετατοπίσεις b = 40 μοναδικά προβλήματα)
+  const s8 = seeds[8] ?? 8;
+  const v9 = Q9_VARIANTS[s8 % Q9_VARIANTS.length];
+  const b9 = v9.b + ((Math.floor(s8 / 10) % 4) - 1);
   const areaA9 = v9.m * v9.n;
-  const areaB9 = v9.m * v9.b + v9.a * v9.n;
-  const areaC9 = v9.a * v9.b;
+  const areaB9 = v9.m * b9 + v9.a * v9.n;
+  const areaC9 = v9.a * b9;
   const q9Correct = `${areaA9}|${areaB9}|${areaC9}`;
   const q9Distractors = [
     `${areaA9}|${-areaB9}|${areaC9}`,
@@ -923,7 +963,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         <span>{isEn ? 'and width' : 'και πλάτος'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
           <span className="whitespace-nowrap">{`${v9.n} · x`}</span>
-          <span className="whitespace-nowrap">{formatMidSigned(v9.b)}</span>
+          <span className="whitespace-nowrap">{formatMidSigned(b9)}</span>
         </span>
         <span>
           {isEn
@@ -934,7 +974,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     ),
     type: 'mcq',
     correct: q9Correct,
-    options: buildFourUniqueOptions(q9Correct, q9Distractors, seeds[8]),
+    options: buildFourUniqueOptions(q9Correct, q9Distractors, s8),
     renderOption: (opt) => {
       const [aa, bb, cc] = opt.split('|').map(Number);
       return <QuadraticExpr a={aa} b={bb} c={cc} />;
@@ -948,7 +988,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
               <span>{`${areaA9} ·`}</span>
               <Pow base="x" exp="2" />
             </span>
-            <span className="whitespace-nowrap">{formatMidSigned(v9.m * v9.b, ' · x')}</span>
+            <span className="whitespace-nowrap">{formatMidSigned(v9.m * b9, ' · x')}</span>
             <span className="whitespace-nowrap">{formatMidSigned(v9.a * v9.n, ' · x')}</span>
             <span className="whitespace-nowrap">{formatMidSigned(areaC9)}</span>
           </span>
@@ -970,10 +1010,12 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // Q10
-  const v10 = Q10_VARIANTS[seeds[9] % Q10_VARIANTS.length];
-  const lenVal10 = v10.m * v10.x + v10.a;
-  const widVal10 = v10.n * v10.x + v10.b;
+  // Q10 (10 εκδοχές × 3 μετατοπίσεις x = 30+ μοναδικά προβλήματα)
+  const s9 = seeds[9] ?? 9;
+  const v10 = Q10_VARIANTS[s9 % Q10_VARIANTS.length];
+  const x10 = v10.x + (Math.floor(s9 / 10) % 3);
+  const lenVal10 = v10.m * x10 + v10.a;
+  const widVal10 = v10.n * x10 + v10.b;
   const prodVal10 = lenVal10 * widVal10;
   const pA10 = v10.m * v10.n;
   const pB10 = v10.m * v10.b + v10.a * v10.n;
@@ -995,8 +1037,8 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         </span>
         <span>
           {isEn
-            ? `. Find the numerical value of the product P(x) · Q(x) for x ＝ ${v10.x}.`
-            : `. Βρείτε την αριθμητική τιμή του γινομένου P(x) · Q(x) όταν x ＝ ${v10.x}.`}
+            ? `. Find the numerical value of the product P(x) · Q(x) for x ＝ ${x10}.`
+            : `. Βρείτε την αριθμητική τιμή του γινομένου P(x) · Q(x) όταν x ＝ ${x10}.`}
         </span>
       </span>
     ),
@@ -1008,10 +1050,10 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         details: <QuadraticExpr a={pA10} b={pB10} c={pC10} />
       },
       {
-        label: isEn ? `2. Evaluate at x ＝ ${v10.x}` : `2. Υπολογισμός για x ＝ ${v10.x}`,
+        label: isEn ? `2. Evaluate at x ＝ ${x10}` : `2. Υπολογισμός για x ＝ ${x10}`,
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <span className="whitespace-nowrap">{`P(${v10.x}) · Q(${v10.x})`}</span>
+            <span className="whitespace-nowrap">{`P(${x10}) · Q(${x10})`}</span>
             <span className="whitespace-nowrap">{`＝ ${lenVal10} · ${widVal10}`}</span>
             <span className="whitespace-nowrap">{`＝ ${prodVal10}`}</span>
           </span>
@@ -1026,8 +1068,8 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         </span>
         <span>
           {isEn
-            ? `, and at x ＝ ${v10.x} we get ${lenVal10} · ${widVal10} ＝ ${prodVal10}.`
-            : ` και για x ＝ ${v10.x} έχουμε ${lenVal10} · ${widVal10} ＝ ${prodVal10}.`}
+            ? `, and at x ＝ ${x10} we get ${lenVal10} · ${widVal10} ＝ ${prodVal10}.`
+            : ` και για x ＝ ${x10} έχουμε ${lenVal10} · ${widVal10} ＝ ${prodVal10}.`}
         </span>
       </span>
     )
@@ -1050,9 +1092,12 @@ export default function PollaplasiasmosPolionimonExercises() {
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
 
+  useEffect(() => {
+    setSeeds((prev) => generateNextSeeds(prev, 10));
+  }, []);
+
   const loadNewSet = useCallback(() => {
-    const nextSeeds = Array.from({ length: 10 }, () => Math.floor(Math.random() * 100));
-    setSeeds(nextSeeds);
+    setSeeds((prev) => generateNextSeeds(prev, 10));
     setUserAnswers({});
     setSubmitted(false);
     setScore(0);

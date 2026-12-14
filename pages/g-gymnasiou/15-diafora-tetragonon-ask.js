@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -91,6 +91,27 @@ const Radical = ({ children, className = '' }) => {
     </span>
   );
 };
+
+function randomInt(maxExclusive) {
+  if (maxExclusive <= 0) return 0;
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    const arr = new Uint32Array(1);
+    window.crypto.getRandomValues(arr);
+    return arr[0] % maxExclusive;
+  }
+  return Math.floor(Math.random() * maxExclusive);
+}
+
+function generateNextSeeds(prevSeeds, count = 10) {
+  return Array.from({ length: count }, (_, idx) => {
+    const prev = prevSeeds?.[idx] ?? 0;
+    let next = randomInt(100000);
+    if (next % 10 === prev % 10) {
+      next = (next + 1 + randomInt(9)) % 100000;
+    }
+    return next;
+  });
+}
 
 function deterministicOrder(items, seed) {
   const arr = [...items];
@@ -242,7 +263,9 @@ const Q1_VARIANTS = [
   { isTrue: true, mode: 'reversedSumOrder' }
 ];
 
-function renderQ1Statement(v, isEn) {
+function renderQ1Statement(v, isEn, mult) {
+  const k1 = 2 + (mult % 8);
+  const k2 = 3 + ((mult * 2) % 8);
   if (v.mode === 'diffSquaresFormula') {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -262,9 +285,9 @@ function renderQ1Statement(v, isEn) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'For all real numbers x:' : 'Για κάθε πραγματικό αριθμό x ισχύει:'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <span>(x ＋ 4) · (x － 4) ＝</span>
+          <span>{`(x ＋ ${k1}) · (x － ${k1}) ＝`}</span>
           <Pow base="x" exp="2" />
-          <span>＋ 16</span>
+          <span>{`＋ ${k1 * k1}`}</span>
         </span>
         <span>.</span>
       </span>
@@ -280,13 +303,13 @@ function renderQ1Statement(v, isEn) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'The product' : 'Το γινόμενο'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <span>(3 · x ＋ 2) · (3 · x － 2)</span>
+          <span>{`(${k1} · x ＋ ${k2}) · (${k1} · x － ${k2})`}</span>
         </span>
         <span>{isEn ? 'equals' : 'ισούται με'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>3 ·</span>
+          <span>{`${k1} ·`}</span>
           <Pow base="x" exp="2" />
-          <span>－ 4</span>
+          <span>{`－ ${k2 * k2}`}</span>
         </span>
         <span>.</span>
       </span>
@@ -311,12 +334,12 @@ function renderQ1Statement(v, isEn) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'The product' : 'Το γινόμενο'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <span>(5 ＋ x) · (5 － x)</span>
+          <span>{`(${k1} ＋ x) · (${k1} － x)`}</span>
         </span>
         <span>{isEn ? 'equals' : 'ισούται με'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
           <Pow base="x" exp="2" />
-          <span>－ 25</span>
+          <span>{`－ ${k1 * k1}`}</span>
         </span>
         <span>.</span>
       </span>
@@ -339,9 +362,9 @@ function renderQ1Statement(v, isEn) {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'The product' : 'Το γινόμενο'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">(x ＋ 3) · (x － 3)</span>
+        <span className="whitespace-nowrap font-mono font-bold">{`(x ＋ ${k1}) · (x － ${k1})`}</span>
         <span>{isEn ? 'is identical to' : 'ταυτίζεται με το'}</span>
-        <Pow base="(x － 3)" exp="2" className="font-mono font-bold" />
+        <Pow base={`(x － ${k1})`} exp="2" className="font-mono font-bold" />
         <span>.</span>
       </span>
     );
@@ -353,12 +376,12 @@ function renderQ1Statement(v, isEn) {
   }
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <span>{isEn ? 'Because 4 ＋ x ＝ x ＋ 4, the product' : 'Επειδή 4 ＋ x ＝ x ＋ 4, το γινόμενο'}</span>
-      <span className="whitespace-nowrap font-mono font-bold">(4 ＋ x) · (x － 4)</span>
+      <span>{isEn ? `Because ${k1} ＋ x ＝ x ＋ ${k1}, the product` : `Επειδή ${k1} ＋ x ＝ x ＋ ${k1}, το γινόμενο`}</span>
+      <span className="whitespace-nowrap font-mono font-bold">{`(${k1} ＋ x) · (x － ${k1})`}</span>
       <span>{isEn ? 'equals' : 'ισούται με'}</span>
       <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
         <Pow base="x" exp="2" />
-        <span>－ 16</span>
+        <span>{`－ ${k1 * k1}`}</span>
       </span>
       <span>.</span>
     </span>
@@ -449,7 +472,7 @@ const Q7_VARIANTS = [
   { m: 6, b: 1 }
 ];
 
-// 10 εκδοχές για Q8 (Problem - Γρήγορος υπολογισμός (100 + k)(100 - k) ή (30 + k)(30 - k))
+// 10 εκδοχές για Q8 (Problem - Γρήγορος υπολογισμός (base10 + k)(base10 - k))
 const Q8_VARIANTS = [
   { base10: 100, k: 2 },
   { base10: 100, k: 3 },
@@ -494,12 +517,14 @@ const Q10_VARIANTS = [
 function buildQuestionsFromSeeds(seeds, isEn, t) {
   const qList = [];
 
-  // Q1
-  const v1 = Q1_VARIANTS[seeds[0] % Q1_VARIANTS.length];
+  // Q1 (10 εκδοχές × πολλαπλασιαστής)
+  const s0 = seeds[0] ?? 0;
+  const v1 = Q1_VARIANTS[s0 % Q1_VARIANTS.length];
+  const mult1 = Math.floor(s0 / 10);
   qList.push({
     id: 1,
     title: isEn ? 'Product of Sum and Difference Identity' : 'Ταυτότητα Γινομένου Αθροίσματος επί Διαφορά',
-    prompt: renderQ1Statement(v1, isEn),
+    prompt: renderQ1Statement(v1, isEn, mult1),
     type: 'tf',
     correct: v1.isTrue ? t.trueLabel : t.falseLabel,
     options: [t.trueLabel, t.falseLabel],
@@ -508,14 +533,16 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       : 'Η ταυτότητα (α ＋ β) · (α － β) ＝ α² － β² έχει πάντοτε πρόσημο πλην (－) ανάμεσα στα δύο τετράγωνα.'
   });
 
-  // Q2
-  const v2 = Q2_VARIANTS[seeds[1] % Q2_VARIANTS.length];
-  const sq2 = v2.b * v2.b;
+  // Q2 (10 εκδοχές × 6 μετατοπίσεις b = 60 μοναδικές ασκήσεις)
+  const s1 = seeds[1] ?? 1;
+  const v2 = Q2_VARIANTS[s1 % Q2_VARIANTS.length];
+  const b2 = v2.b + (Math.floor(s1 / 10) % 6);
+  const sq2 = b2 * b2;
   const q2Correct = `1|${-sq2}`;
   const q2Distractors = [
     `1|${sq2}`,
-    `1|${-2 * v2.b}`,
-    `1|${2 * v2.b}`,
+    `1|${-2 * b2}`,
+    `1|${2 * b2}`,
     `2|${-sq2}`
   ];
   qList.push({
@@ -525,15 +552,15 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Calculate the product:' : 'Υπολογίστε το γινόμενο:'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <span className="whitespace-nowrap">{`(x ＋ ${v2.b})`}</span>
+          <span className="whitespace-nowrap">{`(x ＋ ${b2})`}</span>
           <span>·</span>
-          <span className="whitespace-nowrap">{`(x － ${v2.b})`}</span>
+          <span className="whitespace-nowrap">{`(x － ${b2})`}</span>
         </span>
       </span>
     ),
     type: 'mcq',
     correct: q2Correct,
-    options: buildFourUniqueOptions(q2Correct, q2Distractors, seeds[1]),
+    options: buildFourUniqueOptions(q2Correct, q2Distractors, s1),
     renderOption: (opt) => {
       const [aa, cc] = opt.split('|').map(Number);
       return <DiffSquaresExpr a={aa} c={cc} />;
@@ -545,7 +572,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
           <span className="inline-flex flex-wrap items-center gap-1">
             <Pow base="x" exp="2" />
             <span>－</span>
-            <Pow base={v2.b} exp="2" />
+            <Pow base={b2} exp="2" />
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span>＝</span>
               <Pow base="x" exp="2" />
@@ -566,9 +593,11 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // Q3
-  const v3 = Q3_VARIANTS[seeds[2] % Q3_VARIANTS.length];
-  const ansC3 = -(v3.b * v3.b);
+  // Q3 (10 εκδοχές × 7 μετατοπίσεις b = 70 μοναδικές ασκήσεις)
+  const s2 = seeds[2] ?? 2;
+  const v3 = Q3_VARIANTS[s2 % Q3_VARIANTS.length];
+  const b3 = v3.b + (Math.floor(s2 / 10) % 7);
+  const ansC3 = -(b3 * b3);
   qList.push({
     id: 3,
     title: isEn ? 'Constant Term of (x ＋ b) · (x － b)' : 'Σταθερός Όρος του (x ＋ b) · (x － b)',
@@ -576,9 +605,9 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'In the simplified form of' : 'Στην ανηγμένη μορφή της παράστασης'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <span className="whitespace-nowrap">{`(x ＋ ${v3.b})`}</span>
+          <span className="whitespace-nowrap">{`(x ＋ ${b3})`}</span>
           <span>·</span>
-          <span className="whitespace-nowrap">{`(x － ${v3.b})`}</span>
+          <span className="whitespace-nowrap">{`(x － ${b3})`}</span>
         </span>
         <span>
           {isEn
@@ -595,20 +624,22 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         details: (
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
             <span>－</span>
-            <Pow base={v3.b} exp="2" />
+            <Pow base={b3} exp="2" />
             <span>{`＝ ${formatSigned(ansC3)}`}</span>
           </span>
         )
       }
     ],
     explanation: isEn
-      ? `The constant term is －(${v3.b})² ＝ ${formatSigned(ansC3)}.`
-      : `Ο σταθερός όρος είναι －(${v3.b})² ＝ ${formatSigned(ansC3)}.`
+      ? `The constant term is －(${b3})² ＝ ${formatSigned(ansC3)}.`
+      : `Ο σταθερός όρος είναι －(${b3})² ＝ ${formatSigned(ansC3)}.`
   });
 
-  // Q4
-  const v4 = Q4_VARIANTS[seeds[3] % Q4_VARIANTS.length];
-  const ansA4 = v4.m * v4.m;
+  // Q4 (10 εκδοχές × 5 μετατοπίσεις m = 50 μοναδικές ασκήσεις)
+  const s3 = seeds[3] ?? 3;
+  const v4 = Q4_VARIANTS[s3 % Q4_VARIANTS.length];
+  const m4 = v4.m + (Math.floor(s3 / 10) % 5);
+  const ansA4 = m4 * m4;
   qList.push({
     id: 4,
     title: isEn ? 'Leading Coefficient in (m·x ＋ b) · (m·x － b)' : 'Συντελεστής του x² στο (m·x ＋ b) · (m·x － b)',
@@ -618,9 +649,9 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         <Pow base="x" exp="2" className="font-mono font-bold" />
         <span>{isEn ? ' in the product ' : ' στο γινόμενο '}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <span className="whitespace-nowrap">{`(${v4.m} · x ＋ ${v4.b})`}</span>
+          <span className="whitespace-nowrap">{`(${m4} · x ＋ ${v4.b})`}</span>
           <span>·</span>
-          <span className="whitespace-nowrap">{`(${v4.m} · x － ${v4.b})`}</span>
+          <span className="whitespace-nowrap">{`(${m4} · x － ${v4.b})`}</span>
         </span>
         <span>{isEn ? '?' : ';'}</span>
       </span>
@@ -632,7 +663,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Square of first term' : 'Τετράγωνο πρώτου όρου',
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <Pow base={`(${v4.m} · x)`} exp="2" />
+            <Pow base={`(${m4} · x)`} exp="2" />
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span>{`＝ ${ansA4} ·`}</span>
               <Pow base="x" exp="2" />
@@ -645,7 +676,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Squaring the first term gives' : 'Υψώνοντας τον πρώτο όρο στο τετράγωνο προκύπτει'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <Pow base={`(${v4.m} · x)`} exp="2" />
+          <Pow base={`(${m4} · x)`} exp="2" />
           <span>{`＝ ${ansA4} ·`}</span>
           <Pow base="x" exp="2" />
         </span>
@@ -654,8 +685,10 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // Q5
-  const v5 = Q5_VARIANTS[seeds[4] % Q5_VARIANTS.length];
+  // Q5 (10 εκδοχές × 5 μετατοπίσεις m = 50 μοναδικές ασκήσεις)
+  const s4 = seeds[4] ?? 4;
+  const v5 = Q5_VARIANTS[s4 % Q5_VARIANTS.length];
+  const m5 = v5.m + (Math.floor(s4 / 10) % 5);
   qList.push({
     id: 5,
     title: isEn ? 'Linear Coefficient in (m·x ＋ b) · (m·x － b)' : 'Συντελεστής του x στο (m·x ＋ b) · (m·x － b)',
@@ -663,9 +696,9 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'In the simplified form of' : 'Στην ανηγμένη μορφή του γινομένου'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <span className="whitespace-nowrap">{`(${v5.m} · x ＋ ${v5.b})`}</span>
+          <span className="whitespace-nowrap">{`(${m5} · x ＋ ${v5.b})`}</span>
           <span>·</span>
-          <span className="whitespace-nowrap">{`(${v5.m} · x － ${v5.b})`}</span>
+          <span className="whitespace-nowrap">{`(${m5} · x － ${v5.b})`}</span>
         </span>
         <span>
           {isEn
@@ -679,7 +712,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     tableData: [
       {
         label: isEn ? 'Cancellation of x terms' : 'Εξουδετέρωση όρων x',
-        details: <span className="whitespace-nowrap">{`－${v5.m * v5.b} · x ＋ ${v5.m * v5.b} · x ＝ 0`}</span>
+        details: <span className="whitespace-nowrap">{`－${m5 * v5.b} · x ＋ ${m5 * v5.b} · x ＝ 0`}</span>
       }
     ],
     explanation: isEn
@@ -687,15 +720,17 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       : 'Οι αντίθετοι όροι του x αλληλοαναιρούνται πλήρως, οπότε ο συντελεστής του x είναι 0.'
   });
 
-  // Q6
-  const v6 = Q6_VARIANTS[seeds[5] % Q6_VARIANTS.length];
-  const sq6 = v6.b * v6.b;
+  // Q6 (10 εκδοχές × 6 μετατοπίσεις b = 60 μοναδικές ασκήσεις)
+  const s5 = seeds[5] ?? 5;
+  const v6 = Q6_VARIANTS[s5 % Q6_VARIANTS.length];
+  const b6 = v6.b + (Math.floor(s5 / 10) % 6);
+  const sq6 = b6 * b6;
   const q6Correct = `${sq6}|-1`;
   const q6Distractors = [
     `${-sq6}|1`,
     `${sq6}|1`,
     `${-sq6}|-1`,
-    `${v6.b * 2}|-1`
+    `${b6 * 2}|-1`
   ];
   qList.push({
     id: 6,
@@ -704,15 +739,15 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Expand the product:' : 'Υπολογίστε το γινόμενο:'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <span className="whitespace-nowrap">{`(${v6.b} ＋ x)`}</span>
+          <span className="whitespace-nowrap">{`(${b6} ＋ x)`}</span>
           <span>·</span>
-          <span className="whitespace-nowrap">{`(${v6.b} － x)`}</span>
+          <span className="whitespace-nowrap">{`(${b6} － x)`}</span>
         </span>
       </span>
     ),
     type: 'mcq',
     correct: q6Correct,
-    options: buildFourUniqueOptions(q6Correct, q6Distractors, seeds[5]),
+    options: buildFourUniqueOptions(q6Correct, q6Distractors, s5),
     renderOption: (opt) => {
       const [cConst, cX2] = opt.split('|').map(Number);
       return (
@@ -730,10 +765,10 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Identify α and β' : 'Αναγνώριση α και β',
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <span>{`α ＝ ${v6.b}, β ＝ x`}</span>
+            <span>{`α ＝ ${b6}, β ＝ x`}</span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span>⇒</span>
-              <Pow base={v6.b} exp="2" />
+              <Pow base={b6} exp="2" />
               <span>－</span>
               <Pow base="x" exp="2" />
               <span>{`＝ ${sq6} －`}</span>
@@ -746,7 +781,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     explanation: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Here α ＝' : 'Εδώ πρώτος όρος είναι το'}</span>
-        <span className="font-mono font-bold">{v6.b}</span>
+        <span className="font-mono font-bold">{b6}</span>
         <span>{isEn ? 'and β ＝ x, giving' : 'και δεύτερος το x, άρα'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
           <span>{`${sq6} －`}</span>
@@ -757,15 +792,17 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // Q7
-  const v7 = Q7_VARIANTS[seeds[6] % Q7_VARIANTS.length];
+  // Q7 (10 εκδοχές × 5 μετατοπίσεις b = 50 μοναδικές ασκήσεις)
+  const s6 = seeds[6] ?? 6;
+  const v7 = Q7_VARIANTS[s6 % Q7_VARIANTS.length];
+  const b7 = v7.b + (Math.floor(s6 / 10) % 5);
   const a7 = v7.m * v7.m;
-  const c7 = -(v7.b * v7.b);
+  const c7 = -(b7 * b7);
   const q7Correct = `${a7}|${c7}`;
   const q7Distractors = [
     `${a7}|${-c7}`,
     `${v7.m}|${c7}`,
-    `${a7}|${-2 * v7.b}`,
+    `${a7}|${-2 * b7}`,
     `${v7.m}|${-c7}`
   ];
   qList.push({
@@ -775,15 +812,15 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Expand and simplify:' : 'Αναπτύξτε την παράσταση:'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <span className="whitespace-nowrap">{`(${v7.m} · x ＋ ${v7.b})`}</span>
+          <span className="whitespace-nowrap">{`(${v7.m} · x ＋ ${b7})`}</span>
           <span>·</span>
-          <span className="whitespace-nowrap">{`(${v7.m} · x － ${v7.b})`}</span>
+          <span className="whitespace-nowrap">{`(${v7.m} · x － ${b7})`}</span>
         </span>
       </span>
     ),
     type: 'mcq',
     correct: q7Correct,
-    options: buildFourUniqueOptions(q7Correct, q7Distractors, seeds[6]),
+    options: buildFourUniqueOptions(q7Correct, q7Distractors, s6),
     renderOption: (opt) => {
       const [aa, cc] = opt.split('|').map(Number);
       return <DiffSquaresExpr a={aa} c={cc} />;
@@ -804,7 +841,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         details: (
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
             <span>－</span>
-            <Pow base={v7.b} exp="2" />
+            <Pow base={b7} exp="2" />
             <span>{`＝ ${formatSigned(c7)}`}</span>
           </span>
         )
@@ -821,12 +858,14 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // Q8
-  const v8 = Q8_VARIANTS[seeds[7] % Q8_VARIANTS.length];
-  const factorPlus8 = v8.base10 + v8.k;
-  const factorMinus8 = v8.base10 - v8.k;
+  // Q8 (10 εκδοχές × 4 μετατοπίσεις k = 40 μοναδικά προβλήματα)
+  const s7 = seeds[7] ?? 7;
+  const v8 = Q8_VARIANTS[s7 % Q8_VARIANTS.length];
+  const k8 = v8.k + (Math.floor(s7 / 10) % 4);
+  const factorPlus8 = v8.base10 + k8;
+  const factorMinus8 = v8.base10 - k8;
   const sqBase8 = v8.base10 * v8.base10;
-  const sqK8 = v8.k * v8.k;
+  const sqK8 = k8 * k8;
   const ans8 = sqBase8 - sqK8;
   qList.push({
     id: 8,
@@ -839,8 +878,8 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         <span className="whitespace-nowrap font-mono font-bold">{`${factorPlus8} · ${factorMinus8}`}</span>
         <span>
           {isEn
-            ? `by writing (${v8.base10} ＋ ${v8.k}) · (${v8.base10} － ${v8.k}).`
-            : `γράφοντας (${v8.base10} ＋ ${v8.k}) · (${v8.base10} － ${v8.k}).`}
+            ? `by writing (${v8.base10} ＋ ${k8}) · (${v8.base10} － ${k8}).`
+            : `γράφοντας (${v8.base10} ＋ ${k8}) · (${v8.base10} － ${k8}).`}
         </span>
       </span>
     ),
@@ -853,7 +892,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
             <Pow base={v8.base10} exp="2" />
             <span>－</span>
-            <Pow base={v8.k} exp="2" />
+            <Pow base={k8} exp="2" />
           </span>
         )
       },
@@ -863,18 +902,20 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       }
     ],
     explanation: isEn
-      ? `${factorPlus8} · ${factorMinus8} ＝ (${v8.base10} ＋ ${v8.k}) · (${v8.base10} － ${v8.k}) ＝ ${sqBase8} － ${sqK8} ＝ ${ans8}.`
-      : `${factorPlus8} · ${factorMinus8} ＝ (${v8.base10} ＋ ${v8.k}) · (${v8.base10} － ${v8.k}) ＝ ${sqBase8} － ${sqK8} ＝ ${ans8}.`
+      ? `${factorPlus8} · ${factorMinus8} ＝ (${v8.base10} ＋ ${k8}) · (${v8.base10} － ${k8}) ＝ ${sqBase8} － ${sqK8} ＝ ${ans8}.`
+      : `${factorPlus8} · ${factorMinus8} ＝ (${v8.base10} ＋ ${k8}) · (${v8.base10} － ${k8}) ＝ ${sqBase8} － ${sqK8} ＝ ${ans8}.`
   });
 
-  // Q9
-  const v9 = Q9_VARIANTS[seeds[8] % Q9_VARIANTS.length];
-  const sq9 = v9.k * v9.k;
+  // Q9 (10 εκδοχές × 5 μετατοπίσεις k = 50 μοναδικά προβλήματα)
+  const s8 = seeds[8] ?? 8;
+  const v9 = Q9_VARIANTS[s8 % Q9_VARIANTS.length];
+  const k9 = v9.k + (Math.floor(s8 / 10) % 5);
+  const sq9 = k9 * k9;
   const q9Correct = `1|${-sq9}`;
   const q9Distractors = [
     `1|${sq9}`,
-    `1|${-2 * v9.k}`,
-    `1|${2 * v9.k}`,
+    `1|${-2 * k9}`,
+    `1|${2 * k9}`,
     `2|${-sq9}`
   ];
   qList.push({
@@ -883,19 +924,19 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'A rectangle has length' : 'Ένα ορθογώνιο έχει μήκος'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">{`x ＋ ${v9.k}`}</span>
+        <span className="whitespace-nowrap font-mono font-bold">{`x ＋ ${k9}`}</span>
         <span>{isEn ? 'and width' : 'και πλάτος'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">{`x － ${v9.k}`}</span>
+        <span className="whitespace-nowrap font-mono font-bold">{`x － ${k9}`}</span>
         <span>
           {isEn
-            ? ` (with x ＞ ${v9.k}). Express its area E(x) as a simplified binomial.`
-            : ` (με x ＞ ${v9.k}). Εκφράστε το εμβαδόν του E(x) ως ανηγμένο διώνυμο.`}
+            ? ` (with x ＞ ${k9}). Express its area E(x) as a simplified binomial.`
+            : ` (με x ＞ ${k9}). Εκφράστε το εμβαδόν του E(x) ως ανηγμένο διώνυμο.`}
         </span>
       </span>
     ),
     type: 'mcq',
     correct: q9Correct,
-    options: buildFourUniqueOptions(q9Correct, q9Distractors, seeds[8]),
+    options: buildFourUniqueOptions(q9Correct, q9Distractors, s8),
     renderOption: (opt) => {
       const [aa, cc] = opt.split('|').map(Number);
       return <DiffSquaresExpr a={aa} c={cc} />;
@@ -906,9 +947,9 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
             <span>E(x) ＝</span>
-            <span className="whitespace-nowrap">{`(x ＋ ${v9.k})`}</span>
+            <span className="whitespace-nowrap">{`(x ＋ ${k9})`}</span>
             <span>·</span>
-            <span className="whitespace-nowrap">{`(x － ${v9.k})`}</span>
+            <span className="whitespace-nowrap">{`(x － ${k9})`}</span>
           </span>
         )
       },
@@ -928,10 +969,12 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // Q10
-  const v10 = Q10_VARIANTS[seeds[9] % Q10_VARIANTS.length];
+  // Q10 (10 εκδοχές × 4 μετατοπίσεις x = 40 μοναδικά προβλήματα)
+  const s9 = seeds[9] ?? 9;
+  const v10 = Q10_VARIANTS[s9 % Q10_VARIANTS.length];
+  const x10 = v10.x + (Math.floor(s9 / 10) % 4);
   const const10 = -(v10.a * v10.a) + v10.c;
-  const val10 = v10.x * v10.x + const10;
+  const val10 = x10 * x10 + const10;
   qList.push({
     id: 10,
     title: isEn ? 'Simplifying & Evaluating an Expression' : 'Απλοποίηση & Τιμή Αλγεβρικής Παράστασης',
@@ -947,8 +990,8 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         </span>
         <span>
           {isEn
-            ? ` and calculate A(${v10.x}).`
-            : ` και υπολογίστε την τιμή A(${v10.x}).`}
+            ? ` and calculate A(${x10}).`
+            : ` και υπολογίστε την τιμή A(${x10}).`}
         </span>
       </span>
     ),
@@ -974,13 +1017,13 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         )
       },
       {
-        label: isEn ? `3. Value A(${v10.x})` : `3. Τιμή A(${v10.x})`,
-        details: <span className="whitespace-nowrap">{`A(${v10.x}) ＝ ${val10}`}</span>
+        label: isEn ? `3. Value A(${x10})` : `3. Τιμή A(${x10})`,
+        details: <span className="whitespace-nowrap">{`A(${x10}) ＝ ${val10}`}</span>
       }
     ],
     explanation: isEn
-      ? `Expanding and combining like terms gives A(${v10.x}) ＝ ${val10}.`
-      : `Αναπτύσσοντας το γινόμενο και ανάγοντας τους σταθερούς όρους προκύπτει A(${v10.x}) ＝ ${val10}.`
+      ? `Expanding and combining like terms gives A(${x10}) ＝ ${val10}.`
+      : `Αναπτύσσοντας το γινόμενο και ανάγοντας τους σταθερούς όρους προκύπτει A(${x10}) ＝ ${val10}.`
   });
 
   return qList;
@@ -1000,9 +1043,12 @@ export default function DiaforaTetragononExercises() {
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
 
+  useEffect(() => {
+    setSeeds((prev) => generateNextSeeds(prev, 10));
+  }, []);
+
   const loadNewSet = useCallback(() => {
-    const nextSeeds = Array.from({ length: 10 }, () => Math.floor(Math.random() * 100));
-    setSeeds(nextSeeds);
+    setSeeds((prev) => generateNextSeeds(prev, 10));
     setUserAnswers({});
     setSubmitted(false);
     setScore(0);

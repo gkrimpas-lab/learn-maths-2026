@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -15,52 +15,49 @@ function toCleanUppercase(str) {
     .join('');
 }
 
-function Radical({ children, className = '' }) {
+const Frac = ({ num, den, small = false, className = '' }) => {
+  const isStringOrNumber = (val) => typeof val === 'string' || typeof val === 'number';
+
+  const isNumNeg = isStringOrNumber(num) && String(num).trim().startsWith('-');
+  const isDenNeg = isStringOrNumber(den) && String(den).trim().startsWith('-');
+  const isNegative = (isNumNeg && !isDenNeg) || (!isNumNeg && isDenNeg);
+
+  const renderContent = (val) => {
+    if (isStringOrNumber(val)) {
+      return String(val).trim().replace(/^-/, '');
+    }
+    return val;
+  };
+
   return (
-    <span className={`inline-flex items-center align-middle font-mono shrink-0 mx-0.5 ${className}`}>
-      <svg
-        viewBox="0 0 12 24"
-        className="w-[0.52em] h-[1.12em] shrink-0 text-current overflow-visible"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
+    <span
+      className={`inline-flex items-center align-middle mx-0.5 sm:mx-1 font-mono shrink-0 max-w-full ${className}`}
+    >
+      {isNegative && <span className="mr-0.5 text-sm sm:text-base font-bold select-none">－</span>}
+      <span
+        className={`inline-flex flex-col items-stretch justify-center text-center leading-none ${
+          small ? 'text-[0.8em]' : 'text-[0.86em]'
+        }`}
       >
-        <path d="M1 13 L3.5 13 L6.5 21 L12 2" />
-      </svg>
-      <span className="border-t-[1.8px] border-current pl-0.5 pr-1 py-0 leading-none text-[0.95em]">
-        {children}
+        <span className="px-1 pb-[2px] whitespace-nowrap">{renderContent(num)}</span>
+        <span className="w-full border-t border-current block" />
+        <span className="px-1 pt-[2px] whitespace-nowrap">{renderContent(den)}</span>
       </span>
     </span>
   );
-}
+};
 
-function Frac({ num, den, small = false, className = '' }) {
-  const sizeClass = small ? 'text-[0.8em] leading-none' : 'text-[0.86em] leading-none';
+const ComplexFrac = ({ num, den, className = '' }) => {
   return (
     <span
-      className={`inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-0.5 font-mono ${sizeClass} ${className}`}
+      className={`inline-flex flex-col items-stretch justify-center align-middle mx-1 font-mono text-center leading-none shrink-0 max-w-full ${className}`}
     >
-      <span className="px-1 pb-0.5">{num}</span>
-      <span className="w-full border-t border-current" />
-      <span className="px-1 pt-0.5">{den}</span>
+      <span className="px-1.5 pb-1 whitespace-nowrap">{num}</span>
+      <span className="w-full border-t-[2.4px] border-current block" />
+      <span className="px-1.5 pt-1 whitespace-nowrap">{den}</span>
     </span>
   );
-}
-
-function ComplexFrac({ num, den, className = '' }) {
-  return (
-    <span
-      className={`inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-1 font-mono text-[0.9em] leading-none ${className}`}
-    >
-      <span className="px-1.5 pb-1">{num}</span>
-      <span className="w-full border-t-[2.4px] border-current" />
-      <span className="px-1.5 pt-1">{den}</span>
-    </span>
-  );
-}
+};
 
 function Pow({ base, exp, className = '' }) {
   return (
@@ -69,6 +66,51 @@ function Pow({ base, exp, className = '' }) {
       <sup className="text-[0.72em] leading-none ml-0.5">{exp}</sup>
     </span>
   );
+}
+
+const Radical = ({ children, className = '' }) => {
+  return (
+    <span className={`inline-flex items-stretch align-middle mx-0.5 font-mono font-semibold shrink-0 select-none ${className}`}>
+      <svg
+        viewBox="0 0 14 24"
+        className="w-[0.6em] self-stretch shrink-0 text-current overflow-visible"
+        preserveAspectRatio="none"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+        aria-hidden="true"
+      >
+        <path d="M 1 13.5 L 4 13.5 L 7.5 22.8 L 13.6 0.8" />
+      </svg>
+      <span className="border-t-[1.9px] border-current pl-0.5 pr-1 pt-0.5 pb-[1px] leading-none inline-flex items-center text-[0.95em]">
+        {children}
+      </span>
+    </span>
+  );
+};
+
+function randomInt(maxExclusive) {
+  if (maxExclusive <= 0) return 0;
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    const arr = new Uint32Array(1);
+    window.crypto.getRandomValues(arr);
+    return arr[0] % maxExclusive;
+  }
+  return Math.floor(Math.random() * maxExclusive);
+}
+
+function generateNextSeeds(prevSeeds, count = 10) {
+  return Array.from({ length: count }, (_, idx) => {
+    const prev = prevSeeds?.[idx] ?? 0;
+    let next = randomInt(100000);
+    if (next % 10 === prev % 10) {
+      next = (next + 1 + randomInt(9)) % 100000;
+    }
+    return next;
+  });
 }
 
 function deterministicOrder(items, seed) {
@@ -117,10 +159,33 @@ function extractPlainText(node) {
   return '';
 }
 
+function formatSigned(val) {
+  if (val < 0) return `－${Math.abs(val)}`;
+  return `${val}`;
+}
+
+function formatMidSigned(val, suffix = '') {
+  if (val < 0) return `－ ${Math.abs(val)}${suffix}`;
+  return `＋ ${val}${suffix}`;
+}
+
+function QuadraticExpr({ a, b, c }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1 break-words [overflow-wrap:anywhere]">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <span>{formatSigned(a)} ·</span>
+        <Pow base="x" exp="2" />
+      </span>
+      <span className="whitespace-nowrap">{formatMidSigned(b, ' · x')}</span>
+      <span className="whitespace-nowrap">{formatMidSigned(c)}</span>
+    </span>
+  );
+}
+
 const I18N = {
   el: {
     pageTitle: "Ασκήσεις: Πολυώνυμα | Γ' Γυμνασίου",
-    pageDesc: "Διαδραστικές ασκήσεις και προβλήματα στα πολυώνυμα για τη Γ' Γυμνασίου με δεξαμενές εκδοχών, αναλυτική βαθμολόγηση και βήματα λύσης.",
+    pageDesc: "Διαδραστικές ασκήσεις και προβλήματα στα πολυώνυμα για τη Γ' Γυμνασίου με δεξαμενές εκδοχών, αναλυτικές πράξεις και βαθμολόγηση.",
     backNav: "Θεωρία Κεφ. 08",
     navTheoryBtn: "ΘΕΩΡΙΑ",
     headerBadge: "ΑΣΚΗΣΕΙΣ • ΚΕΦΑΛΑΙΟ 08 • Γ' ΓΥΜΝΑΣΙΟΥ",
@@ -128,27 +193,23 @@ const I18N = {
     headerDesc: "10 δυναμικές ερωτήσεις και προβλήματα από δεξαμενές πολλαπλών εκδοχών. Απαντήστε και πατήστε «Έλεγχος».",
     btnNewSet: "ΝΕΕΣ ΑΣΚΗΣΕΙΣ",
     resultTitle: "Αποτέλεσμα:",
-    feedbackHigh: "Εξαιρετική επίδοση! Κατανοείτε σε βάθος τα πολυώνυμα, την αναγωγή όρων και τον βαθμό.",
-    feedbackMid: "Πολύ καλή προσπάθεια! Μελετήστε τα αναλυτικά βήματα παρακάτω στα σημεία που δυσκολευτήκατε.",
+    feedbackHigh: "Εξαιρετική επίδοση! Κατανοείτε σε βάθος τα πολυώνυμα, τον βαθμό τους και την αναγωγή ομοίων όρων.",
+    feedbackMid: "Πολύ καλή προσπάθεια! Μελετήστε τα αναλυτικά βήματα πράξεων παρακάτω στα σημεία που δυσκολευτήκατε.",
     feedbackLow: "Χρειάζεται λίγη ακόμη εξάσκηση. Δείτε τη θεωρία των πολυωνύμων και ξαναδοκιμάστε!",
     btnRetry: "ΔΟΚΙΜΑΣΤΕ ΝΕΟ ΣΕΤ",
     badgeCorrect: "✓ Σωστό",
     badgeIncorrect: "✗ Λάθος",
     placeholderInput: "Απάντηση...",
     tableColStep: "Στοιχείο / Βήμα",
-    tableColDetails: "Ανάλυση Δεδομένων",
+    tableColDetails: "Αναλυτικές Πράξεις",
     correctAnswerLabel: "Σωστή Απάντηση:",
     footerAnswered: "ΑΠΑΝΤΗΘΗΚΑΝ",
     footerScore: "ΣΚΟΡ",
     btnCheck: "ΕΛΕΓΧΟΣ",
     trueLabel: "Σωστό",
     falseLabel: "Λάθος",
-    binomialLabel: "Διώνυμο",
-    trinomialLabel: "Τριώνυμο",
-    monomialLabel: "Μονώνυμο",
-    quadrinomialLabel: "Τετραώνυμο",
-    zeroPolyLabel: "Μηδενικό πολυώνυμο",
     degreeSuffix: "ος βαθμός",
+    constDegLabel: "0ός βαθμός",
     breadcrumbHome: "Αρχική",
     breadcrumbGrade: "Γ' Γυμνασίου",
     breadcrumbChapter: "Πολυώνυμα",
@@ -156,7 +217,7 @@ const I18N = {
   },
   en: {
     pageTitle: "Exercises: Polynomials | Grade 9",
-    pageDesc: "Interactive exercises and problems on polynomials for Grade 9 with multi-variant pools, detailed grading, and step-by-step solutions.",
+    pageDesc: "Interactive exercises and problems on polynomials for Grade 9 with multi-variant pools, step-by-step operations, and grading.",
     backNav: "Theory Ch. 08",
     navTheoryBtn: "THEORY",
     headerBadge: "EXERCISES • CHAPTER 08 • GRADE 9",
@@ -164,27 +225,23 @@ const I18N = {
     headerDesc: "10 dynamic questions and problems drawn from multi-variant pools. Answer and click 'Check'.",
     btnNewSet: "NEW EXERCISES",
     resultTitle: "Result:",
-    feedbackHigh: "Excellent work! You thoroughly understand polynomials, combining like terms, and degree.",
-    feedbackMid: "Good effort! Review the detailed steps below for any items you missed.",
-    feedbackLow: "Needs a bit more practice. Check the polynomials theory and try a new set!",
+    feedbackHigh: "Excellent work! You thoroughly understand polynomials, their degrees, and combining like terms.",
+    feedbackMid: "Good effort! Review the detailed step-by-step operations below for any items you missed.",
+    feedbackLow: "Needs a bit more practice. Check the theory on polynomials and try a new set!",
     btnRetry: "TRY NEW SET",
     badgeCorrect: "✓ Correct",
     badgeIncorrect: "✗ Incorrect",
     placeholderInput: "Answer...",
     tableColStep: "Element / Step",
-    tableColDetails: "Data Breakdown",
+    tableColDetails: "Step-by-Step Operations",
     correctAnswerLabel: "Correct Answer:",
     footerAnswered: "ANSWERED",
     footerScore: "SCORE",
     btnCheck: "CHECK",
     trueLabel: "True",
     falseLabel: "False",
-    binomialLabel: "Binomial",
-    trinomialLabel: "Trinomial",
-    monomialLabel: "Monomial",
-    quadrinomialLabel: "Quadrinomial",
-    zeroPolyLabel: "Zero polynomial",
     degreeSuffix: "th degree",
+    constDegLabel: "0th degree",
     breadcrumbHome: "Home",
     breadcrumbGrade: "Grade 9",
     breadcrumbChapter: "Polynomials",
@@ -192,688 +249,628 @@ const I18N = {
   }
 };
 
-// 10 εκδοχές για Q1 (Σωστό / Λάθος - Έννοια πολυωνύμου & βαθμού)
+// 10 εκδοχές για Q1 (Σωστό / Λάθος - Έννοια & ιδιότητες πολυωνύμων)
 const Q1_VARIANTS = [
-  { isTrue: true, kind: 'sumNonLike' },
-  { isTrue: false, kind: 'degreeBeforeReduce' },
-  { isTrue: true, kind: 'binomialTwoTerms' },
-  { isTrue: true, kind: 'trinomialThreeTerms' },
-  { isTrue: false, kind: 'constZeroNoSign' },
-  { isTrue: true, kind: 'highestTermDeg' },
-  { isTrue: false, kind: 'addDifferentPowers' },
-  { isTrue: true, kind: 'descendingOrder' },
-  { isTrue: false, kind: 'zeroPolyHasDeg' },
-  { isTrue: true, kind: 'reduceFirst' }
+  { isTrue: true, mode: 'sumOfMonomials' },
+  { isTrue: false, mode: 'radicalNotPoly' },
+  { isTrue: true, mode: 'degreeMaxTerm' },
+  { isTrue: false, mode: 'addExponentsLike' },
+  { isTrue: true, mode: 'descendingForm' },
+  { isTrue: false, mode: 'negativeVarExp' },
+  { isTrue: true, mode: 'likeTermsSameExp' },
+  { isTrue: true, mode: 'constDegreeZero' },
+  { isTrue: false, mode: 'unlikeCombine' },
+  { isTrue: true, mode: 'zeroPolyNoDeg' }
 ];
 
-function renderQ1Prompt(v, isEn) {
-  if (v.kind === 'sumNonLike') {
+function renderQ1Statement(v, isEn, mult) {
+  const k1 = 2 + (mult % 7);
+  const k2 = 3 + ((mult * 2) % 7);
+  if (v.mode === 'sumOfMonomials') {
     return isEn
-      ? 'A polynomial is an algebraic expression that is a sum of non-like monomials.'
-      : 'Πολυώνυμο ονομάζεται κάθε αλγεβρική παράσταση που είναι άθροισμα μονωνύμων μη όμοιων μεταξύ τους.';
+      ? 'A polynomial is a sum of monomials (terms) that can be written in a single variable.'
+      : 'Πολυώνυμο ονομάζεται το άθροισμα μονωνύμων (όρων) που μπορεί να γραφεί με μία μεταβλητή.';
   }
-  if (v.kind === 'degreeBeforeReduce') {
+  if (v.mode === 'radicalNotPoly') {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>{isEn ? 'The degree of' : 'Ο βαθμός του πολυωνύμου'}</span>
+        <span>{isEn ? 'The expression' : 'Η παράσταση'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>P(x) ＝ 3 ·</span>
-          <Pow base="x" exp="3" />
-          <span>－ 3 ·</span>
-          <Pow base="x" exp="3" />
-          <span>＋ 4 · x ＋ 1</span>
-        </span>
-        <span>
-          {isEn
-            ? 'is always equal to 3 regardless of simplification.'
-            : 'είναι πάντα 3 ανεξάρτητα από την αναγωγή ομοίων όρων.'}
-        </span>
-      </span>
-    );
-  }
-  if (v.kind === 'binomialTwoTerms') {
-    return isEn
-      ? 'A binomial is a polynomial with exactly 2 non-like terms.'
-      : 'Διώνυμο ονομάζεται κάθε πολυώνυμο με ακριβώς 2 μη όμοιους όρους.';
-  }
-  if (v.kind === 'trinomialThreeTerms') {
-    return isEn
-      ? 'A trinomial is a polynomial with exactly 3 non-like terms.'
-      : 'Τριώνυμο ονομάζεται κάθε πολυώνυμο με ακριβώς 3 μη όμοιους όρους.';
-  }
-  if (v.kind === 'constZeroNoSign') {
-    return (
-      <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>{isEn ? 'In' : 'Στο πολυώνυμο'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
+          <span>{`${k1} ·`}</span>
           <Pow base="x" exp="2" />
-          <span>＋ 3 · x － 6</span>
+          <span>{`＋ ${k2} ·`}</span>
+          <Radical>x</Radical>
         </span>
-        <span>{isEn ? 'the constant term is 6.' : 'ο σταθερός όρος είναι το 6.'}</span>
+        <span>{isEn ? 'is a polynomial.' : 'είναι πολυώνυμο.'}</span>
       </span>
     );
   }
-  if (v.kind === 'highestTermDeg') {
+  if (v.mode === 'degreeMaxTerm') {
     return isEn
-      ? 'The degree of a simplified polynomial equals the greatest degree among its terms.'
-      : 'Ο βαθμός ενός ανηγμένου πολυωνύμου ισούται με τον μεγαλύτερο βαθμό των όρων του.';
+      ? 'The degree of a non-zero polynomial equals the greatest exponent of the variable among its non-zero terms.'
+      : 'Ο βαθμός ενός μη μηδενικού πολυωνύμου ισούται με τον μεγαλύτερο εκθέτη της μεταβλητής ανάμεσα στους όρους του.';
   }
-  if (v.kind === 'addDifferentPowers') {
+  if (v.mode === 'addExponentsLike') {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span>{isEn ? 'Combining like terms' : 'Ανάγοντας τους όμοιους όρους'}</span>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
+          <span>{`${k1} ·`}</span>
+          <Pow base="x" exp="2" />
+          <span>{`＋ ${k2} ·`}</span>
+          <Pow base="x" exp="2" />
+        </span>
+        <span>{isEn ? 'gives' : 'προκύπτει'}</span>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
+          <span>{`${k1 + k2} ·`}</span>
+          <Pow base="x" exp="4" />
+        </span>
+        <span>.</span>
+      </span>
+    );
+  }
+  if (v.mode === 'descendingForm') {
+    return isEn
+      ? 'A polynomial is in standard descending form when its terms are ordered from highest to lowest degree.'
+      : 'Ένα πολυώνυμο βρίσκεται σε κανονική (φθίνουσα) μορφή όταν οι όροι του είναι διατεταγμένοι από τον μεγαλύτερο στον μικρότερο βαθμό.';
+  }
+  if (v.mode === 'negativeVarExp') {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span>{isEn ? 'The expression' : 'Η παράσταση'}</span>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
+          <span>{`${k1} ·`}</span>
+          <Pow base="x" exp="2" />
+          <span>＋</span>
+          <Frac num={k2} den="x" small />
+        </span>
+        <span>{isEn ? 'is a polynomial.' : 'είναι πολυώνυμο.'}</span>
+      </span>
+    );
+  }
+  if (v.mode === 'likeTermsSameExp') {
+    return isEn
+      ? 'Terms with the same variable raised to the same exponent are called like terms.'
+      : 'Όροι που περιέχουν την ίδια μεταβλητή υψωμένη στον ίδιο εκθέτη ονομάζονται όμοιοι όροι.';
+  }
+  if (v.mode === 'constDegreeZero') {
+    return isEn
+      ? 'A non-zero constant polynomial has degree 0.'
+      : 'Ένα μη μηδενικό σταθερό πολυώνυμο έχει βαθμό 0.';
+  }
+  if (v.mode === 'unlikeCombine') {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'The terms' : 'Οι όροι'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>2 ·</span>
+          <span>{`${k1} ·`}</span>
           <Pow base="x" exp="2" />
         </span>
         <span>{isEn ? 'and' : 'και'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">3 · x</span>
-        <span>{isEn ? 'can be combined into a single monomial.' : 'μπορούν να αναχθούν σε ένα μόνο μονώνυμο.'}</span>
+        <span className="whitespace-nowrap font-mono font-bold">{`${k2} · x`}</span>
+        <span>{isEn ? 'are like terms.' : 'είναι όμοιοι όροι.'}</span>
       </span>
     );
   }
-  if (v.kind === 'descendingOrder') {
-    return isEn
-      ? 'Writing a polynomial in standard descending form arranges terms from highest to lowest power of the variable.'
-      : 'Η κανονική (φθίνουσα) μορφή ενός πολυωνύμου διατάσσει τους όρους από τη μεγαλύτερη προς τη μικρότερη δύναμη.';
-  }
-  if (v.kind === 'zeroPolyHasDeg') {
-    return isEn
-      ? 'The zero polynomial has a well-defined degree equal to 1.'
-      : 'Το μηδενικό πολυώνυμο έχει ορισμένο βαθμό ίσο με 1.';
-  }
   return isEn
-    ? 'We always combine like terms before determining the degree of a polynomial.'
-    : 'Πριν προσδιορίσουμε τον βαθμό ενός πολυωνύμου, κάνουμε πρώτα την αναγωγή των ομοίων όρων.';
+    ? 'The zero polynomial (0) has no defined degree.'
+    : 'Το μηδενικό πολυώνυμο (0) δεν έχει ορισμένο βαθμό.';
 }
 
-// 10 εκδοχές για Q2 (MCQ - Χαρακτηρισμός διωνύμου / τριωνύμου μετά από αναγωγή)
+// 10 εκδοχές για Q2 (MCQ - Βαθμός πολυωνύμου)
 const Q2_VARIANTS = [
-  { cancelA: 3, cancelExp: 2, b: 4, c: -5, kind: 'binomial' },
-  { cancelA: 5, cancelExp: 3, b: 2, c: 7, kind: 'binomial' },
-  { cancelA: 4, cancelExp: 2, b: 3, c: 1, kind: 'trinomial', extraA2: 2 },
-  { cancelA: 6, cancelExp: 2, b: -5, c: 9, kind: 'binomial' },
-  { cancelA: 2, cancelExp: 3, b: 6, c: -4, kind: 'binomial' },
-  { cancelA: 7, cancelExp: 2, b: 1, c: 3, kind: 'trinomial', extraA2: 3 },
-  { cancelA: 8, cancelExp: 3, b: -3, c: 2, kind: 'binomial' },
-  { cancelA: 5, cancelExp: 2, b: 4, c: -8, kind: 'trinomial', extraA2: 1 },
-  { cancelA: 9, cancelExp: 2, b: 5, c: 6, kind: 'binomial' },
-  { cancelA: 4, cancelExp: 3, b: 7, c: -2, kind: 'trinomial', extraA2: 2 }
+  { deg: 3, a: 4, b: -7, c: 2 },
+  { deg: 4, a: -3, b: 5, c: -8 },
+  { deg: 2, a: 6, b: 3, c: -5 },
+  { deg: 5, a: 2, b: -9, c: 4 },
+  { deg: 3, a: -5, b: 8, c: 1 },
+  { deg: 4, a: 7, b: -2, c: -6 },
+  { deg: 2, a: -8, b: 4, c: 9 },
+  { deg: 6, a: 3, b: -5, c: 2 },
+  { deg: 3, a: 9, b: 1, c: -4 },
+  { deg: 5, a: -4, b: 6, c: -3 }
 ];
 
-// 10 εκδοχές για Q3 (Input - Συντελεστής όρου μετά από αναγωγή ομοίων όρων)
+// 10 εκδοχές για Q3 (Input - Συντελεστής του x²)
 const Q3_VARIANTS = [
-  { a1: 3, a2: 4, b: 2, c: 5, pow: 2 },
-  { a1: 7, a2: -2, b: 5, c: 3, pow: 2 },
-  { a1: 6, a2: -4, b: 3, c: 8, pow: 3 },
-  { a1: 2, a2: 5, b: 1, c: -6, pow: 3 },
-  { a1: 8, a2: -3, b: 4, c: 2, pow: 2 },
-  { a1: 4, a2: 6, b: -2, c: 9, pow: 2 },
-  { a1: 9, a2: -5, b: 3, c: 1, pow: 3 },
-  { a1: 5, a2: 3, b: 7, c: -4, pow: 3 },
-  { a1: 10, a2: -6, b: 2, c: 5, pow: 2 },
-  { a1: 1, a2: 7, b: 4, c: 3, pow: 2 }
+  { a: 5, b: -3, c: 7 },
+  { a: -4, b: 6, c: -2 },
+  { a: 8, b: 2, c: -9 },
+  { a: -7, b: -5, c: 4 },
+  { a: 3, b: 9, c: 1 },
+  { a: -6, b: 4, c: -5 },
+  { a: 10, b: -3, c: 2 },
+  { a: -9, b: 7, c: -1 },
+  { a: 6, b: -8, c: 5 },
+  { a: -2, b: 11, c: -6 }
 ];
 
-// 10 εκδοχές για Q4 (MCQ - Βαθμός πολυωνύμου μετά από αναγωγή)
+// 10 εκδοχές για Q4 (Input - Συντελεστής του x)
 const Q4_VARIANTS = [
-  { highCoef: 4, highExp: 3, midCoef: 2, midExp: 2, constVal: 5, cancelsHigh: false },
-  { highCoef: 5, highExp: 4, midCoef: 3, midExp: 2, constVal: -1, cancelsHigh: true },
-  { highCoef: 6, highExp: 3, midCoef: 4, midExp: 1, constVal: 7, cancelsHigh: false },
-  { highCoef: 3, highExp: 3, midCoef: 5, midExp: 2, constVal: 2, cancelsHigh: true },
-  { highCoef: 7, highExp: 5, midCoef: 2, midExp: 3, constVal: -4, cancelsHigh: false },
-  { highCoef: 8, highExp: 4, midCoef: 6, midExp: 1, constVal: 9, cancelsHigh: true },
-  { highCoef: 2, highExp: 4, midCoef: 4, midExp: 2, constVal: 3, cancelsHigh: false },
-  { highCoef: 9, highExp: 3, midCoef: 7, midExp: 1, constVal: -2, cancelsHigh: true },
-  { highCoef: 5, highExp: 2, midCoef: 3, midExp: 1, constVal: 8, cancelsHigh: false },
-  { highCoef: 6, highExp: 5, midCoef: 4, midExp: 2, constVal: 1, cancelsHigh: true }
+  { a: 3, b: -6, c: 4 },
+  { a: 5, b: 8, c: -2 },
+  { a: 2, b: -9, c: 7 },
+  { a: 4, b: 11, c: -5 },
+  { a: 6, b: -4, c: 3 },
+  { a: 1, b: 7, c: -8 },
+  { a: 7, b: -12, c: 2 },
+  { a: 3, b: 14, c: -6 },
+  { a: 5, b: -7, c: 9 },
+  { a: 2, b: -15, c: 4 }
 ];
 
-// 10 εκδοχές για Q5 (Input - Σταθερός όρος πολυωνύμου μετά από αναγωγή)
+// 10 εκδοχές για Q5 (Input - Σταθερός όρος)
 const Q5_VARIANTS = [
-  { c1: 8, c2: -3, a: 2, b: 4 },
-  { c1: -5, c2: 9, a: 3, b: -2 },
-  { c1: 12, c2: -7, a: 4, b: 1 },
-  { c1: -9, c2: 4, a: 5, b: 3 },
-  { c1: 6, c2: 5, a: 2, b: -3 },
-  { c1: -11, c2: 6, a: 3, b: 2 },
-  { c1: 14, c2: -9, a: 1, b: 5 },
-  { c1: -7, c2: -3, a: 4, b: 2 },
-  { c1: 10, c2: -4, a: 2, b: 6 },
-  { c1: -6, c2: 11, a: 3, b: -1 }
+  { a: 4, b: 3, c: -8 },
+  { a: 2, b: -5, c: 11 },
+  { a: 6, b: 2, c: -13 },
+  { a: 3, b: -7, c: 9 },
+  { a: 5, b: 4, c: -15 },
+  { a: 7, b: -2, c: 14 },
+  { a: 1, b: 6, c: -12 },
+  { a: 4, b: -9, c: 16 },
+  { a: 8, b: 1, c: -10 },
+  { a: 3, b: -4, c: 18 }
 ];
 
-// 10 εκδοχές για Q6 (Input - Αριθμητική τιμή πολυωνύμου P(x))
+// 10 εκδοχές για Q6 (MCQ - Αναγωγή ομοίων όρων σε πολυώνυμο)
 const Q6_VARIANTS = [
-  { a: 2, b: 3, c: 1, x: 2 },
-  { a: 3, b: -2, c: 4, x: 2 },
-  { a: 1, b: 4, c: -5, x: 3 },
-  { a: 2, b: 5, c: -3, x: -1 },
-  { a: 4, b: -3, c: 2, x: 1 },
-  { a: 3, b: 2, c: -6, x: 2 },
-  { a: 2, b: -4, c: 5, x: 3 },
-  { a: 1, b: -2, c: 7, x: -2 },
-  { a: 5, b: -1, c: -3, x: 2 },
-  { a: 2, b: 3, c: -4, x: 3 }
+  { a1: 4, a2: 2, b1: -5, b2: 8, c: 3 },
+  { a1: 6, a2: -2, b1: 3, b2: 5, c: -4 },
+  { a1: 5, a2: 3, b1: -7, b2: 2, c: 6 },
+  { a1: 7, a2: -3, b1: 4, b2: -9, c: 1 },
+  { a1: 3, a2: 4, b1: -2, b2: 7, c: -5 },
+  { a1: 8, a2: -4, b1: 6, b2: -1, c: 2 },
+  { a1: 2, a2: 5, b1: -8, b2: 3, c: -7 },
+  { a1: 9, a2: -5, b1: 2, b2: 6, c: -3 },
+  { a1: 4, a2: 3, b1: -6, b2: 9, c: -2 },
+  { a1: 6, a2: -1, b1: -4, b2: 7, c: 5 }
 ];
 
-// 10 εκδοχές για Q7 (MCQ - Περίμετρος πολυγώνου ως πολυώνυμο)
+// 10 εκδοχές για Q7 (Input - Αριθμητική τιμή πολυωνύμου σε x)
 const Q7_VARIANTS = [
-  { sides: 3, a: 2, b: 3, shapeEl: 'ισόπλευρο τρίγωνο', shapeEn: 'equilateral triangle' },
-  { sides: 4, a: 3, b: 2, shapeEl: 'τετράγωνο', shapeEn: 'square' },
-  { sides: 6, a: 2, b: 1, shapeEl: 'κανονικό εξάγωνο', shapeEn: 'regular hexagon' },
-  { sides: 3, a: 4, b: 1, shapeEl: 'ισόπλευρο τρίγωνο', shapeEn: 'equilateral triangle' },
-  { sides: 4, a: 2, b: 5, shapeEl: 'τετράγωνο', shapeEn: 'square' },
-  { sides: 6, a: 3, b: 2, shapeEl: 'κανονικό εξάγωνο', shapeEn: 'regular hexagon' },
-  { sides: 3, a: 5, b: 2, shapeEl: 'ισόπλευρο τρίγωνο', shapeEn: 'equilateral triangle' },
-  { sides: 4, a: 5, b: 3, shapeEl: 'τετράγωνο', shapeEn: 'square' },
-  { sides: 6, a: 1, b: 4, shapeEl: 'κανονικό εξάγωνο', shapeEn: 'regular hexagon' },
-  { sides: 3, a: 3, b: 4, shapeEl: 'ισόπλευρο τρίγωνο', shapeEn: 'equilateral triangle' }
+  { a: 2, b: 3, c: -4, x: 2 },
+  { a: 3, b: -2, c: 5, x: 2 },
+  { a: 1, b: 4, c: -3, x: 3 },
+  { a: 4, b: -5, c: 2, x: 2 },
+  { a: 2, b: -3, c: 7, x: 3 },
+  { a: 5, b: -4, c: 1, x: 2 },
+  { a: 1, b: 2, c: -5, x: 4 },
+  { a: 3, b: -6, c: 8, x: 2 },
+  { a: 2, b: 1, c: -6, x: 3 },
+  { a: 4, b: -3, c: 5, x: 2 }
 ];
 
-// 10 εκδοχές για Q8 (MCQ - Εμβαδόν ορθογωνίου ως πολυώνυμο)
+// 10 εκδοχές για Q8 (MCQ - Κανονική/φθίνουσα διάταξη όρων)
 const Q8_VARIANTS = [
-  { k: 3 },
-  { k: 4 },
-  { k: 5 },
-  { k: 6 },
-  { k: 7 },
-  { k: 8 },
-  { k: 2 },
-  { k: 9 },
-  { k: 10 },
-  { k: 12 }
+  { a: 3, b: -4, c: 5 },
+  { a: 5, b: 2, c: -7 },
+  { a: 2, b: -6, c: 9 },
+  { a: 4, b: 3, c: -8 },
+  { a: 6, b: -5, c: 2 },
+  { a: 1, b: 7, c: -4 },
+  { a: 7, b: -3, c: 6 },
+  { a: 2, b: 8, c: -5 },
+  { a: 5, b: -9, c: 3 },
+  { a: 3, b: 6, c: -2 }
 ];
 
-// 10 εκδοχές για Q9 (Problem - Υπολογισμός αξίας / κόστους από πολυώνυμο)
+// 10 εκδοχές για Q9 (Problem - Μοντέλο κόστους/τιμής σε ευρώ)
 const Q9_VARIANTS = [
-  { rate: 2, fixed: 4, x: 12, unitEl: '€', unitEn: '€' },
-  { rate: 3, fixed: 5, x: 10, unitEl: '€', unitEn: '€' },
-  { rate: 4, fixed: 6, x: 8, unitEl: '€', unitEn: '€' },
-  { rate: 5, fixed: 10, x: 7, unitEl: '€', unitEn: '€' },
-  { rate: 2, fixed: 15, x: 14, unitEl: '€', unitEn: '€' },
-  { rate: 6, fixed: 8, x: 5, unitEl: '€', unitEn: '€' },
-  { rate: 3, fixed: 12, x: 9, unitEl: '€', unitEn: '€' },
-  { rate: 7, fixed: 5, x: 6, unitEl: '€', unitEn: '€' },
-  { rate: 4, fixed: 20, x: 11, unitEl: '€', unitEn: '€' },
-  { rate: 8, fixed: 10, x: 4, unitEl: '€', unitEn: '€' }
+  { fixed: 15, perUnit: 8, x: 4 },
+  { fixed: 20, perUnit: 6, x: 5 },
+  { fixed: 12, perUnit: 10, x: 3 },
+  { fixed: 25, perUnit: 5, x: 6 },
+  { fixed: 18, perUnit: 7, x: 4 },
+  { fixed: 30, perUnit: 4, x: 5 },
+  { fixed: 10, perUnit: 12, x: 3 },
+  { fixed: 22, perUnit: 9, x: 2 },
+  { fixed: 16, perUnit: 11, x: 4 },
+  { fixed: 28, perUnit: 6, x: 3 }
 ];
 
-// 10 εκδοχές για Q10 (Problem - Εμβαδόν ορθογωνίου σε συγκεκριμένη τιμή x)
+// 10 εκδοχές για Q10 (Problem - Δεύτερος βαθμός πολυωνυμικού μοντέλου P(x) = a·x² + b·x + c)
 const Q10_VARIANTS = [
-  { a: 2, b: 3, x: 4, unitEl: 'τ.μ.', unitEn: 'sq. m.' },
-  { a: 3, b: 1, x: 3, unitEl: 'τ.μ.', unitEn: 'sq. m.' },
-  { a: 2, b: 5, x: 2, unitEl: 'τ.μ.', unitEn: 'sq. m.' },
-  { a: 4, b: 2, x: 3, unitEl: 'τ.μ.', unitEn: 'sq. m.' },
-  { a: 1, b: 6, x: 4, unitEl: 'τ.μ.', unitEn: 'sq. m.' },
-  { a: 3, b: 4, x: 2, unitEl: 'τ.μ.', unitEn: 'sq. m.' },
-  { a: 2, b: 1, x: 5, unitEl: 'τ.μ.', unitEn: 'sq. m.' },
-  { a: 5, b: 2, x: 2, unitEl: 'τ.μ.', unitEn: 'sq. m.' },
-  { a: 3, b: 3, x: 3, unitEl: 'τ.μ.', unitEn: 'sq. m.' },
-  { a: 4, b: 1, x: 4, unitEl: 'τ.μ.', unitEn: 'sq. m.' }
+  { a: 2, b: 10, c: 5, x: 3 },
+  { a: 3, b: 8, c: 4, x: 2 },
+  { a: 1, b: 12, c: 6, x: 3 },
+  { a: 4, b: 6, c: 10, x: 2 },
+  { a: 2, b: 15, c: 3, x: 2 },
+  { a: 5, b: 4, c: 8, x: 2 },
+  { a: 3, b: 10, c: 2, x: 2 },
+  { a: 1, b: 8, c: 12, x: 4 },
+  { a: 2, b: 6, c: 14, x: 3 },
+  { a: 4, b: 5, c: 7, x: 2 }
 ];
 
 function buildQuestionsFromSeeds(seeds, isEn, t) {
   const qList = [];
 
   // Q1
-  const v1 = Q1_VARIANTS[seeds[0] % Q1_VARIANTS.length];
+  const s0 = seeds[0] ?? 0;
+  const v1 = Q1_VARIANTS[s0 % Q1_VARIANTS.length];
+  const mult1 = Math.floor(s0 / 10);
   qList.push({
     id: 1,
-    title: isEn ? 'Polynomial Concepts & Degree' : 'Έννοια Πολυωνύμου & Βαθμού',
-    prompt: renderQ1Prompt(v1, isEn),
+    title: isEn ? 'Definition & Properties of Polynomials' : 'Έννοια & Ιδιότητες Πολυωνύμων',
+    prompt: renderQ1Statement(v1, isEn, mult1),
     type: 'tf',
     correct: v1.isTrue ? t.trueLabel : t.falseLabel,
     options: [t.trueLabel, t.falseLabel],
     explanation: isEn
-      ? 'Always simplify like terms first, identify the sign of each term including the constant term, and take the highest degree among simplified terms.'
-      : 'Κάνουμε πρώτα αναγωγή ομοίων όρων, προσέχουμε το πρόσημο κάθε όρου μαζί με τον σταθερό όρο και βρίσκουμε τον μεγαλύτερο βαθμό των όρων.'
+      ? 'A polynomial is a sum of monomial terms with non-negative integer variable exponents; its degree is the greatest exponent among non-zero terms.'
+      : 'Πολυώνυμο είναι το άθροισμα μονωνύμων με φυσικούς εκθέτες μεταβλητών και ο βαθμός του είναι ο μεγαλύτερος εκθέτης των μη μηδενικών όρων του.'
   });
 
   // Q2
-  const v2 = Q2_VARIANTS[seeds[1] % Q2_VARIANTS.length];
-  const isBinomial2 = v2.kind === 'binomial';
-  const q2Correct = isBinomial2 ? t.binomialLabel : t.trinomialLabel;
-  const q2Candidates = [t.binomialLabel, t.trinomialLabel, t.monomialLabel, t.quadrinomialLabel, t.zeroPolyLabel];
-  const dispB2 = v2.b < 0 ? `－ ${Math.abs(v2.b)} · x` : `＋ ${v2.b} · x`;
-  const dispC2 = v2.c < 0 ? `－ ${Math.abs(v2.c)}` : `＋ ${v2.c}`;
-  const reducedExpr2 = isBinomial2 ? (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-      <span>{v2.b < 0 ? `－${Math.abs(v2.b)} · x` : `${v2.b} · x`}</span>
-      <span>{dispC2}</span>
-    </span>
-  ) : (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-      <span>{v2.extraA2} ·</span>
-      <Pow base="x" exp="2" />
-      <span>{dispB2}</span>
-      <span>{dispC2}</span>
-    </span>
-  );
-
+  const s1 = seeds[1] ?? 1;
+  const v2 = Q2_VARIANTS[s1 % Q2_VARIANTS.length];
+  const deg2 = v2.deg + (Math.floor(s1 / 10) % 2);
+  const q2Correct = `${deg2}${t.degreeSuffix}`;
+  const q2Distractors = [1, 2, 3, 4, 5, 6, 7]
+    .filter((d) => d !== deg2)
+    .map((d) => `${d}${t.degreeSuffix}`);
   qList.push({
     id: 2,
-    title: isEn ? 'Classifying Simplified Polynomial' : 'Κατάταξη Ανηγμένου Πολυωνύμου',
+    title: isEn ? 'Degree of a Polynomial' : 'Βαθμός Πολυωνύμου',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>
-          {isEn
-            ? 'After combining like terms, how is the polynomial'
-            : 'Μετά την αναγωγή των ομοίων όρων, πώς χαρακτηρίζεται το πολυώνυμο'}
+        <span>{isEn ? 'Find the degree of the polynomial:' : 'Βρείτε τον βαθμό του πολυωνύμου:'}</span>
+        <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span>{`P(x) ＝ ${formatSigned(v2.a)} ·`}</span>
+            <Pow base="x" exp={deg2} />
+          </span>
+          <span className="whitespace-nowrap">{formatMidSigned(v2.b, ' · x')}</span>
+          <span className="whitespace-nowrap">{formatMidSigned(v2.c)}</span>
         </span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>P(x) ＝ {v2.cancelA} ·</span>
-          <Pow base="x" exp={v2.cancelExp} />
-          <span>{dispB2}</span>
-          <span>{dispC2}</span>
-          <span>－ {v2.cancelA} ·</span>
-          <Pow base="x" exp={v2.cancelExp} />
-          {!isBinomial2 && (
-            <>
-              <span>＋ {v2.extraA2} ·</span>
-              <Pow base="x" exp="2" />
-            </>
-          )}
-        </span>
-        <span>{isEn ? '?' : ';'}</span>
       </span>
     ),
     type: 'mcq',
     correct: q2Correct,
-    options: buildFourUniqueOptions(q2Correct, q2Candidates, seeds[1]),
+    options: buildFourUniqueOptions(q2Correct, q2Distractors, s1),
     tableData: [
       {
-        label: isEn ? 'Cancellation of like terms' : 'Αναγωγή ομοίων όρων',
-        details: (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{v2.cancelA} ·</span>
-            <Pow base="x" exp={v2.cancelExp} />
-            <span>－ {v2.cancelA} ·</span>
-            <Pow base="x" exp={v2.cancelExp} />
-            <span>＝ 0</span>
-          </span>
-        )
-      },
-      {
-        label: isEn ? 'Reduced polynomial' : 'Ανηγμένο πολυώνυμο',
-        details: reducedExpr2
-      },
-      {
-        label: isEn ? 'Number of non-like terms' : 'Πλήθος μη όμοιων όρων',
-        details: isBinomial2 ? '2' : '3'
+        label: isEn ? 'Highest exponent' : 'Μεγαλύτερος εκθέτης',
+        details: <span className="whitespace-nowrap">{`max(${deg2}, 1, 0) ＝ ${deg2}`}</span>
       }
     ],
-    explanation: (
-      <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>
-          {isEn ? 'Combining like terms gives' : 'Κάνοντας τις πράξεις των ομοίων όρων προκύπτει'}
-        </span>
-        {reducedExpr2}
-        <span>
-          {isEn
-            ? `, which has ${isBinomial2 ? 2 : 3} non-like terms, so it is a ${q2Correct}.`
-            : `, που έχει ${isBinomial2 ? 2 : 3} μη όμοιους όρους, επομένως είναι ${q2Correct}.`}
-        </span>
-      </span>
-    )
+    explanation: isEn
+      ? `The highest exponent of x is ${deg2}, so P(x) has ${q2Correct}.`
+      : `Ο μεγαλύτερος εκθέτης του x είναι το ${deg2}, άρα το πολυώνυμο είναι ${q2Correct}.`
   });
 
   // Q3
-  const v3 = Q3_VARIANTS[seeds[2] % Q3_VARIANTS.length];
-  const targetCoef3 = v3.a1 + v3.a2;
-  const dispA2_3 = v3.a2 < 0 ? `－ ${Math.abs(v3.a2)}` : `＋ ${v3.a2}`;
-  const dispB3 = v3.b < 0 ? `－ ${Math.abs(v3.b)}` : `＋ ${v3.b}`;
-  const dispC3 = v3.c < 0 ? `－ ${Math.abs(v3.c)}` : `＋ ${v3.c}`;
+  const s2 = seeds[2] ?? 2;
+  const v3 = Q3_VARIANTS[s2 % Q3_VARIANTS.length];
+  const a3 = v3.a + ((Math.floor(s2 / 10) % 5) - 2);
   qList.push({
     id: 3,
-    title: isEn ? 'Combining Like Terms' : 'Αναγωγή Ομοίων Όρων',
+    title: isEn ? 'Coefficient of x²' : 'Συντελεστής του x²',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>{isEn ? 'In the polynomial' : 'Στο πολυώνυμο'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>A(x) ＝ {v3.a1} ·</span>
-          <Pow base="x" exp={v3.pow} />
-          <span>{dispA2_3} ·</span>
-          <Pow base="x" exp={v3.pow} />
-          <span>{dispB3} · x</span>
-          <span>{dispC3}</span>
+        <span>{isEn ? 'What is the coefficient of ' : 'Ποιος είναι ο συντελεστής του '}</span>
+        <Pow base="x" exp="2" className="font-mono font-bold" />
+        <span>{isEn ? ' in ' : ' στο πολυώνυμο '}</span>
+        <span className="font-mono font-bold">
+          <span>P(x) ＝ </span>
+          <QuadraticExpr a={a3} b={v3.b} c={v3.c} />
         </span>
-        <span>
-          {isEn
-            ? ', what is the coefficient of x raised to the power '
-            : ', ποιος είναι ο συντελεστής του όρου με δύναμη '}
-        </span>
-        <span className="whitespace-nowrap font-mono font-bold">{v3.pow}</span>
-        <span>{isEn ? 'after combining like terms?' : 'μετά την αναγωγή ομοίων όρων;'}</span>
+        <span>{isEn ? '?' : ';'}</span>
       </span>
     ),
     type: 'input',
-    correct: targetCoef3,
+    correct: a3,
     tableData: [
       {
-        label: isEn ? 'Like terms' : 'Όμοιοι όροι',
+        label: isEn ? 'Quadratic term' : 'Τετραγωνικός όρος',
         details: (
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{v3.a1} ·</span>
-            <Pow base="x" exp={v3.pow} />
-            <span>{dispA2_3} ·</span>
-            <Pow base="x" exp={v3.pow} />
+            <span>{`${formatSigned(a3)} ·`}</span>
+            <Pow base="x" exp="2" />
           </span>
         )
-      },
-      {
-        label: isEn ? 'Sum of coefficients' : 'Άθροισμα συντελεστών',
-        details: `${v3.a1} ${v3.a2 < 0 ? `－ ${Math.abs(v3.a2)}` : `＋ ${v3.a2}`} ＝ ${targetCoef3}`
       }
     ],
     explanation: isEn
-      ? `Combining like terms gives (${v3.a1} ${v3.a2 < 0 ? `－ ${Math.abs(v3.a2)}` : `＋ ${v3.a2}`}) ＝ ${targetCoef3}.`
-      : `Με αναγωγή των ομοίων όρων προκύπτει συντελεστής ${targetCoef3}.`
+      ? `The term with x^2 is ${formatSigned(a3)} · x^2, so the coefficient is ${formatSigned(a3)}.`
+      : `Ο όρος με x² είναι ${formatSigned(a3)} · x², άρα ο συντελεστής του είναι ${formatSigned(a3)}.`
   });
 
   // Q4
-  const v4 = Q4_VARIANTS[seeds[3] % Q4_VARIANTS.length];
-  const ansDeg4 = v4.cancelsHigh ? v4.midExp : v4.highExp;
-  const correctQ4 = `${ansDeg4}${t.degreeSuffix}`;
-  const q4Distractors = [1, 2, 3, 4, 5, 6]
-    .filter((d) => d !== ansDeg4)
-    .map((d) => `${d}${t.degreeSuffix}`);
+  const s3 = seeds[3] ?? 3;
+  const v4 = Q4_VARIANTS[s3 % Q4_VARIANTS.length];
+  const b4 = v4.b + ((Math.floor(s3 / 10) % 5) - 2);
   qList.push({
     id: 4,
-    title: isEn ? 'Degree of a Polynomial' : 'Βαθμός Πολυωνύμου',
+    title: isEn ? 'Coefficient of x' : 'Συντελεστής του x',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>{isEn ? 'Find the degree of the simplified polynomial' : 'Βρείτε τον βαθμό του ανηγμένου πολυωνύμου'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>P(x) ＝ {v4.highCoef} ·</span>
-          <Pow base="x" exp={v4.highExp} />
-          <span>＋ {v4.midCoef} ·</span>
-          <Pow base="x" exp={v4.midExp} />
-          <span>{v4.constVal < 0 ? `－ ${Math.abs(v4.constVal)}` : `＋ ${v4.constVal}`}</span>
-          {v4.cancelsHigh && (
-            <>
-              <span>－ {v4.highCoef} ·</span>
-              <Pow base="x" exp={v4.highExp} />
-            </>
-          )}
+        <span>{isEn ? 'What is the coefficient of x in' : 'Ποιος είναι ο συντελεστής του x στο πολυώνυμο'}</span>
+        <span className="font-mono font-bold">
+          <span>P(x) ＝ </span>
+          <QuadraticExpr a={v4.a} b={b4} c={v4.c} />
         </span>
-        <span>.</span>
+        <span>{isEn ? '?' : ';'}</span>
       </span>
     ),
-    type: 'mcq',
-    correct: correctQ4,
-    options: buildFourUniqueOptions(correctQ4, q4Distractors, seeds[3]),
+    type: 'input',
+    correct: b4,
+    tableData: [
+      {
+        label: isEn ? 'Linear term' : 'Γραμμικός όρος',
+        details: <span className="whitespace-nowrap">{`${formatSigned(b4)} · x`}</span>
+      }
+    ],
     explanation: isEn
-      ? `After combining like terms, the highest exponent present is ${ansDeg4}, so the polynomial is of the ${correctQ4}.`
-      : `Μετά την αναγωγή ομοίων όρων, ο μεγαλύτερος εκθέτης είναι ο ${ansDeg4}, άρα το πολυώνυμο είναι ${correctQ4}.`
+      ? `The term with x is ${formatSigned(b4)} · x, so the coefficient is ${formatSigned(b4)}.`
+      : `Ο όρος με x είναι ${formatSigned(b4)} · x, άρα ο συντελεστής του είναι ${formatSigned(b4)}.`
   });
 
   // Q5
-  const v5 = Q5_VARIANTS[seeds[4] % Q5_VARIANTS.length];
-  const constAns5 = v5.c1 + v5.c2;
-  const dispConstAns5 = constAns5 < 0 ? `－${Math.abs(constAns5)}` : `${constAns5}`;
-  const dispC2_5 = v5.c2 < 0 ? `－ ${Math.abs(v5.c2)}` : `＋ ${v5.c2}`;
-  const dispB5 = v5.b < 0 ? `－ ${Math.abs(v5.b)}` : `＋ ${v5.b}`;
+  const s4 = seeds[4] ?? 4;
+  const v5 = Q5_VARIANTS[s4 % Q5_VARIANTS.length];
+  const c5 = v5.c + ((Math.floor(s4 / 10) % 6) - 2);
   qList.push({
     id: 5,
     title: isEn ? 'Constant Term of a Polynomial' : 'Σταθερός Όρος Πολυωνύμου',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>{isEn ? 'In the polynomial' : 'Στο πολυώνυμο'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>P(x) ＝ {v5.a} ·</span>
-          <Pow base="x" exp="2" />
-          <span>＋ {v5.c1}</span>
-          <span>{dispB5} · x</span>
-          <span>{dispC2_5}</span>
+        <span>{isEn ? 'What is the constant term of' : 'Ποιος είναι ο σταθερός όρος του πολυωνύμου'}</span>
+        <span className="font-mono font-bold">
+          <span>P(x) ＝ </span>
+          <QuadraticExpr a={v5.a} b={v5.b} c={c5} />
         </span>
-        <span>
-          {isEn
-            ? ', what is the constant term after combining like terms?'
-            : ', ποιος είναι ο σταθερός όρος μετά την αναγωγή των ομοίων όρων;'}
-        </span>
+        <span>{isEn ? '?' : ';'}</span>
       </span>
     ),
     type: 'input',
-    correct: constAns5,
-    explanation: isEn
-      ? `Adding the constant terms ${v5.c1} and ${v5.c2 < 0 ? `－${Math.abs(v5.c2)}` : v5.c2} gives ${dispConstAns5}.`
-      : `Προσθέτοντας τους σταθερούς όρους ${v5.c1} και ${v5.c2 < 0 ? `－${Math.abs(v5.c2)}` : v5.c2} προκύπτει ${dispConstAns5}.`
-  });
-
-  // Q6
-  const v6 = Q6_VARIANTS[seeds[5] % Q6_VARIANTS.length];
-  const xSq6 = v6.x * v6.x;
-  const val6 = v6.a * xSq6 + v6.b * v6.x + v6.c;
-  const dispB6 = v6.b < 0 ? `－ ${Math.abs(v6.b)} · x` : `＋ ${v6.b} · x`;
-  const dispC6 = v6.c < 0 ? `－ ${Math.abs(v6.c)}` : `＋ ${v6.c}`;
-  const dispX6 = v6.x < 0 ? `－${Math.abs(v6.x)}` : `${v6.x}`;
-  qList.push({
-    id: 6,
-    title: isEn ? 'Numerical Value of a Polynomial' : 'Αριθμητική Τιμή Πολυωνύμου',
-    prompt: (
-      <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>{isEn ? 'Calculate P(' : 'Υπολογίστε την τιμή P('}</span>
-        <span className="whitespace-nowrap font-mono font-bold">{dispX6}</span>
-        <span>{isEn ? ') for the polynomial' : ') για το πολυώνυμο'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>P(x) ＝ {v6.a} ·</span>
-          <Pow base="x" exp="2" />
-          <span>{dispB6}</span>
-          <span>{dispC6}</span>
-        </span>
-        <span>.</span>
-      </span>
-    ),
-    type: 'input',
-    correct: val6,
+    correct: c5,
     tableData: [
       {
-        label: isEn ? 'Substitution' : 'Αντικατάσταση',
-        details: (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{v6.a} ·</span>
-            <Pow base={v6.x < 0 ? `(－${Math.abs(v6.x)})` : `${v6.x}`} exp="2" />
-            <span>{v6.b < 0 ? `－ ${Math.abs(v6.b)} · (${dispX6})` : `＋ ${v6.b} · (${dispX6})`}</span>
-            <span>{dispC6}</span>
-          </span>
-        )
-      },
-      {
-        label: isEn ? 'Result' : 'Αποτέλεσμα',
-        details: `${v6.a * xSq6} ${v6.b * v6.x < 0 ? `－ ${Math.abs(v6.b * v6.x)}` : `＋ ${v6.b * v6.x}`} ${v6.c < 0 ? `－ ${Math.abs(v6.c)}` : `＋ ${v6.c}`} ＝ ${val6}`
+        label: isEn ? 'Constant term' : 'Σταθερός όρος',
+        details: <span className="whitespace-nowrap">{formatSigned(c5)}</span>
       }
     ],
     explanation: isEn
-      ? `Substituting x ＝ ${dispX6} gives P(${dispX6}) ＝ ${val6}.`
-      : `Αντικαθιστώντας x ＝ ${dispX6} προκύπτει P(${dispX6}) ＝ ${val6}.`
+      ? `The constant term (without x) is ${formatSigned(c5)}.`
+      : `Ο σταθερός όρος (χωρίς x) του πολυωνύμου είναι ${formatSigned(c5)}.`
   });
 
-  // Q7
-  const v7 = Q7_VARIANTS[seeds[6] % Q7_VARIANTS.length];
-  const perCoef7 = v7.sides * v7.a;
-  const perConst7 = v7.sides * v7.b;
-  const q7Correct = `${perCoef7}·x＋${perConst7}`;
-  const q7Distractors = [
-    `${perCoef7}·x＋${v7.b}`,
-    `${v7.a}·x＋${perConst7}`,
-    `${perCoef7 * 2}·x＋${perConst7}`,
-    `${perCoef7}·x－${perConst7}`
+  // Q6
+  const s5 = seeds[5] ?? 5;
+  const v6 = Q6_VARIANTS[s5 % Q6_VARIANTS.length];
+  const sumA6 = v6.a1 + v6.a2;
+  const sumB6 = v6.b1 + v6.b2;
+  const q6Correct = `${sumA6}|${sumB6}|${v6.c}`;
+  const q6Distractors = [
+    `${sumA6}|${-sumB6}|${v6.c}`,
+    `${v6.a1 - v6.a2 === sumA6 ? sumA6 + 2 : v6.a1 - v6.a2}|${sumB6}|${v6.c}`,
+    `${sumA6}|${sumB6}|${-v6.c}`,
+    `${sumA6}|${v6.b1 - v6.b2}|${v6.c}`
   ];
   qList.push({
-    id: 7,
-    title: isEn ? 'Perimeter as a Polynomial' : 'Περίμετρος ως Πολυώνυμο',
+    id: 6,
+    title: isEn ? 'Combining Like Terms' : 'Αναγωγή Ομοίων Όρων',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>{isEn ? `A ${v7.shapeEn} has side length` : `Ένα ${v7.shapeEl} έχει πλευρά μήκους`}</span>
-        <span className="whitespace-nowrap font-mono font-bold">{`${v7.a} · x ＋ ${v7.b}`}</span>
-        <span>
-          {isEn
-            ? '. Which polynomial expresses its perimeter?'
-            : '. Ποιο πολυώνυμο εκφράζει την περίμετρό του;'}
+        <span>{isEn ? 'Simplify by combining like terms:' : 'Απλοποιήστε κάνοντας αναγωγή των ομοίων όρων:'}</span>
+        <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span>{`${v6.a1} ·`}</span>
+            <Pow base="x" exp="2" />
+          </span>
+          <span className="whitespace-nowrap">{formatMidSigned(v6.b1, ' · x')}</span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span>{`${formatMidSigned(v6.a2)} ·`}</span>
+            <Pow base="x" exp="2" />
+          </span>
+          <span className="whitespace-nowrap">{formatMidSigned(v6.b2, ' · x')}</span>
+          <span className="whitespace-nowrap">{formatMidSigned(v6.c)}</span>
         </span>
       </span>
     ),
     type: 'mcq',
-    correct: q7Correct,
-    options: buildFourUniqueOptions(q7Correct, q7Distractors, seeds[6]),
+    correct: q6Correct,
+    options: buildFourUniqueOptions(q6Correct, q6Distractors, s5),
     renderOption: (opt) => {
-      const [left, right] = opt.split('＋');
-      if (right !== undefined) {
-        return <span className="whitespace-nowrap">{`${left} ＋ ${right}`}</span>;
-      }
-      const [mLeft, mRight] = opt.split('－');
-      return <span className="whitespace-nowrap">{`${mLeft} － ${mRight}`}</span>;
+      const [aa, bb, cc] = opt.split('|').map(Number);
+      return <QuadraticExpr a={aa} b={bb} c={cc} />;
     },
+    tableData: [
+      {
+        label: (
+          <span className="inline-flex items-center gap-1">
+            <span>{isEn ? 'Terms' : 'Όροι'}</span>
+            <Pow base="x" exp="2" />
+          </span>
+        ),
+        details: <span className="whitespace-nowrap">{`${v6.a1} ${formatMidSigned(v6.a2)} ＝ ${sumA6}`}</span>
+      },
+      {
+        label: isEn ? 'x terms' : 'Όροι x',
+        details: <span className="whitespace-nowrap">{`${formatSigned(v6.b1)} ${formatMidSigned(v6.b2)} ＝ ${formatSigned(sumB6)}`}</span>
+      }
+    ],
+    explanation: (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span>{isEn ? 'Simplified polynomial:' : 'Ανηγμένο πολυώνυμο:'}</span>
+        <span className="font-mono font-bold">
+          <QuadraticExpr a={sumA6} b={sumB6} c={v6.c} />
+        </span>
+        <span>.</span>
+      </span>
+    )
+  });
+
+  // Q7
+  const s6 = seeds[6] ?? 6;
+  const v7 = Q7_VARIANTS[s6 % Q7_VARIANTS.length];
+  const x7 = v7.x + (Math.floor(s6 / 10) % 2);
+  const val7 = v7.a * (x7 * x7) + v7.b * x7 + v7.c;
+  qList.push({
+    id: 7,
+    title: isEn ? 'Numerical Value of a Polynomial' : 'Αριθμητική Τιμή Πολυωνύμου',
+    prompt: (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span>{isEn ? 'Given' : 'Δίνεται το πολυώνυμο'}</span>
+        <span className="font-mono font-bold">
+          <span>P(x) ＝ </span>
+          <QuadraticExpr a={v7.a} b={v7.b} c={v7.c} />
+        </span>
+        <span>
+          {isEn
+            ? `, calculate P(${x7}).`
+            : `, υπολογίστε την τιμή P(${x7}).`}
+        </span>
+      </span>
+    ),
+    type: 'input',
+    correct: val7,
+    tableData: [
+      {
+        label: isEn ? `Substitute x ＝ ${x7}` : `Αντικατάσταση x ＝ ${x7}`,
+        details: (
+          <span className="whitespace-nowrap">
+            {`${v7.a} · (${x7 * x7}) ${formatMidSigned(v7.b * x7)} ${formatMidSigned(v7.c)} ＝ ${val7}`}
+          </span>
+        )
+      }
+    ],
     explanation: isEn
-      ? `Perimeter equals ${v7.sides} · (${v7.a} · x ＋ ${v7.b}) ＝ ${perCoef7} · x ＋ ${perConst7}.`
-      : `Η περίμετρος ισούται με ${v7.sides} · (${v7.a} · x ＋ ${v7.b}) ＝ ${perCoef7} · x ＋ ${perConst7}.`
+      ? `Substituting x ＝ ${x7} gives P(${x7}) ＝ ${val7}.`
+      : `Αντικαθιστώντας x ＝ ${x7} προκύπτει P(${x7}) ＝ ${val7}.`
   });
 
   // Q8
-  const v8 = Q8_VARIANTS[seeds[7] % Q8_VARIANTS.length];
-  const q8Correct = `x2+${v8.k}x`;
-  const q8Distractors = [`x2+${v8.k}`, `2x2+${v8.k}x`, `x2-${v8.k}x`, `${v8.k}x2+x`];
+  const s7 = seeds[7] ?? 7;
+  const v8 = Q8_VARIANTS[s7 % Q8_VARIANTS.length];
+  const c8 = v8.c + ((Math.floor(s7 / 10) % 5) - 2);
+  const q8Correct = `${v8.a}|${v8.b}|${c8}`;
+  const q8Distractors = [
+    `${v8.b}|${v8.a}|${c8}`,
+    `${c8}|${v8.b}|${v8.a}`,
+    `${v8.a}|${-v8.b}|${c8}`,
+    `${v8.a}|${v8.b}|${-c8}`
+  ];
   qList.push({
     id: 8,
-    title: isEn ? 'Area of a Rectangle as a Polynomial' : 'Εμβαδόν Ορθογωνίου ως Πολυώνυμο',
+    title: isEn ? 'Standard Descending Form' : 'Κανονική (Φθίνουσα) Μορφή Πολυωνύμου',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>{isEn ? 'A rectangle has length' : 'Ένα ορθογώνιο έχει μήκος'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">{`x ＋ ${v8.k}`}</span>
-        <span>{isEn ? 'and width' : 'και πλάτος'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">x</span>
-        <span>
-          {isEn
-            ? '. Which polynomial expresses its area?'
-            : '. Ποιο πολυώνυμο εκφράζει το εμβαδόν του;'}
+        <span>{isEn ? 'Write in descending order of powers of x:' : 'Γράψτε σε φθίνουσα διάταξη ως προς τις δυνάμεις του x:'}</span>
+        <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
+          <span className="whitespace-nowrap">{`${formatMidSigned(v8.b, ' · x').replace(/^＋\s*/, '')}`}</span>
+          <span className="whitespace-nowrap">{formatMidSigned(c8)}</span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span>{`＋ ${v8.a} ·`}</span>
+            <Pow base="x" exp="2" />
+          </span>
         </span>
       </span>
     ),
     type: 'mcq',
     correct: q8Correct,
-    options: buildFourUniqueOptions(q8Correct, q8Distractors, seeds[7]),
+    options: buildFourUniqueOptions(q8Correct, q8Distractors, s7),
     renderOption: (opt) => {
-      if (opt === `x2+${v8.k}x`) {
-        return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <Pow base="x" exp="2" />
-            <span>{`＋ ${v8.k} · x`}</span>
-          </span>
-        );
-      }
-      if (opt === `x2+${v8.k}`) {
-        return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <Pow base="x" exp="2" />
-            <span>{`＋ ${v8.k}`}</span>
-          </span>
-        );
-      }
-      if (opt === `2x2+${v8.k}x`) {
-        return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>2 ·</span>
-            <Pow base="x" exp="2" />
-            <span>{`＋ ${v8.k} · x`}</span>
-          </span>
-        );
-      }
-      if (opt === `x2-${v8.k}x`) {
-        return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <Pow base="x" exp="2" />
-            <span>{`－ ${v8.k} · x`}</span>
-          </span>
-        );
-      }
-      return (
-        <span className="inline-flex items-center gap-1 whitespace-nowrap">
-          <span>{`${v8.k} ·`}</span>
-          <Pow base="x" exp="2" />
-          <span>＋ x</span>
-        </span>
-      );
+      const [aa, bb, cc] = opt.split('|').map(Number);
+      return <QuadraticExpr a={aa} b={bb} c={cc} />;
     },
-    explanation: isEn
-      ? `Area equals x · (x ＋ ${v8.k}) ＝ x^2 ＋ ${v8.k} · x.`
-      : `Το εμβαδόν ισούται με x · (x ＋ ${v8.k}) ＝ x^2 ＋ ${v8.k} · x.`
+    tableData: [
+      {
+        label: isEn ? 'Descending order' : 'Φθίνουσα σειρά',
+        details: (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <Pow base="x" exp="2" />
+            <span>→ x →</span>
+            <span>{isEn ? 'constant' : 'σταθερός'}</span>
+          </span>
+        )
+      }
+    ],
+    explanation: (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span>{isEn ? 'Descending form:' : 'Φθίνουσα μορφή:'}</span>
+        <span className="font-mono font-bold">
+          <QuadraticExpr a={v8.a} b={v8.b} c={c8} />
+        </span>
+        <span>.</span>
+      </span>
+    )
   });
 
   // Q9
-  const v9 = Q9_VARIANTS[seeds[8] % Q9_VARIANTS.length];
-  const cost9 = v9.rate * v9.x + v9.fixed;
-  const unit9 = isEn ? v9.unitEn : v9.unitEl;
+  const s8 = seeds[8] ?? 8;
+  const v9 = Q9_VARIANTS[s8 % Q9_VARIANTS.length];
+  const x9 = v9.x + (Math.floor(s8 / 10) % 3);
+  const cost9 = v9.fixed + v9.perUnit * x9;
   qList.push({
     id: 9,
-    title: isEn ? 'Linear Polynomial Cost Problem' : 'Πρόβλημα Κόστους με Πολυώνυμο',
+    title: isEn ? 'Linear Cost Polynomial Problem' : 'Πρόβλημα Γραμμικού Πολυωνύμου Κόστους',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>
           {isEn
-            ? 'A service cost is modeled by the polynomial'
-            : 'Το κόστος μιας υπηρεσίας δίνεται από το πολυώνυμο'}
-        </span>
-        <span className="whitespace-nowrap font-mono font-bold">{`K(x) ＝ ${v9.rate} · x ＋ ${v9.fixed}`}</span>
-        <span>
-          {isEn
-            ? `(in ${unit9}) for x ＝ ${v9.x}. How much is the total cost?`
-            : `(σε ${unit9}) για x ＝ ${v9.x}. Πόσο είναι το συνολικό κόστος;`}
+            ? `A workshop charges a fixed fee of ${v9.fixed} € plus ${v9.perUnit} € per item x. Find the total cost for x ＝ ${x9} items.`
+            : `Ένα εργαστήριο χρεώνει πάγιο ${v9.fixed} € και ${v9.perUnit} € για κάθε αντικείμενο x. Βρείτε το συνολικό κόστος όταν x ＝ ${x9}.`}
         </span>
       </span>
     ),
     type: 'input',
-    unit: unit9,
+    unit: '€',
     correct: cost9,
     tableData: [
-      { label: 'K(x)', details: `${v9.rate} · x ＋ ${v9.fixed}` },
       {
-        label: isEn ? 'Calculation' : 'Υπολογισμός',
-        details: `${v9.rate} · ${v9.x} ＋ ${v9.fixed} ＝ ${v9.rate * v9.x} ＋ ${v9.fixed} ＝ ${cost9} ${unit9}`
+        label: isEn ? 'Cost polynomial' : 'Πολυώνυμο κόστους',
+        details: <span className="whitespace-nowrap">{`K(x) ＝ ${v9.perUnit} · x ＋ ${v9.fixed}`}</span>
+      },
+      {
+        label: isEn ? `Evaluate at x ＝ ${x9}` : `Υπολογισμός για x ＝ ${x9}`,
+        details: <span className="whitespace-nowrap">{`K(${x9}) ＝ ${v9.perUnit} · ${x9} ＋ ${v9.fixed} ＝ ${cost9}`}</span>
       }
     ],
     explanation: isEn
-      ? `For x ＝ ${v9.x}, K(${v9.x}) ＝ ${v9.rate} · ${v9.x} ＋ ${v9.fixed} ＝ ${cost9} ${unit9}.`
-      : `Για x ＝ ${v9.x}, K(${v9.x}) ＝ ${v9.rate} · ${v9.x} ＋ ${v9.fixed} ＝ ${cost9} ${unit9}.`
+      ? `Total cost is K(${x9}) ＝ ${v9.perUnit} · ${x9} ＋ ${v9.fixed} ＝ ${cost9} €.`
+      : `Το συνολικό κόστος είναι K(${x9}) ＝ ${v9.perUnit} · ${x9} ＋ ${v9.fixed} ＝ ${cost9} €.`
   });
 
   // Q10
-  const v10 = Q10_VARIANTS[seeds[9] % Q10_VARIANTS.length];
-  const length10 = v10.a * v10.x + v10.b;
-  const area10 = length10 * v10.x;
-  const unit10 = isEn ? v10.unitEn : v10.unitEl;
+  const s9 = seeds[9] ?? 9;
+  const v10 = Q10_VARIANTS[s9 % Q10_VARIANTS.length];
+  const x10 = v10.x + (Math.floor(s9 / 10) % 2);
+  const val10 = v10.a * (x10 * x10) + v10.b * x10 + v10.c;
   qList.push({
     id: 10,
-    title: isEn ? 'Rectangle Area Problem with Polynomial' : 'Πρόβλημα Εμβαδού Ορθογωνίου',
+    title: isEn ? 'Quadratic Polynomial Model' : 'Πρόβλημα Τριωνυμικού Μοντέλου',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>{isEn ? 'A rectangle has length' : 'Ένα ορθογώνιο έχει μήκος'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">{`${v10.a} · x ＋ ${v10.b}`}</span>
-        <span>{isEn ? 'and width' : 'και πλάτος'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">x</span>
+        <span>{isEn ? 'Given the polynomial' : 'Δίνεται το πολυώνυμο'}</span>
+        <span className="font-mono font-bold">
+          <span>P(x) ＝ </span>
+          <QuadraticExpr a={v10.a} b={v10.b} c={v10.c} />
+        </span>
         <span>
           {isEn
-            ? `. Find its area in ${unit10} when x ＝ ${v10.x}.`
-            : `. Βρείτε το εμβαδόν του σε ${unit10} όταν x ＝ ${v10.x}.`}
+            ? `, calculate P(${x10}).`
+            : `, υπολογίστε την τιμή P(${x10}).`}
         </span>
       </span>
     ),
     type: 'input',
-    unit: unit10,
-    correct: area10,
+    correct: val10,
     tableData: [
       {
-        label: isEn ? 'Length L' : 'Μήκος L',
-        details: `${v10.a} · ${v10.x} ＋ ${v10.b} ＝ ${length10}`
-      },
-      {
-        label: isEn ? 'Area E ＝ L · x' : 'Εμβαδόν E ＝ L · x',
-        details: `${length10} · ${v10.x} ＝ ${area10} ${unit10}`
+        label: isEn ? `Substitute x ＝ ${x10}` : `Αντικατάσταση x ＝ ${x10}`,
+        details: (
+          <span className="whitespace-nowrap">
+            {`${v10.a} · (${x10 * x10}) ＋ ${v10.b} · ${x10} ＋ ${v10.c} ＝ ${val10}`}
+          </span>
+        )
       }
     ],
     explanation: isEn
-      ? `For x ＝ ${v10.x}, length is ${length10} and area is ${length10} · ${v10.x} ＝ ${area10} ${unit10}.`
-      : `Για x ＝ ${v10.x}, το μήκος είναι ${length10} και το εμβαδόν είναι ${length10} · ${v10.x} ＝ ${area10} ${unit10}.`
+      ? `For x ＝ ${x10}, P(${x10}) ＝ ${val10}.`
+      : `Για x ＝ ${x10}, προκύπτει P(${x10}) ＝ ${val10}.`
   });
 
   return qList;
@@ -893,9 +890,12 @@ export default function PolionimaExercises() {
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
 
+  useEffect(() => {
+    setSeeds((prev) => generateNextSeeds(prev, 10));
+  }, []);
+
   const loadNewSet = useCallback(() => {
-    const nextSeeds = Array.from({ length: 10 }, () => Math.floor(Math.random() * 100));
-    setSeeds(nextSeeds);
+    setSeeds((prev) => generateNextSeeds(prev, 10));
     setUserAnswers({});
     setSubmitted(false);
     setScore(0);
@@ -1032,9 +1032,9 @@ export default function PolionimaExercises() {
       <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 4k:px-24 py-4 sm:py-6 pb-28 sm:pb-36 overflow-x-hidden text-slate-800 box-border">
         {/* Header Banner */}
         <section className="bg-gradient-to-r from-indigo-900 to-blue-900 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 lg:p-10 mb-6 sm:mb-8 shadow-xl min-w-0">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
             <div className="min-w-0">
-              <span className="px-2.5 py-1 bg-white/10 rounded-full text-indigo-200 text-[11px] sm:text-xs font-bold uppercase tracking-wider border border-white/10">
+              <span className="inline-block px-2.5 py-1 bg-white/10 rounded-full text-indigo-200 text-[11px] sm:text-xs font-bold uppercase tracking-wider border border-white/10">
                 {toCleanUppercase(t.headerBadge)}
               </span>
               <h1 className="text-xl sm:text-3xl lg:text-4xl font-black mt-2 leading-tight break-words [overflow-wrap:anywhere]">
@@ -1059,7 +1059,7 @@ export default function PolionimaExercises() {
         {/* Results Banner */}
         {submitted && (
           <section className="p-5 sm:p-8 bg-white border-2 border-indigo-200 rounded-2xl sm:rounded-3xl shadow-lg mb-6 sm:mb-8 text-center min-w-0">
-            <h2 className="text-xl sm:text-3xl font-black text-slate-900 mb-2">
+            <h2 className="text-xl sm:text-3xl font-black text-slate-900 mb-2 break-words [overflow-wrap:anywhere]">
               {t.resultTitle}{' '}
               <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono">
                 {score} / {questions.length} ({Math.round((score / questions.length) * 100)}%)
@@ -1103,12 +1103,12 @@ export default function PolionimaExercises() {
                     : 'border-slate-200 shadow-sm'
                 }`}
               >
-                <div className="flex items-center justify-between gap-3 mb-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-3 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center text-xs sm:text-sm shrink-0">
                       {idx + 1}
                     </span>
-                    <h3 className="font-bold text-sm sm:text-lg text-slate-900 leading-snug break-words [overflow-wrap:anywhere]">
+                    <h3 className="font-bold text-sm sm:text-lg text-slate-900 leading-snug break-words [overflow-wrap:anywhere] min-w-0">
                       {q.title}
                     </h3>
                   </div>
@@ -1123,13 +1123,13 @@ export default function PolionimaExercises() {
                   )}
                 </div>
 
-                <div className="text-slate-800 text-xs sm:text-base leading-relaxed mb-4 sm:mb-6 font-medium break-words [overflow-wrap:anywhere]">
+                <div className="text-slate-800 text-xs sm:text-base leading-relaxed mb-4 sm:mb-6 font-medium break-words [overflow-wrap:anywhere] min-w-0">
                   {q.prompt}
                 </div>
 
                 <div className="mb-2 min-w-0">
                   {q.type === 'tf' && (
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3 max-w-xs sm:max-w-md">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3 max-w-xs sm:max-w-md min-w-0">
                       {q.options.map((opt) => {
                         const isSelected = userAnswers[q.id] === opt;
                         return (
@@ -1138,7 +1138,7 @@ export default function PolionimaExercises() {
                             key={opt}
                             disabled={submitted}
                             onClick={() => handleAnswerChange(q.id, opt)}
-                            className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl font-bold text-xs sm:text-sm border transition-all ${
+                            className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl font-bold text-xs sm:text-sm border transition-all min-w-0 break-words ${
                               isSelected
                                 ? 'bg-indigo-600 text-white border-indigo-600 shadow'
                                 : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
@@ -1152,7 +1152,7 @@ export default function PolionimaExercises() {
                   )}
 
                   {q.type === 'mcq' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 min-w-0">
                       {q.options.map((opt) => {
                         const isSelected = userAnswers[q.id] === opt;
                         return (
@@ -1174,7 +1174,7 @@ export default function PolionimaExercises() {
                             >
                               {isSelected && <span className="w-2 h-2 rounded-full bg-indigo-600" />}
                             </span>
-                            <span className="break-words [overflow-wrap:anywhere] whitespace-normal leading-snug flex-1 font-semibold text-xs sm:text-sm">
+                            <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] whitespace-normal leading-snug font-semibold text-xs sm:text-sm">
                               {q.renderOption ? q.renderOption(opt) : opt}
                             </span>
                           </button>
@@ -1184,7 +1184,7 @@ export default function PolionimaExercises() {
                   )}
 
                   {q.type === 'input' && (
-                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full sm:max-w-xs">
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full sm:max-w-xs min-w-0">
                       <input
                         type="text"
                         disabled={submitted}
@@ -1194,10 +1194,10 @@ export default function PolionimaExercises() {
                           handleAnswerChange(q.id, sanitized);
                         }}
                         placeholder={t.placeholderInput}
-                        className="w-full px-3.5 py-2 sm:px-4 sm:py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono font-bold text-slate-900 text-xs sm:text-sm"
+                        className="w-full min-w-0 px-3.5 py-2 sm:px-4 sm:py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono font-bold text-slate-900 text-xs sm:text-sm"
                       />
                       {q.unit && (
-                        <span className="text-xs sm:text-sm font-bold text-slate-500 whitespace-nowrap">
+                        <span className="text-xs sm:text-sm font-bold text-slate-500 whitespace-nowrap shrink-0">
                           {q.unit}
                         </span>
                       )}
@@ -1208,19 +1208,21 @@ export default function PolionimaExercises() {
                 {submitted && (
                   <div className="mt-4 sm:mt-6 pt-4 sm:pt-6 border-t border-slate-200 space-y-3 min-w-0">
                     {q.tableData && q.tableData.length > 0 && (
-                      <div className="w-full rounded-xl border border-slate-200 bg-white overflow-hidden">
+                      <div className="w-full rounded-xl border border-slate-200 bg-white overflow-hidden min-w-0">
                         <table className="w-full table-fixed text-xs text-left">
                           <thead className="bg-slate-100 text-slate-700 font-bold">
                             <tr>
-                              <th className="p-2 border-b break-words">{t.tableColStep}</th>
-                              <th className="p-2 border-b break-words">{t.tableColDetails}</th>
+                              <th className="w-2/5 p-2 border-b break-words [overflow-wrap:anywhere]">{t.tableColStep}</th>
+                              <th className="w-3/5 p-2 border-b break-words [overflow-wrap:anywhere]">{t.tableColDetails}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 text-[11px] sm:text-xs">
                             {q.tableData.map((row, rIdx) => (
                               <tr key={rIdx}>
-                                <td className="p-2 font-semibold text-slate-800 break-words">{row.label}</td>
-                                <td className="p-2 font-mono text-indigo-900 break-words [overflow-wrap:anywhere]">
+                                <td className="p-2 font-semibold text-slate-800 break-words [overflow-wrap:anywhere] align-top">
+                                  {row.label}
+                                </td>
+                                <td className="p-2 font-mono text-indigo-900 break-words [overflow-wrap:anywhere] align-top">
                                   {row.details}
                                 </td>
                               </tr>
@@ -1231,13 +1233,13 @@ export default function PolionimaExercises() {
                     )}
 
                     <div className="p-3 sm:p-4 bg-slate-100/70 rounded-xl sm:rounded-2xl text-xs sm:text-sm text-slate-800 leading-relaxed min-w-0">
-                      <div className="font-bold text-slate-900 mb-1 flex flex-wrap items-center gap-1.5">
+                      <div className="font-bold text-slate-900 mb-1 flex flex-wrap items-center gap-1.5 min-w-0">
                         <span>{t.correctAnswerLabel}</span>
-                        <span className="font-mono text-emerald-700 font-bold inline-flex items-center whitespace-nowrap gap-1">
+                        <span className="font-mono text-emerald-700 font-bold inline-flex flex-wrap items-center gap-1 break-words [overflow-wrap:anywhere]">
                           {q.renderOption ? q.renderOption(q.correct) : q.correct} {q.unit || ''}
                         </span>
                       </div>
-                      <div className="mt-1 break-words [overflow-wrap:anywhere]">{q.explanation}</div>
+                      <div className="mt-1 break-words [overflow-wrap:anywhere] min-w-0">{q.explanation}</div>
                     </div>
                   </div>
                 )}
@@ -1248,8 +1250,8 @@ export default function PolionimaExercises() {
 
         {/* Sticky Bottom Score Bar */}
         <div className="fixed bottom-0 left-0 right-0 z-50 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 text-white px-3 sm:px-6 py-2.5 sm:py-3.5 shadow-2xl">
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
-            <div className="min-w-0">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4 min-w-0">
+            <div className="min-w-0 flex-1">
               {!submitted ? (
                 <div className="text-[11px] sm:text-sm font-bold text-slate-300 truncate">
                   {toCleanUppercase(t.footerAnswered)}:{' '}
@@ -1257,11 +1259,13 @@ export default function PolionimaExercises() {
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-3 text-[11px] sm:text-sm font-black">
-                  <span className="text-emerald-400">
+                  <span className="text-emerald-400 whitespace-nowrap">
                     {toCleanUppercase(t.footerScore)}: {score} / {questions.length}
                   </span>
-                  <span className="hidden xs:inline text-slate-500">|</span>
-                  <span className="text-indigo-300">{Math.round((score / questions.length) * 100)}%</span>
+                  <span className="hidden sm:inline text-slate-500">|</span>
+                  <span className="text-indigo-300 whitespace-nowrap">
+                    {Math.round((score / questions.length) * 100)}%
+                  </span>
                 </div>
               )}
             </div>

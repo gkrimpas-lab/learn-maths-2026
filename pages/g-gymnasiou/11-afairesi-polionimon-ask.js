@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -92,6 +92,27 @@ const Radical = ({ children, className = '' }) => {
   );
 };
 
+function randomInt(maxExclusive) {
+  if (maxExclusive <= 0) return 0;
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    const arr = new Uint32Array(1);
+    window.crypto.getRandomValues(arr);
+    return arr[0] % maxExclusive;
+  }
+  return Math.floor(Math.random() * maxExclusive);
+}
+
+function generateNextSeeds(prevSeeds, count = 10) {
+  return Array.from({ length: count }, (_, idx) => {
+    const prev = prevSeeds?.[idx] ?? 0;
+    let next = randomInt(100000);
+    if (next % 10 === prev % 10) {
+      next = (next + 1 + randomInt(9)) % 100000;
+    }
+    return next;
+  });
+}
+
 function deterministicOrder(items, seed) {
   const arr = [...items];
   if (arr.length <= 1) return arr;
@@ -149,11 +170,26 @@ function formatMidSigned(val, suffix = '') {
 }
 
 function QuadraticExpr({ a, b, c }) {
-  return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap">
-      <span>{formatSigned(a)} ·</span>
+  const firstTerm =
+    a === 1 ? (
       <Pow base="x" exp="2" />
-      <span>{`${formatMidSigned(b, ' · x')} ${formatMidSigned(c)}`}</span>
+    ) : a === -1 ? (
+      <span className="inline-flex items-center whitespace-nowrap">
+        <span>－</span>
+        <Pow base="x" exp="2" />
+      </span>
+    ) : (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <span>{formatSigned(a)} ·</span>
+        <Pow base="x" exp="2" />
+      </span>
+    );
+
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1 break-words [overflow-wrap:anywhere]">
+      {firstTerm}
+      {b !== 0 && <span className="whitespace-nowrap">{formatMidSigned(b, ' · x')}</span>}
+      {c !== 0 && <span className="whitespace-nowrap">{formatMidSigned(c)}</span>}
     </span>
   );
 }
@@ -237,7 +273,11 @@ const Q1_VARIANTS = [
   { isTrue: true, mode: 'samePolyGivesZero' }
 ];
 
-function renderQ1Statement(v, isEn) {
+function renderQ1Statement(v, isEn, mult) {
+  const k1 = 3 + (mult % 7);
+  const k2 = 2 + ((mult * 2) % 7);
+  const k3 = 4 + ((mult * 3) % 7);
+
   if (v.mode === 'invertAllSigns') {
     return isEn
       ? 'When subtracting a polynomial in parentheses, we remove the minus sign and parentheses and invert the signs of ALL terms inside.'
@@ -247,9 +287,9 @@ function renderQ1Statement(v, isEn) {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Removing parentheses in' : 'Απαλείφοντας την παρένθεση στην παράσταση'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">5 · x － (2 · x － 7)</span>
+        <span className="whitespace-nowrap font-mono font-bold">{`${k1 + 2} · x － (${k2} · x － ${k3})`}</span>
         <span>{isEn ? 'gives' : 'προκύπτει'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">5 · x － 2 · x － 7</span>
+        <span className="whitespace-nowrap font-mono font-bold">{`${k1 + 2} · x － ${k2} · x － ${k3}`}</span>
         <span>.</span>
       </span>
     );
@@ -274,13 +314,13 @@ function renderQ1Statement(v, isEn) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'In the subtraction' : 'Στην αφαίρεση'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>6 ·</span>
+          <span>{`${k1 + k2} ·`}</span>
           <Pow base="x" exp="3" />
-          <span>－ 2 ·</span>
+          <span>{`－ ${k2} ·`}</span>
           <Pow base="x" exp="2" />
         </span>
         <span>{isEn ? 'the result is' : 'το αποτέλεσμα είναι'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">4 · x</span>
+        <span className="whitespace-nowrap font-mono font-bold">{`${k1} · x`}</span>
         <span>.</span>
       </span>
     );
@@ -289,9 +329,9 @@ function renderQ1Statement(v, isEn) {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'The expression' : 'Η παράσταση'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">4 · x － (－3 · x)</span>
+        <span className="whitespace-nowrap font-mono font-bold">{`${k1} · x － (－${k2} · x)`}</span>
         <span>{isEn ? 'equals' : 'ισούται με'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">7 · x</span>
+        <span className="whitespace-nowrap font-mono font-bold">{`${k1 + k2} · x`}</span>
         <span>.</span>
       </span>
     );
@@ -440,12 +480,14 @@ const Q10_VARIANTS = [
 function buildQuestionsFromSeeds(seeds, isEn, t) {
   const qList = [];
 
-  // Q1
-  const v1 = Q1_VARIANTS[seeds[0] % Q1_VARIANTS.length];
+  // Q1 (10 εκδοχές × πολλαπλασιαστής)
+  const s0 = seeds[0] ?? 0;
+  const v1 = Q1_VARIANTS[s0 % Q1_VARIANTS.length];
+  const mult1 = Math.floor(s0 / 10);
   qList.push({
     id: 1,
     title: isEn ? 'Rules of Polynomial Subtraction' : 'Κανόνες Αφαίρεσης Πολυωνύμων',
-    prompt: renderQ1Statement(v1, isEn),
+    prompt: renderQ1Statement(v1, isEn, mult1),
     type: 'tf',
     correct: v1.isTrue ? t.trueLabel : t.falseLabel,
     options: [t.trueLabel, t.falseLabel],
@@ -454,17 +496,22 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       : 'Για να αφαιρέσουμε ένα πολυώνυμο, προσθέτουμε το αντίθετό του: διαγράφουμε το πλην και την παρένθεση αλλάζοντας το πρόσημο ΚΑΘΕ όρου μέσα σε αυτήν.'
   });
 
-  // Q2
-  const v2 = Q2_VARIANTS[seeds[1] % Q2_VARIANTS.length];
-  const oppA2 = -v2.a;
-  const oppB2 = -v2.b;
-  const oppC2 = -v2.c;
+  // Q2 (10 εκδοχές × μετατοπίσεις συντελεστών)
+  const s1 = seeds[1] ?? 1;
+  const v2 = Q2_VARIANTS[s1 % Q2_VARIANTS.length];
+  const shift2 = (Math.floor(s1 / 10) % 5) - 2; // -2..2
+  const a2 = v2.a === -shift2 ? v2.a + 1 : v2.a + shift2;
+  const b2 = v2.b - shift2;
+  const c2 = v2.c + ((Math.floor(s1 / 50) % 5) - 2);
+  const oppA2 = -a2;
+  const oppB2 = -b2;
+  const oppC2 = -c2;
   const q2Correct = `${oppA2}|${oppB2}|${oppC2}`;
   const q2Distractors = [
-    `${oppA2}|${v2.b}|${v2.c}`,
-    `${oppA2}|${oppB2}|${v2.c}`,
-    `${v2.a}|${oppB2}|${oppC2}`,
-    `${oppA2}|${v2.b}|${oppC2}`
+    `${oppA2}|${b2}|${c2}`,
+    `${oppA2}|${oppB2}|${c2}`,
+    `${a2}|${oppB2}|${oppC2}`,
+    `${oppA2}|${b2}|${oppC2}`
   ];
   qList.push({
     id: 2,
@@ -472,16 +519,16 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Find the opposite polynomial －Q(x) of' : 'Βρείτε το αντίθετο πολυώνυμο －Q(x) του'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>Q(x) ＝</span>
-          <QuadraticExpr a={v2.a} b={v2.b} c={v2.c} />
+        <span className="font-mono font-bold">
+          <span>Q(x) ＝ </span>
+          <QuadraticExpr a={a2} b={b2} c={c2} />
         </span>
         <span>.</span>
       </span>
     ),
     type: 'mcq',
     correct: q2Correct,
-    options: buildFourUniqueOptions(q2Correct, q2Distractors, seeds[1]),
+    options: buildFourUniqueOptions(q2Correct, q2Distractors, s1),
     renderOption: (opt) => {
       const [aa, bb, cc] = opt.split('|').map(Number);
       return <QuadraticExpr a={aa} b={bb} c={cc} />;
@@ -489,7 +536,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     tableData: [
       {
         label: isEn ? 'Original Q(x)' : 'Αρχικό Q(x)',
-        details: <QuadraticExpr a={v2.a} b={v2.b} c={v2.c} />
+        details: <QuadraticExpr a={a2} b={b2} c={c2} />
       },
       {
         label: isEn ? 'Invert all signs' : 'Αλλαγή όλων των προσήμων',
@@ -507,14 +554,18 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // Q3
-  const v3 = Q3_VARIANTS[seeds[2] % Q3_VARIANTS.length];
-  const diffA3 = v3.a1 - v3.a2;
-  const diffB3 = v3.b1 - v3.b2;
+  // Q3 (10 εκδοχές × μετατοπίσεις συντελεστών)
+  const s2 = seeds[2] ?? 2;
+  const v3 = Q3_VARIANTS[s2 % Q3_VARIANTS.length];
+  const shift3 = (Math.floor(s2 / 10) % 5) - 2;
+  const a1_3 = v3.a1 + shift3;
+  const b1_3 = v3.b1 - shift3;
+  const diffA3 = a1_3 - v3.a2;
+  const diffB3 = b1_3 - v3.b2;
   const q3Correct = `${diffA3}|${diffB3}`;
   const q3Distractors = [
-    `${diffA3}|${v3.b1 + v3.b2}`,
-    `${v3.a1 + v3.a2}|${diffB3}`,
+    `${diffA3}|${b1_3 + v3.b2}`,
+    `${a1_3 + v3.a2}|${diffB3}`,
     `${diffA3}|${-diffB3}`,
     `${diffA3 + 1}|${diffB3}`
   ];
@@ -524,14 +575,16 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Calculate the difference:' : 'Υπολογίστε τη διαφορά:'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">
-          {`(${formatSigned(v3.a1)} · x ${formatMidSigned(v3.b1)}) － (${formatSigned(v3.a2)} · x ${formatMidSigned(v3.b2)})`}
+        <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
+          <span className="whitespace-nowrap">{`(${formatSigned(a1_3)} · x ${formatMidSigned(b1_3)})`}</span>
+          <span>－</span>
+          <span className="whitespace-nowrap">{`(${formatSigned(v3.a2)} · x ${formatMidSigned(v3.b2)})`}</span>
         </span>
       </span>
     ),
     type: 'mcq',
     correct: q3Correct,
-    options: buildFourUniqueOptions(q3Correct, q3Distractors, seeds[2]),
+    options: buildFourUniqueOptions(q3Correct, q3Distractors, s2),
     renderOption: (opt) => {
       const [aa, bb] = opt.split('|').map(Number);
       return <span className="whitespace-nowrap">{`${formatSigned(aa)} · x ${formatMidSigned(bb)}`}</span>;
@@ -539,11 +592,21 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     tableData: [
       {
         label: isEn ? 'Remove parentheses' : 'Απαλοιφή παρενθέσεων',
-        details: `${formatSigned(v3.a1)} · x ${formatMidSigned(v3.b1)} ${formatMidSigned(-v3.a2, ' · x')} ${formatMidSigned(-v3.b2)}`
+        details: (
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <span className="whitespace-nowrap">{`${formatSigned(a1_3)} · x ${formatMidSigned(b1_3)}`}</span>
+            <span className="whitespace-nowrap">{`${formatMidSigned(-v3.a2, ' · x')} ${formatMidSigned(-v3.b2)}`}</span>
+          </span>
+        )
       },
       {
         label: isEn ? 'Combine like terms' : 'Αναγωγή ομοίων όρων',
-        details: `(${formatSigned(v3.a1)} ${formatMidSigned(-v3.a2)}) · x ＋ (${formatSigned(v3.b1)} ${formatMidSigned(-v3.b2)}) ＝ ${formatSigned(diffA3)} · x ${formatMidSigned(diffB3)}`
+        details: (
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <span className="whitespace-nowrap">{`(${formatSigned(a1_3)} ${formatMidSigned(-v3.a2)}) · x ＋ (${formatSigned(b1_3)} ${formatMidSigned(-v3.b2)})`}</span>
+            <span className="whitespace-nowrap">{`＝ ${formatSigned(diffA3)} · x ${formatMidSigned(diffB3)}`}</span>
+          </span>
+        )
       }
     ],
     explanation: (
@@ -557,22 +620,25 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // Q4
-  const v4 = Q4_VARIANTS[seeds[3] % Q4_VARIANTS.length];
-  const ansA4 = v4.a1 - v4.a2;
+  // Q4 (10 εκδοχές × μετατοπίσεις)
+  const s3 = seeds[3] ?? 3;
+  const v4 = Q4_VARIANTS[s3 % Q4_VARIANTS.length];
+  const shift4 = (Math.floor(s3 / 10) % 7) - 3;
+  const a1_4 = v4.a1 + shift4 === 0 ? v4.a1 + shift4 + 1 : v4.a1 + shift4;
+  const ansA4 = a1_4 - v4.a2;
   qList.push({
     id: 4,
     title: isEn ? 'Quadratic Coefficient of Difference' : 'Συντελεστής του x² στη Διαφορά',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Given' : 'Δίνονται τα πολυώνυμα'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>P(x) ＝</span>
-          <QuadraticExpr a={v4.a1} b={v4.b1} c={v4.c1} />
+        <span className="font-mono font-bold">
+          <span>P(x) ＝ </span>
+          <QuadraticExpr a={a1_4} b={v4.b1} c={v4.c1} />
         </span>
         <span>{isEn ? 'and' : 'και'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>Q(x) ＝</span>
+        <span className="font-mono font-bold">
+          <span>Q(x) ＝ </span>
           <QuadraticExpr a={v4.a2} b={v4.b2} c={v4.c2} />
         </span>
         <span>
@@ -598,7 +664,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
             <Pow base="x" exp="2" />
           </span>
         ),
-        details: `${formatSigned(v4.a1)} － (${formatSigned(v4.a2)}) ＝ ${formatSigned(v4.a1)} ${formatMidSigned(-v4.a2)} ＝ ${formatSigned(ansA4)}`
+        details: <span className="whitespace-nowrap">{`${formatSigned(a1_4)} － (${formatSigned(v4.a2)}) ＝ ${formatSigned(a1_4)} ${formatMidSigned(-v4.a2)} ＝ ${formatSigned(ansA4)}`}</span>
       }
     ],
     explanation: (
@@ -607,29 +673,32 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         <Pow base="x" exp="2" className="font-mono font-bold" />
         <span>
           {isEn
-            ? `gives ${formatSigned(v4.a1)} － (${formatSigned(v4.a2)}) ＝ ${formatSigned(ansA4)}.`
-            : `προκύπτει ${formatSigned(v4.a1)} － (${formatSigned(v4.a2)}) ＝ ${formatSigned(ansA4)}.`}
+            ? `gives ${formatSigned(a1_4)} － (${formatSigned(v4.a2)}) ＝ ${formatSigned(ansA4)}.`
+            : `προκύπτει ${formatSigned(a1_4)} － (${formatSigned(v4.a2)}) ＝ ${formatSigned(ansA4)}.`}
         </span>
       </span>
     )
   });
 
-  // Q5
-  const v5 = Q5_VARIANTS[seeds[4] % Q5_VARIANTS.length];
-  const ansB5 = v5.b1 - v5.b2;
+  // Q5 (10 εκδοχές × μετατοπίσεις)
+  const s4 = seeds[4] ?? 4;
+  const v5 = Q5_VARIANTS[s4 % Q5_VARIANTS.length];
+  const shift5 = (Math.floor(s4 / 10) % 7) - 3;
+  const b1_5 = v5.b1 + shift5;
+  const ansB5 = b1_5 - v5.b2;
   qList.push({
     id: 5,
     title: isEn ? 'Linear Coefficient of Difference' : 'Συντελεστής του x στη Διαφορά',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Given' : 'Δίνονται τα πολυώνυμα'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>P(x) ＝</span>
-          <QuadraticExpr a={v5.a1} b={v5.b1} c={v5.c1} />
+        <span className="font-mono font-bold">
+          <span>P(x) ＝ </span>
+          <QuadraticExpr a={v5.a1} b={b1_5} c={v5.c1} />
         </span>
         <span>{isEn ? 'and' : 'και'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>Q(x) ＝</span>
+        <span className="font-mono font-bold">
+          <span>Q(x) ＝ </span>
           <QuadraticExpr a={v5.a2} b={v5.b2} c={v5.c2} />
         </span>
         <span>
@@ -644,30 +713,33 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     tableData: [
       {
         label: isEn ? 'Subtract x coefficients' : 'Αφαίρεση συντελεστών x',
-        details: `${formatSigned(v5.b1)} － (${formatSigned(v5.b2)}) ＝ ${formatSigned(v5.b1)} ${formatMidSigned(-v5.b2)} ＝ ${formatSigned(ansB5)}`
+        details: <span className="whitespace-nowrap">{`${formatSigned(b1_5)} － (${formatSigned(v5.b2)}) ＝ ${formatSigned(b1_5)} ${formatMidSigned(-v5.b2)} ＝ ${formatSigned(ansB5)}`}</span>
       }
     ],
     explanation: isEn
-      ? `Subtracting the x coefficients gives ${formatSigned(v5.b1)} － (${formatSigned(v5.b2)}) ＝ ${formatSigned(ansB5)}.`
-      : `Αφαιρώντας τους συντελεστές του x προκύπτει ${formatSigned(v5.b1)} － (${formatSigned(v5.b2)}) ＝ ${formatSigned(ansB5)}.`
+      ? `Subtracting the x coefficients gives ${formatSigned(b1_5)} － (${formatSigned(v5.b2)}) ＝ ${formatSigned(ansB5)}.`
+      : `Αφαιρώντας τους συντελεστές του x προκύπτει ${formatSigned(b1_5)} － (${formatSigned(v5.b2)}) ＝ ${formatSigned(ansB5)}.`
   });
 
-  // Q6
-  const v6 = Q6_VARIANTS[seeds[5] % Q6_VARIANTS.length];
-  const ansC6 = v6.c1 - v6.c2;
+  // Q6 (10 εκδοχές × μετατοπίσεις)
+  const s5 = seeds[5] ?? 5;
+  const v6 = Q6_VARIANTS[s5 % Q6_VARIANTS.length];
+  const shift6 = (Math.floor(s5 / 10) % 7) - 3;
+  const c1_6 = v6.c1 + shift6;
+  const ansC6 = c1_6 - v6.c2;
   qList.push({
     id: 6,
     title: isEn ? 'Constant Term of Difference' : 'Σταθερός Όρος της Διαφοράς',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Given' : 'Δίνονται τα πολυώνυμα'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>P(x) ＝</span>
-          <QuadraticExpr a={v6.a1} b={v6.b1} c={v6.c1} />
+        <span className="font-mono font-bold">
+          <span>P(x) ＝ </span>
+          <QuadraticExpr a={v6.a1} b={v6.b1} c={c1_6} />
         </span>
         <span>{isEn ? 'and' : 'και'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>Q(x) ＝</span>
+        <span className="font-mono font-bold">
+          <span>Q(x) ＝ </span>
           <QuadraticExpr a={v6.a2} b={v6.b2} c={v6.c2} />
         </span>
         <span>
@@ -682,22 +754,24 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     tableData: [
       {
         label: isEn ? 'Subtract constants' : 'Αφαίρεση σταθερών όρων',
-        details: `${formatSigned(v6.c1)} － (${formatSigned(v6.c2)}) ＝ ${formatSigned(v6.c1)} ${formatMidSigned(-v6.c2)} ＝ ${formatSigned(ansC6)}`
+        details: <span className="whitespace-nowrap">{`${formatSigned(c1_6)} － (${formatSigned(v6.c2)}) ＝ ${formatSigned(c1_6)} ${formatMidSigned(-v6.c2)} ＝ ${formatSigned(ansC6)}`}</span>
       }
     ],
     explanation: isEn
-      ? `Subtracting the constant terms gives ${formatSigned(v6.c1)} － (${formatSigned(v6.c2)}) ＝ ${formatSigned(ansC6)}.`
-      : `Αφαιρώντας τους σταθερούς όρους προκύπτει ${formatSigned(v6.c1)} － (${formatSigned(v6.c2)}) ＝ ${formatSigned(ansC6)}.`
+      ? `Subtracting the constant terms gives ${formatSigned(c1_6)} － (${formatSigned(v6.c2)}) ＝ ${formatSigned(ansC6)}.`
+      : `Αφαιρώντας τους σταθερούς όρους προκύπτει ${formatSigned(c1_6)} － (${formatSigned(v6.c2)}) ＝ ${formatSigned(ansC6)}.`
   });
 
-  // Q7
-  const v7 = Q7_VARIANTS[seeds[6] % Q7_VARIANTS.length];
+  // Q7 (10 εκδοχές × πολλαπλασιαστής συντελεστή)
+  const s6 = seeds[6] ?? 6;
+  const v7 = Q7_VARIANTS[s6 % Q7_VARIANTS.length];
+  const highA7 = v7.highA + (Math.floor(s6 / 10) % 4);
   const ansDeg7 = v7.cancels ? v7.midExp : v7.highExp;
   const q7Correct = `${ansDeg7}${t.degreeSuffix}`;
   const q7Distractors = [1, 2, 3, 4, 5, 6]
     .filter((d) => d !== ansDeg7)
     .map((d) => `${d}${t.degreeSuffix}`);
-  const secondHigh7 = v7.cancels ? v7.highA : -v7.highA;
+  const secondHigh7 = v7.cancels ? highA7 : -highA7;
   const diffConst7 = v7.c1 - v7.c2;
   qList.push({
     id: 7,
@@ -705,40 +779,48 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Find the degree of P(x) － Q(x) where' : 'Βρείτε τον βαθμό της διαφοράς P(x) － Q(x), αν'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>P(x) ＝ {v7.highA} ·</span>
-          <Pow base="x" exp={v7.highExp} />
-          <span>{`${formatMidSigned(v7.midB)} ·`}</span>
-          <Pow base="x" exp={v7.midExp} />
-          <span>{formatMidSigned(v7.c1)}</span>
+        <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span>{`P(x) ＝ ${highA7} ·`}</span>
+            <Pow base="x" exp={v7.highExp} />
+          </span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span>{`${formatMidSigned(v7.midB)} ·`}</span>
+            <Pow base="x" exp={v7.midExp} />
+          </span>
+          <span className="whitespace-nowrap">{formatMidSigned(v7.c1)}</span>
         </span>
         <span>{isEn ? 'and' : 'και'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>Q(x) ＝ {formatSigned(secondHigh7)} ·</span>
-          <Pow base="x" exp={v7.highExp} />
-          <span>{formatMidSigned(v7.c2)}</span>
+        <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span>{`Q(x) ＝ ${formatSigned(secondHigh7)} ·`}</span>
+            <Pow base="x" exp={v7.highExp} />
+          </span>
+          <span className="whitespace-nowrap">{formatMidSigned(v7.c2)}</span>
         </span>
         <span>.</span>
       </span>
     ),
     type: 'mcq',
     correct: q7Correct,
-    options: buildFourUniqueOptions(q7Correct, q7Distractors, seeds[6]),
+    options: buildFourUniqueOptions(q7Correct, q7Distractors, s6),
     tableData: [
       {
         label: isEn ? 'Highest-power terms' : 'Όροι μέγιστου εκθέτη',
         details: (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{v7.highA} ·</span>
-            <Pow base="x" exp={v7.highExp} />
-            <span>－ ({formatSigned(secondHigh7)} ·</span>
-            <Pow base="x" exp={v7.highExp} />
-            <span>) ＝</span>
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <span>{`${highA7} ·`}</span>
+              <Pow base="x" exp={v7.highExp} />
+              <span>{`－ (${formatSigned(secondHigh7)} ·`}</span>
+              <Pow base="x" exp={v7.highExp} />
+              <span>) ＝</span>
+            </span>
             {v7.cancels ? (
               <span>0</span>
             ) : (
               <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                <span>{v7.highA - secondHigh7} ·</span>
+                <span>{`${highA7 - secondHigh7} ·`}</span>
                 <Pow base="x" exp={v7.highExp} />
               </span>
             )}
@@ -749,17 +831,21 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Simplified difference' : 'Ανηγμένη διαφορά',
         details: v7.cancels ? (
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{formatSigned(v7.midB)} ·</span>
+            <span>{`${formatSigned(v7.midB)} ·`}</span>
             <Pow base="x" exp={v7.midExp} />
             <span>{formatMidSigned(diffConst7)}</span>
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{v7.highA - secondHigh7} ·</span>
-            <Pow base="x" exp={v7.highExp} />
-            <span>{`${formatMidSigned(v7.midB)} ·`}</span>
-            <Pow base="x" exp={v7.midExp} />
-            <span>{formatMidSigned(diffConst7)}</span>
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <span>{`${highA7 - secondHigh7} ·`}</span>
+              <Pow base="x" exp={v7.highExp} />
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <span>{`${formatMidSigned(v7.midB)} ·`}</span>
+              <Pow base="x" exp={v7.midExp} />
+            </span>
+            <span className="whitespace-nowrap">{formatMidSigned(diffConst7)}</span>
           </span>
         )
       }
@@ -769,14 +855,17 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       : `Μετά την αφαίρεση και την αναγωγή, ο μεγαλύτερος εκθέτης που απομένει είναι ο ${ansDeg7}, άρα η διαφορά είναι ${q7Correct}.`
   });
 
-  // Q8
-  const v8 = Q8_VARIANTS[seeds[7] % Q8_VARIANTS.length];
+  // Q8 (10 εκδοχές × μετατοπίσεις)
+  const s7 = seeds[7] ?? 7;
+  const v8 = Q8_VARIANTS[s7 % Q8_VARIANTS.length];
+  const shift8 = (Math.floor(s7 / 10) % 5) - 2;
+  const b1_8 = v8.b1 + shift8;
   const dA8 = v8.a1 - v8.a2;
-  const dB8 = v8.b1 - v8.b2;
+  const dB8 = b1_8 - v8.b2;
   const dC8 = v8.c1 - v8.c2;
   const q8Correct = `${dA8}|${dB8}|${dC8}`;
   const q8Distractors = [
-    `${dA8}|${v8.b1 + v8.b2}|${dC8}`,
+    `${dA8}|${b1_8 + v8.b2}|${dC8}`,
     `${dA8}|${dB8}|${v8.c1 + v8.c2}`,
     `${v8.a1 + v8.a2}|${dB8}|${dC8}`,
     `${dA8}|${-dB8}|${-dC8}`
@@ -787,13 +876,13 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Calculate P(x) － Q(x) for' : 'Υπολογίστε τη διαφορά P(x) － Q(x) για'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>P(x) ＝</span>
-          <QuadraticExpr a={v8.a1} b={v8.b1} c={v8.c1} />
+        <span className="font-mono font-bold">
+          <span>P(x) ＝ </span>
+          <QuadraticExpr a={v8.a1} b={b1_8} c={v8.c1} />
         </span>
         <span>{isEn ? 'and' : 'και'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>Q(x) ＝</span>
+        <span className="font-mono font-bold">
+          <span>Q(x) ＝ </span>
           <QuadraticExpr a={v8.a2} b={v8.b2} c={v8.c2} />
         </span>
         <span>.</span>
@@ -801,7 +890,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     ),
     type: 'mcq',
     correct: q8Correct,
-    options: buildFourUniqueOptions(q8Correct, q8Distractors, seeds[7]),
+    options: buildFourUniqueOptions(q8Correct, q8Distractors, s7),
     renderOption: (opt) => {
       const [aa, bb, cc] = opt.split('|').map(Number);
       return <QuadraticExpr a={aa} b={bb} c={cc} />;
@@ -814,15 +903,15 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
             <Pow base="x" exp="2" />
           </span>
         ),
-        details: `${formatSigned(v8.a1)} － (${formatSigned(v8.a2)}) ＝ ${formatSigned(dA8)}`
+        details: <span className="whitespace-nowrap">{`${formatSigned(v8.a1)} － (${formatSigned(v8.a2)}) ＝ ${formatSigned(dA8)}`}</span>
       },
       {
         label: isEn ? 'x terms' : 'Όροι x',
-        details: `${formatSigned(v8.b1)} － (${formatSigned(v8.b2)}) ＝ ${formatSigned(dB8)}`
+        details: <span className="whitespace-nowrap">{`${formatSigned(b1_8)} － (${formatSigned(v8.b2)}) ＝ ${formatSigned(dB8)}`}</span>
       },
       {
         label: isEn ? 'Constants' : 'Σταθεροί όροι',
-        details: `${formatSigned(v8.c1)} － (${formatSigned(v8.c2)}) ＝ ${formatSigned(dC8)}`
+        details: <span className="whitespace-nowrap">{`${formatSigned(v8.c1)} － (${formatSigned(v8.c2)}) ＝ ${formatSigned(dC8)}`}</span>
       }
     ],
     explanation: (
@@ -836,16 +925,20 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // Q9
-  const v9 = Q9_VARIANTS[seeds[8] % Q9_VARIANTS.length];
+  // Q9 (10 εκδοχές × μετατοπίσεις)
+  const s8 = seeds[8] ?? 8;
+  const v9 = Q9_VARIANTS[s8 % Q9_VARIANTS.length];
+  const shift9 = Math.floor(s8 / 10) % 4;
+  const pA9 = v9.pA + shift9;
+  const pB9 = v9.pB + shift9;
   const sumTwoA9 = v9.s1a + v9.s2a;
   const sumTwoB9 = v9.s1b + v9.s2b;
-  const thirdA9 = v9.pA - sumTwoA9;
-  const thirdB9 = v9.pB - sumTwoB9;
+  const thirdA9 = pA9 - sumTwoA9;
+  const thirdB9 = pB9 - sumTwoB9;
   const q9Correct = `${thirdA9}|${thirdB9}`;
   const q9Distractors = [
-    `${thirdA9}|${v9.pB + sumTwoB9}`,
-    `${v9.pA + sumTwoA9}|${thirdB9}`,
+    `${thirdA9}|${pB9 + sumTwoB9}`,
+    `${pA9 + sumTwoA9}|${thirdB9}`,
     `${thirdA9}|${-thirdB9}`,
     `${thirdA9 + 1}|${thirdB9}`
   ];
@@ -855,7 +948,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'A triangle has perimeter' : 'Ένα τρίγωνο έχει περίμετρο'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">{`Π(x) ＝ ${v9.pA} · x ＋ ${v9.pB}`}</span>
+        <span className="whitespace-nowrap font-mono font-bold">{`Π(x) ＝ ${pA9} · x ＋ ${pB9}`}</span>
         <span>{isEn ? 'and two sides of lengths' : 'και δύο πλευρές με μήκη'}</span>
         <span className="whitespace-nowrap font-mono font-bold">{`${v9.s1a} · x ＋ ${v9.s1b}`}</span>
         <span>{isEn ? 'and' : 'και'}</span>
@@ -869,7 +962,7 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     ),
     type: 'mcq',
     correct: q9Correct,
-    options: buildFourUniqueOptions(q9Correct, q9Distractors, seeds[8]),
+    options: buildFourUniqueOptions(q9Correct, q9Distractors, s8),
     renderOption: (opt) => {
       const [aa, bb] = opt.split('|').map(Number);
       return <span className="whitespace-nowrap">{`${formatSigned(aa)} · x ${formatMidSigned(bb)}`}</span>;
@@ -877,11 +970,16 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
     tableData: [
       {
         label: isEn ? 'Sum of two sides' : 'Άθροισμα δύο πλευρών',
-        details: `(${v9.s1a} ＋ ${v9.s2a}) · x ＋ (${v9.s1b} ＋ ${v9.s2b}) ＝ ${sumTwoA9} · x ＋ ${sumTwoB9}`
+        details: <span className="whitespace-nowrap">{`(${v9.s1a} ＋ ${v9.s2a}) · x ＋ (${v9.s1b} ＋ ${v9.s2b}) ＝ ${sumTwoA9} · x ＋ ${sumTwoB9}`}</span>
       },
       {
         label: isEn ? 'Subtract from perimeter' : 'Αφαίρεση από περίμετρο',
-        details: `(${v9.pA} · x ＋ ${v9.pB}) － (${sumTwoA9} · x ＋ ${sumTwoB9}) ＝ ${formatSigned(thirdA9)} · x ${formatMidSigned(thirdB9)}`
+        details: (
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <span className="whitespace-nowrap">{`(${pA9} · x ＋ ${pB9}) － (${sumTwoA9} · x ＋ ${sumTwoB9})`}</span>
+            <span className="whitespace-nowrap">{`＝ ${formatSigned(thirdA9)} · x ${formatMidSigned(thirdB9)}`}</span>
+          </span>
+        )
       }
     ],
     explanation: isEn
@@ -889,32 +987,34 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       : `Αφαιρώντας το άθροισμα των δύο πλευρών (${sumTwoA9} · x ＋ ${sumTwoB9}) από την περίμετρο προκύπτει ${formatSigned(thirdA9)} · x ${formatMidSigned(thirdB9)}.`
   });
 
-  // Q10
-  const v10 = Q10_VARIANTS[seeds[9] % Q10_VARIANTS.length];
+  // Q10 (10 εκδοχές × μετατόπιση x)
+  const s9 = seeds[9] ?? 9;
+  const v10 = Q10_VARIANTS[s9 % Q10_VARIANTS.length];
+  const x10 = v10.x + (Math.floor(s9 / 10) % 3);
   const diffA10 = v10.a1 - v10.a2;
   const diffB10 = v10.b1 - v10.b2;
   const diffC10 = v10.c1 - v10.c2;
-  const xSq10 = v10.x * v10.x;
-  const val10 = diffA10 * xSq10 + diffB10 * v10.x + diffC10;
+  const xSq10 = x10 * x10;
+  const val10 = diffA10 * xSq10 + diffB10 * x10 + diffC10;
   qList.push({
     id: 10,
     title: isEn ? 'Numerical Value of Polynomial Difference' : 'Αριθμητική Τιμή Διαφοράς Πολυωνύμων',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Given' : 'Δίνονται'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>P(x) ＝</span>
+        <span className="font-mono font-bold">
+          <span>P(x) ＝ </span>
           <QuadraticExpr a={v10.a1} b={v10.b1} c={v10.c1} />
         </span>
         <span>{isEn ? 'and' : 'και'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>Q(x) ＝</span>
+        <span className="font-mono font-bold">
+          <span>Q(x) ＝ </span>
           <QuadraticExpr a={v10.a2} b={v10.b2} c={v10.c2} />
         </span>
         <span>
           {isEn
-            ? `. Find the numerical value of P(x) － Q(x) for x ＝ ${v10.x}.`
-            : `. Βρείτε την αριθμητική τιμή της διαφοράς P(x) － Q(x) όταν x ＝ ${v10.x}.`}
+            ? `. Find the numerical value of P(x) － Q(x) for x ＝ ${x10}.`
+            : `. Βρείτε την αριθμητική τιμή της διαφοράς P(x) － Q(x) όταν x ＝ ${x10}.`}
         </span>
       </span>
     ),
@@ -926,8 +1026,13 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         details: <QuadraticExpr a={diffA10} b={diffB10} c={diffC10} />
       },
       {
-        label: isEn ? `2. Evaluate at x ＝ ${v10.x}` : `2. Αντικατάσταση x ＝ ${v10.x}`,
-        details: `${formatSigned(diffA10)} · (${xSq10}) ${formatMidSigned(diffB10 * v10.x)} ${formatMidSigned(diffC10)} ＝ ${formatSigned(val10)}`
+        label: isEn ? `2. Evaluate at x ＝ ${x10}` : `2. Αντικατάσταση x ＝ ${x10}`,
+        details: (
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <span className="whitespace-nowrap">{`${formatSigned(diffA10)} · (${xSq10}) ${formatMidSigned(diffB10 * x10)} ${formatMidSigned(diffC10)}`}</span>
+            <span className="whitespace-nowrap">{`＝ ${formatSigned(val10)}`}</span>
+          </span>
+        )
       }
     ],
     explanation: (
@@ -942,8 +1047,8 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
         </span>
         <span>
           {isEn
-            ? `, then D(${v10.x}) ＝ ${formatSigned(val10)}.`
-            : ` και αντικαθιστούμε x ＝ ${v10.x}, οπότε D(${v10.x}) ＝ ${formatSigned(val10)}.`}
+            ? `, then D(${x10}) ＝ ${formatSigned(val10)}.`
+            : ` και αντικαθιστούμε x ＝ ${x10}, οπότε D(${x10}) ＝ ${formatSigned(val10)}.`}
         </span>
       </span>
     )
@@ -966,9 +1071,12 @@ export default function AfairesiPolionimonExercises() {
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
 
+  useEffect(() => {
+    setSeeds((prev) => generateNextSeeds(prev, 10));
+  }, []);
+
   const loadNewSet = useCallback(() => {
-    const nextSeeds = Array.from({ length: 10 }, () => Math.floor(Math.random() * 100));
-    setSeeds(nextSeeds);
+    setSeeds((prev) => generateNextSeeds(prev, 10));
     setUserAnswers({});
     setSubmitted(false);
     setScore(0);
@@ -1105,9 +1213,9 @@ export default function AfairesiPolionimonExercises() {
       <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 4k:px-24 py-4 sm:py-6 pb-28 sm:pb-36 overflow-x-hidden text-slate-800 box-border">
         {/* Header Banner */}
         <section className="bg-gradient-to-r from-indigo-900 to-blue-900 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 lg:p-10 mb-6 sm:mb-8 shadow-xl min-w-0">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
             <div className="min-w-0">
-              <span className="px-2.5 py-1 bg-white/10 rounded-full text-indigo-200 text-[11px] sm:text-xs font-bold uppercase tracking-wider border border-white/10">
+              <span className="inline-block px-2.5 py-1 bg-white/10 rounded-full text-indigo-200 text-[11px] sm:text-xs font-bold uppercase tracking-wider border border-white/10">
                 {toCleanUppercase(t.headerBadge)}
               </span>
               <h1 className="text-xl sm:text-3xl lg:text-4xl font-black mt-2 leading-tight break-words [overflow-wrap:anywhere]">
@@ -1132,7 +1240,7 @@ export default function AfairesiPolionimonExercises() {
         {/* Results Banner */}
         {submitted && (
           <section className="p-5 sm:p-8 bg-white border-2 border-indigo-200 rounded-2xl sm:rounded-3xl shadow-lg mb-6 sm:mb-8 text-center min-w-0">
-            <h2 className="text-xl sm:text-3xl font-black text-slate-900 mb-2">
+            <h2 className="text-xl sm:text-3xl font-black text-slate-900 mb-2 break-words [overflow-wrap:anywhere]">
               {t.resultTitle}{' '}
               <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono">
                 {score} / {questions.length} ({Math.round((score / questions.length) * 100)}%)
@@ -1176,12 +1284,12 @@ export default function AfairesiPolionimonExercises() {
                     : 'border-slate-200 shadow-sm'
                 }`}
               >
-                <div className="flex items-center justify-between gap-3 mb-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-3 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center text-xs sm:text-sm shrink-0">
                       {idx + 1}
                     </span>
-                    <h3 className="font-bold text-sm sm:text-lg text-slate-900 leading-snug break-words [overflow-wrap:anywhere]">
+                    <h3 className="font-bold text-sm sm:text-lg text-slate-900 leading-snug break-words [overflow-wrap:anywhere] min-w-0">
                       {q.title}
                     </h3>
                   </div>
@@ -1196,13 +1304,13 @@ export default function AfairesiPolionimonExercises() {
                   )}
                 </div>
 
-                <div className="text-slate-800 text-xs sm:text-base leading-relaxed mb-4 sm:mb-6 font-medium break-words [overflow-wrap:anywhere]">
+                <div className="text-slate-800 text-xs sm:text-base leading-relaxed mb-4 sm:mb-6 font-medium break-words [overflow-wrap:anywhere] min-w-0">
                   {q.prompt}
                 </div>
 
                 <div className="mb-2 min-w-0">
                   {q.type === 'tf' && (
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3 max-w-xs sm:max-w-md">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3 max-w-xs sm:max-w-md min-w-0">
                       {q.options.map((opt) => {
                         const isSelected = userAnswers[q.id] === opt;
                         return (
@@ -1211,7 +1319,7 @@ export default function AfairesiPolionimonExercises() {
                             key={opt}
                             disabled={submitted}
                             onClick={() => handleAnswerChange(q.id, opt)}
-                            className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl font-bold text-xs sm:text-sm border transition-all ${
+                            className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl font-bold text-xs sm:text-sm border transition-all min-w-0 break-words ${
                               isSelected
                                 ? 'bg-indigo-600 text-white border-indigo-600 shadow'
                                 : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
@@ -1225,7 +1333,7 @@ export default function AfairesiPolionimonExercises() {
                   )}
 
                   {q.type === 'mcq' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 min-w-0">
                       {q.options.map((opt) => {
                         const isSelected = userAnswers[q.id] === opt;
                         return (
@@ -1247,7 +1355,7 @@ export default function AfairesiPolionimonExercises() {
                             >
                               {isSelected && <span className="w-2 h-2 rounded-full bg-indigo-600" />}
                             </span>
-                            <span className="break-words [overflow-wrap:anywhere] whitespace-normal leading-snug flex-1 font-semibold text-xs sm:text-sm">
+                            <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] whitespace-normal leading-snug font-semibold text-xs sm:text-sm">
                               {q.renderOption ? q.renderOption(opt) : opt}
                             </span>
                           </button>
@@ -1257,7 +1365,7 @@ export default function AfairesiPolionimonExercises() {
                   )}
 
                   {q.type === 'input' && (
-                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full sm:max-w-xs">
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full sm:max-w-xs min-w-0">
                       <input
                         type="text"
                         disabled={submitted}
@@ -1267,10 +1375,10 @@ export default function AfairesiPolionimonExercises() {
                           handleAnswerChange(q.id, sanitized);
                         }}
                         placeholder={t.placeholderInput}
-                        className="w-full px-3.5 py-2 sm:px-4 sm:py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono font-bold text-slate-900 text-xs sm:text-sm"
+                        className="w-full min-w-0 px-3.5 py-2 sm:px-4 sm:py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono font-bold text-slate-900 text-xs sm:text-sm"
                       />
                       {q.unit && (
-                        <span className="text-xs sm:text-sm font-bold text-slate-500 whitespace-nowrap">
+                        <span className="text-xs sm:text-sm font-bold text-slate-500 whitespace-nowrap shrink-0">
                           {q.unit}
                         </span>
                       )}
@@ -1281,19 +1389,21 @@ export default function AfairesiPolionimonExercises() {
                 {submitted && (
                   <div className="mt-4 sm:mt-6 pt-4 sm:pt-6 border-t border-slate-200 space-y-3 min-w-0">
                     {q.tableData && q.tableData.length > 0 && (
-                      <div className="w-full rounded-xl border border-slate-200 bg-white overflow-hidden">
+                      <div className="w-full rounded-xl border border-slate-200 bg-white overflow-hidden min-w-0">
                         <table className="w-full table-fixed text-xs text-left">
                           <thead className="bg-slate-100 text-slate-700 font-bold">
                             <tr>
-                              <th className="p-2 border-b break-words">{t.tableColStep}</th>
-                              <th className="p-2 border-b break-words">{t.tableColDetails}</th>
+                              <th className="w-2/5 p-2 border-b break-words [overflow-wrap:anywhere]">{t.tableColStep}</th>
+                              <th className="w-3/5 p-2 border-b break-words [overflow-wrap:anywhere]">{t.tableColDetails}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 text-[11px] sm:text-xs">
                             {q.tableData.map((row, rIdx) => (
                               <tr key={rIdx}>
-                                <td className="p-2 font-semibold text-slate-800 break-words">{row.label}</td>
-                                <td className="p-2 font-mono text-indigo-900 break-words [overflow-wrap:anywhere]">
+                                <td className="p-2 font-semibold text-slate-800 break-words [overflow-wrap:anywhere] align-top">
+                                  {row.label}
+                                </td>
+                                <td className="p-2 font-mono text-indigo-900 break-words [overflow-wrap:anywhere] align-top">
                                   {row.details}
                                 </td>
                               </tr>
@@ -1304,13 +1414,13 @@ export default function AfairesiPolionimonExercises() {
                     )}
 
                     <div className="p-3 sm:p-4 bg-slate-100/70 rounded-xl sm:rounded-2xl text-xs sm:text-sm text-slate-800 leading-relaxed min-w-0">
-                      <div className="font-bold text-slate-900 mb-1 flex flex-wrap items-center gap-1.5">
+                      <div className="font-bold text-slate-900 mb-1 flex flex-wrap items-center gap-1.5 min-w-0">
                         <span>{t.correctAnswerLabel}</span>
-                        <span className="font-mono text-emerald-700 font-bold inline-flex items-center whitespace-nowrap gap-1">
+                        <span className="font-mono text-emerald-700 font-bold inline-flex flex-wrap items-center gap-1 break-words [overflow-wrap:anywhere]">
                           {q.renderOption ? q.renderOption(q.correct) : q.correct} {q.unit || ''}
                         </span>
                       </div>
-                      <div className="mt-1 break-words [overflow-wrap:anywhere]">{q.explanation}</div>
+                      <div className="mt-1 break-words [overflow-wrap:anywhere] min-w-0">{q.explanation}</div>
                     </div>
                   </div>
                 )}
@@ -1321,8 +1431,8 @@ export default function AfairesiPolionimonExercises() {
 
         {/* Sticky Bottom Score Bar */}
         <div className="fixed bottom-0 left-0 right-0 z-50 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 text-white px-3 sm:px-6 py-2.5 sm:py-3.5 shadow-2xl">
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
-            <div className="min-w-0">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4 min-w-0">
+            <div className="min-w-0 flex-1">
               {!submitted ? (
                 <div className="text-[11px] sm:text-sm font-bold text-slate-300 truncate">
                   {toCleanUppercase(t.footerAnswered)}:{' '}
@@ -1330,11 +1440,13 @@ export default function AfairesiPolionimonExercises() {
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-3 text-[11px] sm:text-sm font-black">
-                  <span className="text-emerald-400">
+                  <span className="text-emerald-400 whitespace-nowrap">
                     {toCleanUppercase(t.footerScore)}: {score} / {questions.length}
                   </span>
-                  <span className="hidden xs:inline text-slate-500">|</span>
-                  <span className="text-indigo-300">{Math.round((score / questions.length) * 100)}%</span>
+                  <span className="hidden sm:inline text-slate-500">|</span>
+                  <span className="text-indigo-300 whitespace-nowrap">
+                    {Math.round((score / questions.length) * 100)}%
+                  </span>
                 </div>
               )}
             </div>

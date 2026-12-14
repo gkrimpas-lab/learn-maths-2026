@@ -422,6 +422,37 @@ export const G_GYMNASIOU_CHAPTERS = [
       'grade 9'
     ]
   },
+  {
+    id: '15',
+    section: 'algebra',
+    slug: '17-koinos-paragontas',
+    icon: '🧩',
+    title: 'Παραγοντοποίηση: Κοινός Παράγοντας',
+    titleEn: 'Factorization: Common Factor',
+    desc: 'Έννοια παραγοντοποίησης πολυωνύμων, εύρεση κοινού παράγοντα (Μ.Κ.Δ. συντελεστών, μεταβλητές, παρενθέσεις), εργαστήριο και εφαρμογές.',
+    descEn: 'Concept of polynomial factorization, finding the greatest common factor (GCD of coefficients, variables, parentheses), lab, and applications.',
+    badge: 'ΚΕΦΑΛΑΙΟ 15',
+    badgeEn: 'CHAPTER 15',
+    active: true,
+    keywords: [
+      'παραγοντοποίηση',
+      'παραγοντοποίηση πολυωνύμων',
+      'κοινός παράγοντας',
+      'μέγιστος κοινός παράγοντας',
+      'επιμεριστική ιδιότητα',
+      'κοινή παρένθεση',
+      'άλγεβρα',
+      'γ γυμνασίου',
+      'factorization',
+      'polynomial factorization',
+      'common factor',
+      'greatest common factor',
+      'distributive property',
+      'factoring out',
+      'algebra',
+      'grade 9'
+    ]
+  },
   // --- ΜΕΡΟΣ Β: ΓΕΩΜΕΤΡΙΑ & ΤΡΙΓΩΝΟΜΕΤΡΙΑ ---
   {
     id: 'g01',

@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -15,52 +15,49 @@ function toCleanUppercase(str) {
     .join('');
 }
 
-function Radical({ children, className = '' }) {
+const Frac = ({ num, den, small = false, className = '' }) => {
+  const isStringOrNumber = (val) => typeof val === 'string' || typeof val === 'number';
+
+  const isNumNeg = isStringOrNumber(num) && String(num).trim().startsWith('-');
+  const isDenNeg = isStringOrNumber(den) && String(den).trim().startsWith('-');
+  const isNegative = (isNumNeg && !isDenNeg) || (!isNumNeg && isDenNeg);
+
+  const renderContent = (val) => {
+    if (isStringOrNumber(val)) {
+      return String(val).trim().replace(/^-/, '');
+    }
+    return val;
+  };
+
   return (
-    <span className={`inline-flex items-center align-middle font-mono shrink-0 mx-0.5 ${className}`}>
-      <svg
-        viewBox="0 0 12 24"
-        className="w-[0.52em] h-[1.12em] shrink-0 text-current overflow-visible"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
+    <span
+      className={`inline-flex items-center align-middle mx-0.5 sm:mx-1 font-mono shrink-0 max-w-full ${className}`}
+    >
+      {isNegative && <span className="mr-0.5 text-sm sm:text-base font-bold select-none">－</span>}
+      <span
+        className={`inline-flex flex-col items-stretch justify-center text-center leading-none ${
+          small ? 'text-[0.8em]' : 'text-[0.86em]'
+        }`}
       >
-        <path d="M1 13 L3.5 13 L6.5 21 L12 2" />
-      </svg>
-      <span className="border-t-[1.8px] border-current pl-0.5 pr-1 py-0 leading-none text-[0.95em]">
-        {children}
+        <span className="px-1 pb-[2px] whitespace-nowrap">{renderContent(num)}</span>
+        <span className="w-full border-t border-current block" />
+        <span className="px-1 pt-[2px] whitespace-nowrap">{renderContent(den)}</span>
       </span>
     </span>
   );
-}
+};
 
-function Frac({ num, den, small = false, className = '' }) {
-  const sizeClass = small ? 'text-[0.8em] leading-none' : 'text-[0.86em] leading-none';
+const ComplexFrac = ({ num, den, className = '' }) => {
   return (
     <span
-      className={`inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-0.5 font-mono ${sizeClass} ${className}`}
+      className={`inline-flex flex-col items-stretch justify-center align-middle mx-1 font-mono text-center leading-none shrink-0 max-w-full ${className}`}
     >
-      <span className="px-1 pb-0.5">{num}</span>
-      <span className="w-full border-t border-current" />
-      <span className="px-1 pt-0.5">{den}</span>
+      <span className="px-1.5 pb-1 whitespace-nowrap">{num}</span>
+      <span className="w-full border-t-[2.4px] border-current block" />
+      <span className="px-1.5 pt-1 whitespace-nowrap">{den}</span>
     </span>
   );
-}
-
-function ComplexFrac({ num, den, className = '' }) {
-  return (
-    <span
-      className={`inline-grid grid-rows-[1fr_auto_1fr] items-center justify-items-center whitespace-nowrap align-middle mx-1 font-mono text-[0.9em] leading-none ${className}`}
-    >
-      <span className="px-1.5 pb-1">{num}</span>
-      <span className="w-full border-t-[2.4px] border-current" />
-      <span className="px-1.5 pt-1">{den}</span>
-    </span>
-  );
-}
+};
 
 function Pow({ base, exp, className = '' }) {
   return (
@@ -69,6 +66,51 @@ function Pow({ base, exp, className = '' }) {
       <sup className="text-[0.72em] leading-none ml-0.5">{exp}</sup>
     </span>
   );
+}
+
+const Radical = ({ children, className = '' }) => {
+  return (
+    <span className={`inline-flex items-stretch align-middle mx-0.5 font-mono font-semibold shrink-0 select-none ${className}`}>
+      <svg
+        viewBox="0 0 14 24"
+        className="w-[0.6em] self-stretch shrink-0 text-current overflow-visible"
+        preserveAspectRatio="none"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+        aria-hidden="true"
+      >
+        <path d="M 1 13.5 L 4 13.5 L 7.5 22.8 L 13.6 0.8" />
+      </svg>
+      <span className="border-t-[1.9px] border-current pl-0.5 pr-1 pt-0.5 pb-[1px] leading-none inline-flex items-center text-[0.95em]">
+        {children}
+      </span>
+    </span>
+  );
+};
+
+function randomInt(maxExclusive) {
+  if (maxExclusive <= 0) return 0;
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    const arr = new Uint32Array(1);
+    window.crypto.getRandomValues(arr);
+    return arr[0] % maxExclusive;
+  }
+  return Math.floor(Math.random() * maxExclusive);
+}
+
+function generateNextSeeds(prevSeeds, count = 10) {
+  return Array.from({ length: count }, (_, idx) => {
+    const prev = prevSeeds?.[idx] ?? 0;
+    let next = randomInt(100000);
+    if (next % 10 === prev % 10) {
+      next = (next + 1 + randomInt(9)) % 100000;
+    }
+    return next;
+  });
 }
 
 function deterministicOrder(items, seed) {
@@ -88,15 +130,6 @@ function buildFourUniqueOptions(correct, candidates, seed) {
     if (str && !seen.has(str) && unique.length < 3) {
       seen.add(str);
       unique.push(str);
-    }
-  }
-
-  let extra = 1;
-  while (unique.length < 3) {
-    const fallback = `${correct} (${extra++})`;
-    if (!seen.has(fallback)) {
-      seen.add(fallback);
-      unique.push(fallback);
     }
   }
 
@@ -126,32 +159,55 @@ function extractPlainText(node) {
   return '';
 }
 
+function formatSigned(val) {
+  if (val < 0) return `－${Math.abs(val)}`;
+  return `${val}`;
+}
+
+function formatMidSigned(val, suffix = '') {
+  if (val < 0) return `－ ${Math.abs(val)}${suffix}`;
+  return `＋ ${val}${suffix}`;
+}
+
+function MonomialXY({ coef, ex, ey }) {
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      <span>{`${formatSigned(coef)} ·`}</span>
+      {ex === 1 ? <span>x</span> : <Pow base="x" exp={ex} />}
+      <span>·</span>
+      {ey === 1 ? <span>y</span> : <Pow base="y" exp={ey} />}
+    </span>
+  );
+}
+
 const I18N = {
   el: {
     pageTitle: "Ασκήσεις: Μονώνυμα | Γ' Γυμνασίου",
-    pageDesc: "Διαδραστικές ασκήσεις και προβλήματα στα μονώνυμα για τη Γ' Γυμνασίου με δεξαμενές εκδοχών, αναλυτική βαθμολόγηση και βήματα λύσης.",
+    pageDesc: "Διαδραστικές ασκήσεις και προβλήματα στα μονώνυμα για τη Γ' Γυμνασίου με δεξαμενές εκδοχών, αναλυτικές πράξεις και βαθμολόγηση.",
     backNav: "Θεωρία Κεφ. 07",
     navTheoryBtn: "ΘΕΩΡΙΑ",
     headerBadge: "ΑΣΚΗΣΕΙΣ • ΚΕΦΑΛΑΙΟ 07 • Γ' ΓΥΜΝΑΣΙΟΥ",
     headerTitle: "Μονώνυμα: Εξάσκηση & Προβλήματα",
-    headerDesc: "10 δυναμικές ερωτήσεις και αυτούσια προβλήματα από δεξαμενές πολλαπλών εκδοχών. Απαντήστε και πατήστε «Έλεγχος».",
+    headerDesc: "10 δυναμικές ερωτήσεις και προβλήματα από δεξαμενές πολλαπλών εκδοχών. Απαντήστε και πατήστε «Έλεγχος».",
     btnNewSet: "ΝΕΕΣ ΑΣΚΗΣΕΙΣ",
     resultTitle: "Αποτέλεσμα:",
-    feedbackHigh: "Εξαιρετική επίδοση! Κατανοείτε σε βάθος τα μονώνυμα, τον βαθμό και την αριθμητική τιμή.",
-    feedbackMid: "Πολύ καλή προσπάθεια! Μελετήστε τα αναλυτικά βήματα παρακάτω στα σημεία που δυσκολευτήκατε.",
+    feedbackHigh: "Εξαιρετική επίδοση! Κατανοείτε σε βάθος τα μονώνυμα, τον βαθμό, τα όμοια μονώνυμα και τις πράξεις.",
+    feedbackMid: "Πολύ καλή προσπάθεια! Μελετήστε τα αναλυτικά βήματα πράξεων παρακάτω στα σημεία που δυσκολευτήκατε.",
     feedbackLow: "Χρειάζεται λίγη ακόμη εξάσκηση. Δείτε τη θεωρία των μονωνύμων και ξαναδοκιμάστε!",
     btnRetry: "ΔΟΚΙΜΑΣΤΕ ΝΕΟ ΣΕΤ",
     badgeCorrect: "✓ Σωστό",
     badgeIncorrect: "✗ Λάθος",
     placeholderInput: "Απάντηση...",
     tableColStep: "Στοιχείο / Βήμα",
-    tableColDetails: "Ανάλυση Δεδομένων",
+    tableColDetails: "Αναλυτικές Πράξεις",
     correctAnswerLabel: "Σωστή Απάντηση:",
     footerAnswered: "ΑΠΑΝΤΗΘΗΚΑΝ",
     footerScore: "ΣΚΟΡ",
     btnCheck: "ΕΛΕΓΧΟΣ",
     trueLabel: "Σωστό",
     falseLabel: "Λάθος",
+    yesLabel: "Ναι, είναι μονώνυμο",
+    noLabel: "Όχι, δεν είναι μονώνυμο",
     degreeSuffix: "ος βαθμός",
     breadcrumbHome: "Αρχική",
     breadcrumbGrade: "Γ' Γυμνασίου",
@@ -160,7 +216,7 @@ const I18N = {
   },
   en: {
     pageTitle: "Exercises: Monomials | Grade 9",
-    pageDesc: "Interactive exercises and problems on monomials for Grade 9 with multi-variant pools, detailed grading, and step-by-step solutions.",
+    pageDesc: "Interactive exercises and problems on monomials for Grade 9 with multi-variant pools, step-by-step operations, and grading.",
     backNav: "Theory Ch. 07",
     navTheoryBtn: "THEORY",
     headerBadge: "EXERCISES • CHAPTER 07 • GRADE 9",
@@ -168,21 +224,23 @@ const I18N = {
     headerDesc: "10 dynamic questions and problems drawn from multi-variant pools. Answer and click 'Check'.",
     btnNewSet: "NEW EXERCISES",
     resultTitle: "Result:",
-    feedbackHigh: "Excellent work! You have a strong command of monomials, degrees, and numerical values.",
-    feedbackMid: "Good effort! Review the detailed steps below for any items you missed.",
-    feedbackLow: "Needs a bit more practice. Check the monomials theory and try a new set!",
+    feedbackHigh: "Excellent work! You thoroughly understand monomials, their degree, like monomials, and operations.",
+    feedbackMid: "Good effort! Review the detailed step-by-step operations below for any items you missed.",
+    feedbackLow: "Needs a bit more practice. Check the theory on monomials and try a new set!",
     btnRetry: "TRY NEW SET",
     badgeCorrect: "✓ Correct",
     badgeIncorrect: "✗ Incorrect",
     placeholderInput: "Answer...",
     tableColStep: "Element / Step",
-    tableColDetails: "Data Breakdown",
+    tableColDetails: "Step-by-Step Operations",
     correctAnswerLabel: "Correct Answer:",
     footerAnswered: "ANSWERED",
     footerScore: "SCORE",
     btnCheck: "CHECK",
     trueLabel: "True",
     falseLabel: "False",
+    yesLabel: "Yes, it is a monomial",
+    noLabel: "No, it is not a monomial",
     degreeSuffix: "th degree",
     breadcrumbHome: "Home",
     breadcrumbGrade: "Grade 9",
@@ -191,316 +249,365 @@ const I18N = {
   }
 };
 
-// 10 εκδοχές για Q1
+// 10 εκδοχές για Q1 (Σωστό / Λάθος - Έννοια & ιδιότητες μονωνύμων)
 const Q1_VARIANTS = [
-  { isTrueStatement: true, mode: 'natural' },
-  { isTrueStatement: false, mode: 'negativeExp' },
-  { isTrueStatement: false, mode: 'divisionByVar' },
-  { isTrueStatement: true, mode: 'constantZeroExp' },
-  { isTrueStatement: false, mode: 'radicalVar' },
-  { isTrueStatement: true, mode: 'onlyProduct' },
-  { isTrueStatement: false, mode: 'zeroHasDegree' },
-  { isTrueStatement: true, mode: 'zeroNoDegree' },
-  { isTrueStatement: false, mode: 'fractionExp' },
-  { isTrueStatement: true, mode: 'oppositeSameLiteral' }
+  { isTrue: true, mode: 'monomialDef' },
+  { isTrue: false, mode: 'varInDenominator' },
+  { isTrue: true, mode: 'degreeSumExponents' },
+  { isTrue: false, mode: 'varUnderRadical' },
+  { isTrue: true, mode: 'likeMonomialsDef' },
+  { isTrue: false, mode: 'sumNotMonomial' },
+  { isTrue: true, mode: 'constDegreeZero' },
+  { isTrue: true, mode: 'oppositeMonomials' },
+  { isTrue: false, mode: 'zeroMonomialDegree' },
+  { isTrue: true, mode: 'multExponentsAdd' }
 ];
 
-function renderQ1Statement(variant, isEn) {
-  if (variant.mode === 'natural') {
+function renderQ1Statement(v, isEn, mult) {
+  const k1 = 2 + (mult % 7);
+  const k2 = 3 + ((mult * 2) % 7);
+  if (v.mode === 'monomialDef') {
     return isEn
-      ? 'In a monomial, all exponents of the variables in its literal part are natural numbers (0, 1, 2, ...).'
-      : 'Σε ένα μονώνυμο, όλοι οι εκθέτες των μεταβλητών στο κύριο μέρος του είναι φυσικοί αριθμοί (0, 1, 2, ...).';
+      ? 'A monomial is an algebraic expression formed by multiplying a known number (coefficient) by variables raised to natural exponents.'
+      : 'Μονώνυμο ονομάζεται κάθε αλγεβρική παράσταση που σχηματίζεται από τον πολλαπλασιασμό ενός γνωστού αριθμού (συντελεστή) με μεταβλητές υψωμένες σε φυσικούς εκθέτες.';
   }
-  if (variant.mode === 'negativeExp') {
+  if (v.mode === 'varInDenominator') {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'The expression' : 'Η παράσταση'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>4 ·</span>
-          <Pow base="x" exp="－2" />
-        </span>
-        <span>{isEn ? 'is a monomial because it has a coefficient.' : 'είναι μονώνυμο επειδή έχει συντελεστή.'}</span>
-      </span>
-    );
-  }
-  if (variant.mode === 'divisionByVar') {
-    return (
-      <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>{isEn ? 'The expression' : 'Η παράσταση'}</span>
-        <span className="inline-flex items-center whitespace-nowrap font-mono font-bold">
-          <Frac num="5" den="x" small />
-        </span>
+        <Frac num={`${k1} · x`} den="y" small className="font-mono font-bold" />
         <span>{isEn ? 'is a monomial.' : 'είναι μονώνυμο.'}</span>
       </span>
     );
   }
-  if (variant.mode === 'constantZeroExp') {
-    return (
-      <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>
-          {isEn
-            ? 'Every non-zero constant number is a monomial of degree 0 (for example,'
-            : 'Κάθε μη μηδενικός σταθερός αριθμός είναι μονώνυμο 0ού βαθμού (π.χ.'}
-        </span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>7 ＝ 7 ·</span>
-          <Pow base="x" exp="0" />
-        </span>
-        <span>).</span>
-      </span>
-    );
+  if (v.mode === 'degreeSumExponents') {
+    return isEn
+      ? 'The degree of a non-zero monomial equals the sum of the exponents of all its variables.'
+      : 'Ο βαθμός ενός μη μηδενικού μονωνύμου ισούται με το άθροισμα των εκθετών όλων των μεταβλητών του.';
   }
-  if (variant.mode === 'radicalVar') {
+  if (v.mode === 'varUnderRadical') {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'The expression' : 'Η παράσταση'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>3 ·</span>
+          <span>{`${k1} ·`}</span>
           <Radical>x</Radical>
         </span>
         <span>{isEn ? 'is a monomial.' : 'είναι μονώνυμο.'}</span>
       </span>
     );
   }
-  if (variant.mode === 'onlyProduct') {
+  if (v.mode === 'likeMonomialsDef') {
     return isEn
-      ? 'Between variables in a monomial, only multiplication is indicated.'
-      : 'Μεταξύ των μεταβλητών ενός μονωνύμου σημειώνεται μόνο η πράξη του πολλαπλασιασμού.';
+      ? 'Non-zero monomials that have the exact same literal part (same variables with the same exponents) are called like monomials.'
+      : 'Μη μηδενικά μονώνυμα που έχουν το ίδιο κύριο μέρος (ίδιες μεταβλητές με τους ίδιους εκθέτες) ονομάζονται όμοια μονώνυμα.';
   }
-  if (variant.mode === 'zeroHasDegree') {
+  if (v.mode === 'sumNotMonomial') {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span>{isEn ? 'The expression' : 'Η παράσταση'}</span>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
+          <span>{`${k1} ·`}</span>
+          <Pow base="x" exp="2" />
+          <span>{`＋ ${k2} · y`}</span>
+        </span>
+        <span>{isEn ? 'is a monomial.' : 'είναι μονώνυμο.'}</span>
+      </span>
+    );
+  }
+  if (v.mode === 'constDegreeZero') {
     return isEn
-      ? 'The zero monomial (the number 0) has degree equal to 0.'
-      : 'Το μηδενικό μονώνυμο (ο αριθμός 0) έχει βαθμό ίσο με 0.';
+      ? 'Every non-zero constant number is a monomial of degree 0.'
+      : 'Κάθε μη μηδενικός σταθερός αριθμός θεωρείται μονώνυμο 0ού βαθμού.';
   }
-  if (variant.mode === 'zeroNoDegree') {
+  if (v.mode === 'oppositeMonomials') {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span>{isEn ? 'The monomials' : 'Τα μονώνυμα'}</span>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
+          <span>{`${k1} ·`}</span>
+          <Pow base="x" exp="2" />
+          <span>· y</span>
+        </span>
+        <span>{isEn ? 'and' : 'και'}</span>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
+          <span>{`－${k1} ·`}</span>
+          <Pow base="x" exp="2" />
+          <span>· y</span>
+        </span>
+        <span>{isEn ? 'are opposite monomials.' : 'είναι αντίθετα μονώνυμα.'}</span>
+      </span>
+    );
+  }
+  if (v.mode === 'zeroMonomialDegree') {
     return isEn
-      ? 'The zero monomial (the number 0) has no defined degree.'
-      : 'Το μηδενικό μονώνυμο (ο αριθμός 0) δεν έχει ορισμένο βαθμό.';
+      ? 'The zero monomial (0) has degree 0.'
+      : 'Το μηδενικό μονώνυμο (0) έχει βαθμό 0.';
   }
-  if (variant.mode === 'fractionExp') {
-    return isEn
-      ? 'A monomial can have a negative exponent on a variable as long as its coefficient is positive.'
-      : 'Ένα μονώνυμο μπορεί να έχει αρνητικό εκθέτη σε μεταβλητή αρκεί ο συντελεστής του να είναι θετικός.';
-  }
-  return isEn
-    ? 'Opposite monomials are like monomials with opposite coefficients.'
-    : 'Αντίθετα μονώνυμα λέγονται τα όμοια μονώνυμα που έχουν αντίθετους συντελεστές.';
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <span>{isEn ? 'When multiplying two monomials, we multiply their coefficients and add the exponents of identical variables:' : 'Στον πολλαπλασιασμό δύο μονωνύμων πολλαπλασιάζουμε τους συντελεστές και προσθέτουμε τους εκθέτες των ίδιων μεταβλητών:'}</span>
+      <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
+        <Pow base="x" exp="2" />
+        <span>·</span>
+        <Pow base="x" exp="3" />
+        <span>＝</span>
+        <Pow base="x" exp="5" />
+      </span>
+      <span>.</span>
+    </span>
+  );
 }
 
-// 10 εκδοχές για Q2
+// 10 εκδοχές για Q2 (Αναγνώριση μονωνύμου - Ναι / Όχι)
 const Q2_VARIANTS = [
-  { c: -5, e1: 2, e2: 1, v1: 'x', v2: 'y' },
-  { c: 6, e1: 3, e2: 2, v1: 'a', v2: 'b' },
-  { c: -4, e1: 1, e2: 4, v1: 'x', v2: 'y' },
-  { c: 8, e1: 2, e2: 3, v1: 'a', v2: 'b' },
-  { c: -7, e1: 3, e2: 1, v1: 'x', v2: 'y' },
-  { c: 3, e1: 4, e2: 2, v1: 'a', v2: 'b' },
-  { c: -9, e1: 2, e2: 2, v1: 'x', v2: 'y' },
-  { c: 5, e1: 1, e2: 3, v1: 'a', v2: 'b' },
-  { c: -2, e1: 4, e2: 1, v1: 'x', v2: 'y' },
-  { c: 7, e1: 2, e2: 4, v1: 'a', v2: 'b' }
+  { isMonomial: true, kind: 'prodVars' },
+  { isMonomial: false, kind: 'divVar' },
+  { isMonomial: true, kind: 'fracCoef' },
+  { isMonomial: false, kind: 'sqrtVar' },
+  { isMonomial: true, kind: 'singleVar' },
+  { isMonomial: false, kind: 'plusVars' },
+  { isMonomial: true, kind: 'negCoef' },
+  { isMonomial: false, kind: 'negExp' },
+  { isMonomial: true, kind: 'radicalCoef' },
+  { isMonomial: false, kind: 'sumInDen' }
 ];
 
-// 10 εκδοχές για Q3
+function renderQ2Expr(v, mult) {
+  const c = 2 + (mult % 8);
+  const e1 = 2 + (mult % 3);
+  const e2 = 1 + ((mult * 2) % 3);
+  if (v.kind === 'prodVars') {
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <span>{`－${c} ·`}</span>
+        <Pow base="x" exp={e1} />
+        <span>·</span>
+        <Pow base="y" exp={e2} />
+      </span>
+    );
+  }
+  if (v.kind === 'divVar') {
+    return <Frac num={c} den={<Pow base="x" exp={e1} />} small />;
+  }
+  if (v.kind === 'fracCoef') {
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <Frac num={c} den={c + 3} small />
+        <span>·</span>
+        <Pow base="x" exp={e1} />
+        <span>· y</span>
+      </span>
+    );
+  }
+  if (v.kind === 'sqrtVar') {
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <span>{`${c} ·`}</span>
+        <Radical>x · y</Radical>
+      </span>
+    );
+  }
+  if (v.kind === 'singleVar') {
+    return <Pow base="x" exp={e1 + 1} />;
+  }
+  if (v.kind === 'plusVars') {
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <span>{`${c} · x － y`}</span>
+      </span>
+    );
+  }
+  if (v.kind === 'negCoef') {
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <span>{`－${c + 4} · x ·`}</span>
+        <Pow base="y" exp={e2 + 1} />
+      </span>
+    );
+  }
+  if (v.kind === 'negExp') {
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <span>{`${c} ·`}</span>
+        <Pow base="x" exp="-2" />
+      </span>
+    );
+  }
+  if (v.kind === 'radicalCoef') {
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <Radical>{c + 1}</Radical>
+        <span>·</span>
+        <Pow base="x" exp={e1} />
+      </span>
+    );
+  }
+  return <Frac num="x ＋ 1" den={c} small />;
+}
+
+// 10 εκδοχές για Q3 (Input - Συντελεστής μονωνύμου)
 const Q3_VARIANTS = [
-  { coef: -8, e1: 3, e2: 2 },
-  { coef: 7, e1: 2, e2: 4 },
-  { coef: -5, e1: 1, e2: 3 },
-  { coef: 9, e1: 4, e2: 1 },
-  { coef: -11, e1: 2, e2: 2 },
-  { coef: 4, e1: 3, e2: 1 },
-  { coef: -6, e1: 1, e2: 4 },
-  { coef: 12, e1: 2, e2: 3 },
-  { coef: -3, e1: 4, e2: 2 },
-  { coef: 10, e1: 3, e2: 3 }
+  { c: -7, ex: 3, ey: 2 },
+  { c: 12, ex: 2, ey: 4 },
+  { c: -1, ex: 4, ey: 1 },
+  { c: 9, ex: 1, ey: 5 },
+  { c: -15, ex: 2, ey: 3 },
+  { c: 1, ex: 3, ey: 3 },
+  { c: -11, ex: 5, ey: 2 },
+  { c: 14, ex: 2, ey: 2 },
+  { c: -8, ex: 3, ey: 4 },
+  { c: 16, ex: 4, ey: 1 }
 ];
 
-// 10 εκδοχές για Q4
+// 10 εκδοχές για Q4 (Input - Συνολικός βαθμός μονωνύμου)
 const Q4_VARIANTS = [
-  { coef: 5, expX: 3, expY: 2, askX: true },
-  { coef: -4, expX: 2, expY: 5, askX: false },
-  { coef: 7, expX: 4, expY: 1, askX: true },
-  { coef: -6, expX: 1, expY: 4, askX: false },
-  { coef: 8, expX: 5, expY: 2, askX: true },
-  { coef: -3, expX: 3, expY: 6, askX: false },
-  { coef: 9, expX: 2, expY: 3, askX: true },
-  { coef: -7, expX: 4, expY: 3, askX: false },
-  { coef: 6, expX: 6, expY: 1, askX: true },
-  { coef: -5, expX: 2, expY: 2, askX: false }
+  { c: 4, ex: 2, ey: 3, ez: 1 },
+  { c: -6, ex: 3, ey: 4, ez: 2 },
+  { c: 5, ex: 1, ey: 5, ez: 3 },
+  { c: -9, ex: 4, ey: 2, ez: 2 },
+  { c: 7, ex: 2, ey: 2, ez: 4 },
+  { c: -3, ex: 5, ey: 1, ez: 3 },
+  { c: 8, ex: 3, ey: 3, ez: 2 },
+  { c: -10, ex: 2, ey: 4, ez: 3 },
+  { c: 11, ex: 4, ey: 3, ez: 1 },
+  { c: -12, ex: 3, ey: 2, ez: 5 }
 ];
 
-// 10 εκδοχές για Q5
+// 10 εκδοχές για Q5 (MCQ - Εύρεση όμοιου μονωνύμου)
 const Q5_VARIANTS = [
-  { coef: 6, expX: 3, expY: 2 },
-  { coef: -5, expX: 2, expY: 4 },
-  { coef: 8, expX: 4, expY: 1 },
-  { coef: -7, expX: 1, expY: 3 },
-  { coef: 9, expX: 3, expY: 3 },
-  { coef: -4, expX: 5, expY: 2 },
-  { coef: 11, expX: 2, expY: 2 },
-  { coef: -3, expX: 4, expY: 3 },
-  { coef: 7, expX: 1, expY: 4 },
-  { coef: -10, expX: 2, expY: 3 }
+  { c: 5, ex: 2, ey: 3 },
+  { c: -4, ex: 3, ey: 2 },
+  { c: 7, ex: 4, ey: 1 },
+  { c: -6, ex: 1, ey: 5 },
+  { c: 8, ex: 3, ey: 3 },
+  { c: -9, ex: 2, ey: 4 },
+  { c: 3, ex: 5, ey: 2 },
+  { c: -2, ex: 2, ey: 2 },
+  { c: 10, ex: 4, ey: 3 },
+  { c: -7, ex: 1, ey: 3 }
 ];
 
-// 10 εκδοχές για Q6
+// 10 εκδοχές για Q6 (Input - Αναγωγή ομοίων μονωνύμων)
 const Q6_VARIANTS = [
-  { givenCoef: 3, ansCoef: -7, expX: 2, expY: 1 },
-  { givenCoef: -5, ansCoef: 4, expX: 3, expY: 2 },
-  { givenCoef: 6, ansCoef: -9, expX: 1, expY: 3 },
-  { givenCoef: -8, ansCoef: 2, expX: 4, expY: 1 },
-  { givenCoef: 4, ansCoef: -11, expX: 2, expY: 3 },
-  { givenCoef: -2, ansCoef: 8, expX: 3, expY: 1 },
-  { givenCoef: 9, ansCoef: -5, expX: 1, expY: 2 },
-  { givenCoef: -7, ansCoef: 6, expX: 2, expY: 4 },
-  { givenCoef: 5, ansCoef: -3, expX: 4, expY: 2 },
-  { givenCoef: -10, ansCoef: 7, expX: 3, expY: 3 }
+  { c1: 6, c2: -9, c3: 5, ex: 2, ey: 1 },
+  { c1: -4, c2: 11, c3: -3, ex: 3, ey: 2 },
+  { c1: 8, c2: -5, c3: -7, ex: 2, ey: 2 },
+  { c1: -10, c2: 6, c3: 9, ex: 1, ey: 3 },
+  { c1: 7, c2: 4, c3: -13, ex: 4, ey: 1 },
+  { c1: -5, c2: -8, c3: 15, ex: 2, ey: 3 },
+  { c1: 12, c2: -7, c3: -2, ex: 3, ey: 1 },
+  { c1: -9, c2: 14, c3: -6, ex: 1, ey: 4 },
+  { c1: 5, c2: -11, c3: 8, ex: 2, ey: 4 },
+  { c1: -13, c2: 9, c3: 7, ex: 3, ey: 3 }
 ];
 
-// 10 εκδοχές για Q7
+// 10 εκδοχές για Q7 (MCQ - Πολλαπλασιασμός δύο μονωνύμων)
 const Q7_VARIANTS = [
-  { coef: 6, expX: 2, expY: 1 },
-  { coef: -5, expX: 3, expY: 2 },
-  { coef: 8, expX: 1, expY: 3 },
-  { coef: -9, expX: 2, expY: 4 },
-  { coef: 4, expX: 4, expY: 1 },
-  { coef: -7, expX: 1, expY: 2 },
-  { coef: 10, expX: 3, expY: 1 },
-  { coef: -3, expX: 2, expY: 3 },
-  { coef: 12, expX: 1, expY: 4 },
-  { coef: -11, expX: 3, expY: 2 }
+  { c1: -3, ex1: 2, ey1: 1, c2: 4, ex2: 3, ey2: 2 },
+  { c1: 5, ex1: 3, ey1: 2, c2: -2, ex2: 1, ey2: 4 },
+  { c1: -4, ex1: 2, ey1: 3, c2: -5, ex2: 2, ey2: 1 },
+  { c1: 6, ex1: 1, ey1: 4, c2: -3, ex2: 3, ey2: 2 },
+  { c1: -7, ex1: 3, ey1: 1, c2: 2, ex2: 4, ey2: 3 },
+  { c1: 2, ex1: 4, ey1: 2, c2: -8, ex2: 2, ey2: 2 },
+  { c1: -5, ex1: 2, ey1: 4, c2: -3, ex2: 3, ey2: 1 },
+  { c1: 9, ex1: 3, ey1: 3, c2: -2, ex2: 1, ey2: 2 },
+  { c1: -6, ex1: 4, ey1: 1, c2: 3, ex2: 2, ey2: 3 },
+  { c1: 4, ex1: 2, ey1: 2, c2: 7, ex2: 3, ey2: 4 }
 ];
 
-// 10 εκδοχές για Q8
+// 10 εκδοχές για Q8 (Input - Αριθμητική τιμή μονωνύμου σε x, y)
 const Q8_VARIANTS = [
-  { coef: -3, expX: 2, expY: 1, x: -2, y: 4 },
-  { coef: 2, expX: 3, expY: 1, x: -2, y: 3 },
-  { coef: -4, expX: 2, expY: 2, x: 3, y: -1 },
-  { coef: 5, expX: 1, expY: 2, x: -3, y: 2 },
-  { coef: -2, expX: 3, expY: 1, x: 2, y: -5 },
-  { coef: 3, expX: 2, expY: 2, x: -1, y: 4 },
-  { coef: -6, expX: 1, expY: 2, x: 2, y: -2 },
-  { coef: 4, expX: 2, expY: 1, x: -3, y: 5 },
-  { coef: -5, expX: 2, expY: 1, x: 2, y: 3 },
-  { coef: 7, expX: 1, expY: 2, x: -2, y: -2 }
+  { c: 3, ex: 2, ey: 1, x: -2, y: 4 },
+  { c: -2, ex: 3, ey: 1, x: -2, y: 3 },
+  { c: 4, ex: 2, ey: 2, x: 2, y: -3 },
+  { c: -5, ex: 2, ey: 1, x: -3, y: 2 },
+  { c: 2, ex: 3, ey: 2, x: -2, y: -2 },
+  { c: -3, ex: 2, ey: 2, x: 3, y: -1 },
+  { c: 6, ex: 1, ey: 3, x: -2, y: -2 },
+  { c: -4, ex: 3, ey: 1, x: -2, y: -3 },
+  { c: 5, ex: 2, ey: 1, x: -2, y: -4 },
+  { c: -2, ex: 2, ey: 3, x: 3, y: -2 }
 ];
 
-// 10 εκδοχές για Q9
+// 10 εκδοχές για Q9 (Problem - Εμβαδόν ορθογωνίου με πλευρές μονώνυμα)
 const Q9_VARIANTS = [
-  { a1: 4, a2: 5, expX: 2, expY: 1, askSumCoef: true },
-  { a1: 3, a2: 6, expX: 3, expY: 2, askSumCoef: false },
-  { a1: 7, a2: 2, expX: 1, expY: 3, askSumCoef: true },
-  { a1: 5, a2: 4, expX: 2, expY: 4, askSumCoef: false },
-  { a1: 6, a2: 8, expX: 3, expY: 1, askSumCoef: true },
-  { a1: 2, a2: 9, expX: 4, expY: 2, askSumCoef: false },
-  { a1: 8, a2: 3, expX: 2, expY: 2, askSumCoef: true },
-  { a1: 4, a2: 7, expX: 1, expY: 4, askSumCoef: false },
-  { a1: 9, a2: 5, expX: 3, expY: 3, askSumCoef: true },
-  { a1: 6, a2: 1, expX: 2, expY: 3, askSumCoef: false }
+  { c1: 4, ex1: 2, c2: 3, ex2: 1 },
+  { c1: 5, ex1: 3, c2: 2, ex2: 2 },
+  { c1: 6, ex1: 2, c2: 5, ex2: 2 },
+  { c1: 3, ex1: 4, c2: 7, ex2: 1 },
+  { c1: 8, ex1: 2, c2: 3, ex2: 3 },
+  { c1: 7, ex1: 3, c2: 4, ex2: 1 },
+  { c1: 9, ex1: 2, c2: 2, ex2: 4 },
+  { c1: 5, ex1: 4, c2: 6, ex2: 2 },
+  { c1: 4, ex1: 3, c2: 9, ex2: 2 },
+  { c1: 10, ex1: 2, c2: 3, ex2: 3 }
 ];
 
-// 10 εκδοχές για Q10
+// 10 εκδοχές για Q10 (Problem - Όγκος ορθογωνίου παραλληλεπιπέδου με ακμές μονώνυμα & τιμή σε x)
 const Q10_VARIANTS = [
-  { coef: 4, expX: 2, expY: 1, x: 3, y: 2, unitEl: 'τ.μ.', unitEn: 'sq. m.' },
-  { coef: 6, expX: 1, expY: 2, x: 2, y: 3, unitEl: 'μονάδες', unitEn: 'units' },
-  { coef: 5, expX: 2, expY: 1, x: 4, y: 2, unitEl: 'τ.μ.', unitEn: 'sq. m.' },
-  { coef: 3, expX: 2, expY: 2, x: 2, y: 2, unitEl: 'μονάδες', unitEn: 'units' },
-  { coef: 8, expX: 1, expY: 1, x: 3, y: 4, unitEl: 'τ.μ.', unitEn: 'sq. m.' },
-  { coef: 2, expX: 3, expY: 1, x: 2, y: 5, unitEl: 'μονάδες', unitEn: 'units' },
-  { coef: 7, expX: 2, expY: 1, x: 2, y: 3, unitEl: 'τ.μ.', unitEn: 'sq. m.' },
-  { coef: 9, expX: 1, expY: 2, x: 3, y: 2, unitEl: 'μονάδες', unitEn: 'units' },
-  { coef: 4, expX: 3, expY: 1, x: 2, y: 4, unitEl: 'τ.μ.', unitEn: 'sq. m.' },
-  { coef: 5, expX: 1, expY: 3, x: 3, y: 2, unitEl: 'μονάδες', unitEn: 'units' }
+  { c1: 2, c2: 3, c3: 1, x: 2 },
+  { c1: 3, c2: 2, c3: 2, x: 2 },
+  { c1: 4, c2: 1, c3: 2, x: 2 },
+  { c1: 2, c2: 2, c3: 3, x: 2 },
+  { c1: 5, c2: 2, c3: 1, x: 2 },
+  { c1: 2, c2: 1, c3: 2, x: 3 },
+  { c1: 3, c2: 1, c3: 2, x: 3 },
+  { c1: 1, c2: 2, c3: 3, x: 3 },
+  { c1: 4, c2: 2, c3: 1, x: 2 },
+  { c1: 3, c2: 3, c3: 1, x: 2 }
 ];
 
 function buildQuestionsFromSeeds(seeds, isEn, t) {
   const qList = [];
 
   // Q1
-  const v1 = Q1_VARIANTS[seeds[0] % Q1_VARIANTS.length];
+  const s0 = seeds[0] ?? 0;
+  const v1 = Q1_VARIANTS[s0 % Q1_VARIANTS.length];
+  const mult1 = Math.floor(s0 / 10);
   qList.push({
     id: 1,
-    title: isEn ? 'Definition of a Monomial' : 'Ορισμός Μονωνύμου',
-    prompt: renderQ1Statement(v1, isEn),
+    title: isEn ? 'Monomial Concepts & Rules' : 'Έννοια & Ιδιότητες Μονωνύμων',
+    prompt: renderQ1Statement(v1, isEn, mult1),
     type: 'tf',
-    correct: v1.isTrueStatement ? t.trueLabel : t.falseLabel,
+    correct: v1.isTrue ? t.trueLabel : t.falseLabel,
     options: [t.trueLabel, t.falseLabel],
     explanation: isEn
-      ? 'A monomial is an integer algebraic expression with multiplication only between variables and natural-number exponents (0, 1, 2, ...), while 0 has no defined degree.'
-      : 'Μονώνυμο είναι η ακέραια αλγεβρική παράσταση με πράξεις μόνο πολλαπλασιασμού και εκθέτες φυσικούς αριθμούς (0, 1, 2, ...), ενώ το 0 δεν έχει ορισμένο βαθμό.'
+      ? 'In a monomial, variables can only have natural exponents (no variables in denominators or under radicals), and its degree is the sum of variable exponents.'
+      : 'Στα μονώνυμα οι μεταβλητές έχουν μόνο φυσικούς εκθέτες (όχι στον παρονομαστή ή υπό ρίζα) και ο βαθμός ισούται με το άθροισμα των εκθετών των μεταβλητών.'
   });
 
   // Q2
-  const v2 = Q2_VARIANTS[seeds[1] % Q2_VARIANTS.length];
-  const q2Correct = `${v2.c}·${v2.v1}${v2.e1}·${v2.v2}${v2.e2}`;
-  const q2InvalidPool = [
-    `3/${v2.v1}`,
-    `${v2.v1}＋${v2.v2}`,
-    `2·${v2.v1}⁻²`,
-    `4·√${v2.v1}`,
-    `5/${v2.v2}²`,
-    `${v2.v1}⁻¹·${v2.v2}`
-  ];
+  const s1 = seeds[1] ?? 1;
+  const v2 = Q2_VARIANTS[s1 % Q2_VARIANTS.length];
+  const mult2 = Math.floor(s1 / 10);
   qList.push({
     id: 2,
-    title: isEn ? 'Identifying Monomials' : 'Αναγνώριση Μονωνύμου',
-    prompt: isEn
-      ? 'Which of the following algebraic expressions IS a monomial?'
-      : 'Ποια από τις παρακάτω αλγεβρικές παραστάσεις ΕΙΝΑΙ μονώνυμο;',
-    type: 'mcq',
-    correct: q2Correct,
-    options: buildFourUniqueOptions(q2Correct, q2InvalidPool, seeds[1]),
-    renderOption: (opt) => {
-      if (opt === q2Correct) {
-        return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{v2.c < 0 ? `－${Math.abs(v2.c)}` : v2.c} ·</span>
-            <Pow base={v2.v1} exp={v2.e1} />
-            <span>·</span>
-            <Pow base={v2.v2} exp={v2.e2} />
-          </span>
-        );
-      }
-      if (opt.startsWith('3/')) {
-        return <Frac num="3" den={v2.v1} small />;
-      }
-      if (opt.includes('＋')) {
-        return <span className="whitespace-nowrap">{`${v2.v1} ＋ ${v2.v2}`}</span>;
-      }
-      if (opt.includes('⁻²')) {
-        return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>2 ·</span>
-            <Pow base={v2.v1} exp="－2" />
-          </span>
-        );
-      }
-      if (opt.includes('√')) {
-        return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>4 ·</span>
-            <Radical>{v2.v1}</Radical>
-          </span>
-        );
-      }
-      if (opt.startsWith('5/')) {
-        return <Frac num="5" den={<Pow base={v2.v2} exp="2" />} small />;
-      }
-      return (
-        <span className="inline-flex items-center gap-1 whitespace-nowrap">
-          <Pow base={v2.v1} exp="－1" />
-          <span>· {v2.v2}</span>
-        </span>
-      );
-    },
-    explanation: isEn
-      ? 'Only the expression with natural-number exponents and multiplication between variables is a monomial.'
-      : 'Μονώνυμο είναι μόνο η παράσταση με φυσικούς εκθέτες και πολλαπλασιασμό μεταξύ των μεταβλητών.'
+    title: isEn ? 'Identifying a Monomial' : 'Αναγνώριση Μονωνύμου',
+    prompt: (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span>{isEn ? 'Is the algebraic expression' : 'Είναι μονώνυμο η αλγεβρική παράσταση'}</span>
+        <span className="font-mono font-bold">{renderQ2Expr(v2, mult2)}</span>
+        <span>{isEn ? '?' : ';'}</span>
+      </span>
+    ),
+    type: 'tf',
+    correct: v2.isMonomial ? t.yesLabel : t.noLabel,
+    options: [t.yesLabel, t.noLabel],
+    explanation: v2.isMonomial
+      ? isEn
+        ? 'It consists solely of a real coefficient multiplied by variables with natural exponents, so it is a monomial.'
+        : 'Αποτελείται αποκλειστικά από γινόμενο πραγματικού συντελεστή επί δυνάμεις μεταβλητών με φυσικούς εκθέτες, άρα είναι μονώνυμο.'
+      : isEn
+      ? 'It involves addition/subtraction of terms, a variable in a denominator, a negative exponent, or a variable under a radical, so it is NOT a monomial.'
+      : 'Περιέχει πρόσθεση/αφαίρεση όρων, μεταβλητή στον παρονομαστή, αρνητικό εκθέτη ή μεταβλητή υπό ρίζα, άρα ΔΕΝ είναι μονώνυμο.'
   });
 
   // Q3
-  const v3 = Q3_VARIANTS[seeds[2] % Q3_VARIANTS.length];
-  const dispCoef3 = v3.coef < 0 ? `－${Math.abs(v3.coef)}` : `${v3.coef}`;
+  const s2 = seeds[2] ?? 2;
+  const v3 = Q3_VARIANTS[s2 % Q3_VARIANTS.length];
+  const shift3 = ((Math.floor(s2 / 10) % 5) - 2);
+  const c3 = v3.c === 1 || v3.c === -1 ? v3.c : v3.c + shift3;
   qList.push({
     id: 3,
     title: isEn ? 'Coefficient of a Monomial' : 'Συντελεστής Μονωνύμου',
@@ -508,425 +615,394 @@ function buildQuestionsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'What is the coefficient of the monomial' : 'Ποιος είναι ο συντελεστής του μονωνύμου'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>{dispCoef3} ·</span>
-          <Pow base="x" exp={v3.e1} />
+          {c3 === -1 ? <span>－</span> : c3 === 1 ? null : <span>{`${formatSigned(c3)} ·`}</span>}
+          <Pow base="x" exp={v3.ex} />
           <span>·</span>
-          <Pow base="y" exp={v3.e2} />
+          <Pow base="y" exp={v3.ey} />
         </span>
         <span>{isEn ? '?' : ';'}</span>
       </span>
     ),
     type: 'input',
-    correct: v3.coef,
+    correct: c3,
+    tableData: [
+      {
+        label: isEn ? 'Coefficient' : 'Συντελεστής',
+        details: <span className="whitespace-nowrap">{formatSigned(c3)}</span>
+      },
+      {
+        label: isEn ? 'Literal part' : 'Κύριο μέρος',
+        details: (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <Pow base="x" exp={v3.ex} />
+            <span>·</span>
+            <Pow base="y" exp={v3.ey} />
+          </span>
+        )
+      }
+    ],
     explanation: isEn
-      ? `The coefficient is the numerical factor of the monomial: ${dispCoef3}.`
-      : `Ο συντελεστής είναι ο αριθμητικός παράγοντας του μονωνύμου: ${dispCoef3}.`
+      ? `The numerical factor multiplying the variables is ${formatSigned(c3)}.`
+      : `Ο γνωστός αριθμός που πολλαπλασιάζει το κύριο μέρος είναι ${formatSigned(c3)}.`
   });
 
   // Q4
-  const v4 = Q4_VARIANTS[seeds[3] % Q4_VARIANTS.length];
-  const targetVar = v4.askX ? 'x' : 'y';
-  const targetDeg = v4.askX ? v4.expX : v4.expY;
-  const dispCoef4 = v4.coef < 0 ? `－${Math.abs(v4.coef)}` : `${v4.coef}`;
-  const correctQ4 = `${targetDeg}${t.degreeSuffix}`;
-  const q4Distractors = [1, 2, 3, 4, 5, 6]
-    .filter((d) => d !== targetDeg)
-    .map((d) => `${d}${t.degreeSuffix}`);
+  const s3 = seeds[3] ?? 3;
+  const v4 = Q4_VARIANTS[s3 % Q4_VARIANTS.length];
+  const extraExp4 = Math.floor(s3 / 10) % 3;
+  const ez4 = v4.ez + extraExp4;
+  const deg4 = v4.ex + v4.ey + ez4;
   qList.push({
     id: 4,
-    title: isEn ? 'Degree in One Variable' : 'Βαθμός ως προς Μία Μεταβλητή',
-    prompt: (
-      <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>{isEn ? 'What is the degree of the monomial' : 'Ποιος είναι ο βαθμός του μονωνύμου'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>{dispCoef4} ·</span>
-          <Pow base="x" exp={v4.expX} />
-          <span>·</span>
-          <Pow base="y" exp={v4.expY} />
-        </span>
-        <span>{isEn ? `with respect to ${targetVar}?` : `ως προς τη μεταβλητή ${targetVar};`}</span>
-      </span>
-    ),
-    type: 'mcq',
-    correct: correctQ4,
-    options: buildFourUniqueOptions(correctQ4, q4Distractors, seeds[3]),
-    explanation: isEn
-      ? `The degree with respect to ${targetVar} equals its exponent (${targetDeg}).`
-      : `Ο βαθμός ως προς τη μεταβλητή ${targetVar} ισούται με τον εκθέτη της (${targetDeg}).`
-  });
-
-  // Q5
-  const v5 = Q5_VARIANTS[seeds[4] % Q5_VARIANTS.length];
-  const totalDeg5 = v5.expX + v5.expY;
-  const dispCoef5 = v5.coef < 0 ? `－${Math.abs(v5.coef)}` : `${v5.coef}`;
-  const correctQ5 = `${totalDeg5}${t.degreeSuffix}`;
-  const q5Distractors = [2, 3, 4, 5, 6, 7, 8, 9]
-    .filter((d) => d !== totalDeg5)
-    .map((d) => `${d}${t.degreeSuffix}`);
-  qList.push({
-    id: 5,
     title: isEn ? 'Total Degree of a Monomial' : 'Συνολικός Βαθμός Μονωνύμου',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>
-          {isEn
-            ? 'Find the total degree across all variables of the monomial'
-            : 'Βρείτε τον συνολικό βαθμό ως προς όλες τις μεταβλητές του μονωνύμου'}
-        </span>
+        <span>{isEn ? 'Find the total degree of the monomial' : 'Βρείτε τον συνολικό βαθμό του μονωνύμου'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>{dispCoef5} ·</span>
-          <Pow base="x" exp={v5.expX} />
+          <span>{`${formatSigned(v4.c)} ·`}</span>
+          <Pow base="x" exp={v4.ex} />
           <span>·</span>
-          <Pow base="y" exp={v5.expY} />
+          <Pow base="y" exp={v4.ey} />
+          <span>·</span>
+          <Pow base="z" exp={ez4} />
         </span>
         <span>.</span>
       </span>
     ),
-    type: 'mcq',
-    correct: correctQ5,
-    options: buildFourUniqueOptions(correctQ5, q5Distractors, seeds[4]),
-    explanation: (
-      <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>{isEn ? 'Sum of exponents:' : 'Άθροισμα εκθετών:'}</span>
-        <span className="whitespace-nowrap font-mono font-bold">
-          {`${v5.expX} ＋ ${v5.expY} ＝ ${totalDeg5}`}
-        </span>
-      </span>
-    )
+    type: 'input',
+    correct: deg4,
+    tableData: [
+      {
+        label: isEn ? 'Sum of exponents' : 'Άθροισμα εκθετών',
+        details: <span className="whitespace-nowrap">{`${v4.ex} ＋ ${v4.ey} ＋ ${ez4} ＝ ${deg4}`}</span>
+      }
+    ],
+    explanation: isEn
+      ? `Adding the exponents of x, y, and z gives ${v4.ex} ＋ ${v4.ey} ＋ ${ez4} ＝ ${deg4}.`
+      : `Προσθέτοντας τους εκθέτες των x, y και z προκύπτει ${v4.ex} ＋ ${v4.ey} ＋ ${ez4} ＝ ${deg4}.`
   });
 
-  // Q6
-  const v6 = Q6_VARIANTS[seeds[5] % Q6_VARIANTS.length];
-  const dispGiven6 = v6.givenCoef < 0 ? `－${Math.abs(v6.givenCoef)}` : `${v6.givenCoef}`;
-  const dispAns6 = v6.ansCoef < 0 ? `－${Math.abs(v6.ansCoef)}` : `${v6.ansCoef}`;
-  const q6Correct = `${dispAns6}·x${v6.expX}·y${v6.expY}`;
-  const q6Distractors = [
-    `${dispAns6}·x${v6.expY}·y${v6.expX}`,
-    `${dispAns6}·x${v6.expX + 1}·y${v6.expY}`,
-    `${dispAns6}·x${v6.expX}·y${v6.expY + 1}`,
-    `${dispAns6}·x${Math.max(1, v6.expX - 1)}·y${v6.expY}`
+  // Q5
+  const s4 = seeds[4] ?? 4;
+  const v5 = Q5_VARIANTS[s4 % Q5_VARIANTS.length];
+  const altCoef5 = -v5.c + 2;
+  const q5Correct = `${altCoef5}|${v5.ex}|${v5.ey}`;
+  const q5Distractors = [
+    `${v5.c}|${v5.ey}|${v5.ex === v5.ey ? v5.ex + 1 : v5.ex}`,
+    `${v5.c}|${v5.ex + 1}|${v5.ey}`,
+    `${-v5.c}|${v5.ex}|${Math.max(1, v5.ey - 1) === v5.ey ? v5.ey + 1 : Math.max(1, v5.ey - 1)}`,
+    `${v5.c + 3}|${v5.ex + 2}|${v5.ey}`
   ];
   qList.push({
-    id: 6,
-    title: isEn ? 'Like Monomials' : 'Όμοια Μονώνυμα',
+    id: 5,
+    title: isEn ? 'Identifying Like Monomials' : 'Εντοπισμός Όμοιου Μονωνύμου',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>{isEn ? 'Which monomial is like' : 'Ποιο μονώνυμο είναι όμοιο με το'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>{dispGiven6} ·</span>
-          <Pow base="x" exp={v6.expX} />
-          <span>·</span>
-          <Pow base="y" exp={v6.expY} />
+        <span>{isEn ? 'Which monomial is like' : 'Ποιο από τα παρακάτω μονώνυμα είναι όμοιο με το'}</span>
+        <span className="font-mono font-bold">
+          <MonomialXY coef={v5.c} ex={v5.ex} ey={v5.ey} />
         </span>
         <span>{isEn ? '?' : ';'}</span>
       </span>
     ),
     type: 'mcq',
-    correct: q6Correct,
-    options: buildFourUniqueOptions(q6Correct, q6Distractors, seeds[5]),
+    correct: q5Correct,
+    options: buildFourUniqueOptions(q5Correct, q5Distractors, s4),
     renderOption: (opt) => {
-      if (opt === q6Correct) {
-        return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{dispAns6} ·</span>
-            <Pow base="x" exp={v6.expX} />
-            <span>·</span>
-            <Pow base="y" exp={v6.expY} />
-          </span>
-        );
-      }
-      if (opt.includes(`x${v6.expY}·y${v6.expX}`)) {
-        return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{dispAns6} ·</span>
-            <Pow base="x" exp={v6.expY} />
-            <span>·</span>
-            <Pow base="y" exp={v6.expX} />
-          </span>
-        );
-      }
-      if (opt.includes(`x${v6.expX + 1}`)) {
-        return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{dispAns6} ·</span>
-            <Pow base="x" exp={v6.expX + 1} />
-            <span>·</span>
-            <Pow base="y" exp={v6.expY} />
-          </span>
-        );
-      }
-      if (opt.includes(`y${v6.expY + 1}`)) {
-        return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{dispAns6} ·</span>
-            <Pow base="x" exp={v6.expX} />
-            <span>·</span>
-            <Pow base="y" exp={v6.expY + 1} />
-          </span>
-        );
-      }
-      return (
-        <span className="inline-flex items-center gap-1 whitespace-nowrap">
-          <span>{dispAns6} ·</span>
-          <Pow base="x" exp={Math.max(1, v6.expX - 1)} />
-          <span>·</span>
-          <Pow base="y" exp={v6.expY} />
-        </span>
-      );
+      const [cc, xx, yy] = opt.split('|').map(Number);
+      return <MonomialXY coef={cc} ex={xx} ey={yy} />;
     },
+    tableData: [
+      {
+        label: isEn ? 'Required literal part' : 'Απαιτούμενο κύριο μέρος',
+        details: (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <Pow base="x" exp={v5.ex} />
+            <span>·</span>
+            <Pow base="y" exp={v5.ey} />
+          </span>
+        )
+      }
+    ],
     explanation: isEn
-      ? 'Like monomials have the exact same literal part (same variables with the same exponents).'
-      : 'Τα όμοια μονώνυμα έχουν ακριβώς το ίδιο κύριο μέρος (ίδιες μεταβλητές με ίδιους εκθέτες).'
+      ? `Like monomials must share the exact same exponents for x (${v5.ex}) and y (${v5.ey}), regardless of coefficient.`
+      : `Τα όμοια μονώνυμα έχουν ακριβώς τους ίδιους εκθέτες στο x (${v5.ex}) και στο y (${v5.ey}), ανεξάρτητα από τον συντελεστή.`
+  });
+
+  // Q6
+  const s5 = seeds[5] ?? 5;
+  const v6 = Q6_VARIANTS[s5 % Q6_VARIANTS.length];
+  const c1_6 = v6.c1 + ((Math.floor(s5 / 10) % 5) - 2);
+  const ansC6 = c1_6 + v6.c2 + v6.c3;
+  qList.push({
+    id: 6,
+    title: isEn ? 'Combining Like Monomials' : 'Αναγωγή Όμοιων Μονωνύμων',
+    prompt: (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span>{isEn ? 'Simplify' : 'Απλοποιήστε την παράσταση'}</span>
+        <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
+          <MonomialXY coef={c1_6} ex={v6.ex} ey={v6.ey} />
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span>{`${formatMidSigned(v6.c2)} ·`}</span>
+            {v6.ex === 1 ? <span>x</span> : <Pow base="x" exp={v6.ex} />}
+            <span>·</span>
+            {v6.ey === 1 ? <span>y</span> : <Pow base="y" exp={v6.ey} />}
+          </span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span>{`${formatMidSigned(v6.c3)} ·`}</span>
+            {v6.ex === 1 ? <span>x</span> : <Pow base="x" exp={v6.ex} />}
+            <span>·</span>
+            {v6.ey === 1 ? <span>y</span> : <Pow base="y" exp={v6.ey} />}
+          </span>
+        </span>
+        <span>
+          {isEn
+            ? ' and find the resulting coefficient.'
+            : ' και βρείτε τον συντελεστή του αποτελέσματος.'}
+        </span>
+      </span>
+    ),
+    type: 'input',
+    correct: ansC6,
+    tableData: [
+      {
+        label: isEn ? 'Add coefficients' : 'Άθροισμα συντελεστών',
+        details: <span className="whitespace-nowrap">{`${formatSigned(c1_6)} ${formatMidSigned(v6.c2)} ${formatMidSigned(v6.c3)} ＝ ${formatSigned(ansC6)}`}</span>
+      }
+    ],
+    explanation: isEn
+      ? `Combining the coefficients gives ${formatSigned(c1_6)} ${formatMidSigned(v6.c2)} ${formatMidSigned(v6.c3)} ＝ ${formatSigned(ansC6)}.`
+      : `Προσθέτοντας τους συντελεστές προκύπτει ${formatSigned(c1_6)} ${formatMidSigned(v6.c2)} ${formatMidSigned(v6.c3)} ＝ ${formatSigned(ansC6)}.`
   });
 
   // Q7
-  const v7 = Q7_VARIANTS[seeds[6] % Q7_VARIANTS.length];
-  const dispGiven7 = v7.coef < 0 ? `－${Math.abs(v7.coef)}` : `${v7.coef}`;
-  const oppCoef7 = -v7.coef;
-  const dispOpp7 = oppCoef7 < 0 ? `－${Math.abs(oppCoef7)}` : `${oppCoef7}`;
-  const q7Correct = `${dispOpp7}·x${v7.expX}·y${v7.expY}`;
+  const s6 = seeds[6] ?? 6;
+  const v7 = Q7_VARIANTS[s6 % Q7_VARIANTS.length];
+  const sc7 = 1 + (Math.floor(s6 / 10) % 2);
+  const c1_7 = v7.c1 * sc7;
+  const prodC7 = c1_7 * v7.c2;
+  const prodEx7 = v7.ex1 + v7.ex2;
+  const prodEy7 = v7.ey1 + v7.ey2;
+  const q7Correct = `${prodC7}|${prodEx7}|${prodEy7}`;
   const q7Distractors = [
-    `${dispGiven7}·x${v7.expX}·y${v7.expY}`,
-    `${dispOpp7}·x${v7.expY}·y${v7.expX}`,
-    `${dispOpp7}·x${v7.expX + 1}·y${v7.expY}`,
-    `${dispOpp7}·x${v7.expX}·y${v7.expY + 1}`
+    `${prodC7}|${v7.ex1 * v7.ex2 === prodEx7 ? prodEx7 + 1 : v7.ex1 * v7.ex2}|${prodEy7}`,
+    `${-prodC7}|${prodEx7}|${prodEy7}`,
+    `${c1_7 + v7.c2 === 0 ? prodC7 + 2 : c1_7 + v7.c2}|${prodEx7}|${prodEy7}`,
+    `${prodC7}|${prodEx7}|${prodEy7 + 1}`
   ];
   qList.push({
     id: 7,
-    title: isEn ? 'Opposite Monomial' : 'Αντίθετο Μονώνυμο',
+    title: isEn ? 'Multiplying Two Monomials' : 'Πολλαπλασιασμός Δύο Μονωνύμων',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>{isEn ? 'Find the opposite monomial of' : 'Βρείτε το αντίθετο μονώνυμο του'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>{dispGiven7} ·</span>
-          <Pow base="x" exp={v7.expX} />
+        <span>{isEn ? 'Calculate the product:' : 'Υπολογίστε το γινόμενο:'}</span>
+        <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
+          <span className="inline-flex items-center whitespace-nowrap">
+            <span>(</span>
+            <MonomialXY coef={c1_7} ex={v7.ex1} ey={v7.ey1} />
+            <span>)</span>
+          </span>
           <span>·</span>
-          <Pow base="y" exp={v7.expY} />
+          <span className="inline-flex items-center whitespace-nowrap">
+            <span>(</span>
+            <MonomialXY coef={v7.c2} ex={v7.ex2} ey={v7.ey2} />
+            <span>)</span>
+          </span>
         </span>
-        <span>.</span>
       </span>
     ),
     type: 'mcq',
     correct: q7Correct,
-    options: buildFourUniqueOptions(q7Correct, q7Distractors, seeds[6]),
+    options: buildFourUniqueOptions(q7Correct, q7Distractors, s6),
     renderOption: (opt) => {
-      if (opt === q7Correct) {
-        return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{dispOpp7} ·</span>
-            <Pow base="x" exp={v7.expX} />
-            <span>·</span>
-            <Pow base="y" exp={v7.expY} />
-          </span>
-        );
-      }
-      if (opt.startsWith(dispGiven7)) {
-        return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{dispGiven7} ·</span>
-            <Pow base="x" exp={v7.expX} />
-            <span>·</span>
-            <Pow base="y" exp={v7.expY} />
-          </span>
-        );
-      }
-      if (opt.includes(`x${v7.expY}·y${v7.expX}`)) {
-        return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{dispOpp7} ·</span>
-            <Pow base="x" exp={v7.expY} />
-            <span>·</span>
-            <Pow base="y" exp={v7.expX} />
-          </span>
-        );
-      }
-      if (opt.includes(`x${v7.expX + 1}`)) {
-        return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{dispOpp7} ·</span>
-            <Pow base="x" exp={v7.expX + 1} />
-            <span>·</span>
-            <Pow base="y" exp={v7.expY} />
-          </span>
-        );
-      }
-      return (
-        <span className="inline-flex items-center gap-1 whitespace-nowrap">
-          <span>{dispOpp7} ·</span>
-          <Pow base="x" exp={v7.expX} />
-          <span>·</span>
-          <Pow base="y" exp={v7.expY + 1} />
-        </span>
-      );
+      const [cc, xx, yy] = opt.split('|').map(Number);
+      return <MonomialXY coef={cc} ex={xx} ey={yy} />;
     },
-    explanation: isEn
-      ? `The opposite monomial keeps the same literal part and changes the sign of the coefficient to ${dispOpp7}.`
-      : `Το αντίθετο μονώνυμο κρατά το ίδιο κύριο μέρος και αλλάζει πρόσημο στον συντελεστή σε ${dispOpp7}.`
+    tableData: [
+      {
+        label: isEn ? 'Coefficients' : 'Γινόμενο συντελεστών',
+        details: <span className="whitespace-nowrap">{`(${formatSigned(c1_7)}) · (${formatSigned(v7.c2)}) ＝ ${formatSigned(prodC7)}`}</span>
+      },
+      {
+        label: isEn ? 'Exponents' : 'Άθροισμα εκθετών',
+        details: (
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <span className="whitespace-nowrap">{`x: ${v7.ex1} ＋ ${v7.ex2} ＝ ${prodEx7},`}</span>
+            <span className="whitespace-nowrap">{`y: ${v7.ey1} ＋ ${v7.ey2} ＝ ${prodEy7}`}</span>
+          </span>
+        )
+      }
+    ],
+    explanation: (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span>{isEn ? 'Result:' : 'Αποτέλεσμα:'}</span>
+        <span className="font-mono font-bold">
+          <MonomialXY coef={prodC7} ex={prodEx7} ey={prodEy7} />
+        </span>
+        <span>.</span>
+      </span>
+    )
   });
 
   // Q8
-  const v8 = Q8_VARIANTS[seeds[7] % Q8_VARIANTS.length];
-  const powX8 = Math.pow(v8.x, v8.expX);
-  const powY8 = Math.pow(v8.y, v8.expY);
-  const val8 = v8.coef * powX8 * powY8;
-  const dispCoef8 = v8.coef < 0 ? `－${Math.abs(v8.coef)}` : `${v8.coef}`;
-  const dispX8 = v8.x < 0 ? `－${Math.abs(v8.x)}` : `${v8.x}`;
-  const dispY8 = v8.y < 0 ? `－${Math.abs(v8.y)}` : `${v8.y}`;
+  const s7 = seeds[7] ?? 7;
+  const v8 = Q8_VARIANTS[s7 % Q8_VARIANTS.length];
+  const sc8 = 1 + (Math.floor(s7 / 10) % 2);
+  const c8 = v8.c * sc8;
+  const px8 = Math.pow(v8.x, v8.ex);
+  const py8 = Math.pow(v8.y, v8.ey);
+  const ans8 = c8 * px8 * py8;
   qList.push({
     id: 8,
     title: isEn ? 'Numerical Value of a Monomial' : 'Αριθμητική Τιμή Μονωνύμου',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Calculate the numerical value of' : 'Υπολογίστε την αριθμητική τιμή του μονωνύμου'}</span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>{dispCoef8} ·</span>
-          <Pow base="x" exp={v8.expX} />
-          <span>·</span>
-          <Pow base="y" exp={v8.expY} />
+        <span className="font-mono font-bold">
+          <MonomialXY coef={c8} ex={v8.ex} ey={v8.ey} />
         </span>
         <span className="whitespace-nowrap font-mono font-bold">
-          {isEn ? `for x ＝ ${dispX8} and y ＝ ${dispY8}?` : `όταν x ＝ ${dispX8} και y ＝ ${dispY8};`}
+          {isEn
+            ? `for x ＝ ${formatSigned(v8.x)} and y ＝ ${formatSigned(v8.y)}.`
+            : `όταν x ＝ ${formatSigned(v8.x)} και y ＝ ${formatSigned(v8.y)}.`}
         </span>
       </span>
     ),
     type: 'input',
-    correct: val8,
+    correct: ans8,
     tableData: [
       {
         label: isEn ? 'Substitution' : 'Αντικατάσταση',
         details: (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{dispCoef8} ·</span>
-            <Pow base={`(${dispX8})`} exp={v8.expX} />
-            <span>·</span>
-            <Pow base={`(${dispY8})`} exp={v8.expY} />
+          <span className="whitespace-nowrap">
+            {`${formatSigned(c8)} · (${formatSigned(px8)}) · (${formatSigned(py8)}) ＝ ${formatSigned(ans8)}`}
           </span>
         )
-      },
-      {
-        label: isEn ? 'Powers & product' : 'Δυνάμεις & γινόμενο',
-        details: `${dispCoef8} · (${powX8 < 0 ? `－${Math.abs(powX8)}` : powX8}) · (${powY8 < 0 ? `－${Math.abs(powY8)}` : powY8}) ＝ ${val8 < 0 ? `－${Math.abs(val8)}` : val8}`
       }
     ],
     explanation: isEn
-      ? `Substituting x ＝ ${dispX8} and y ＝ ${dispY8} gives ${val8 < 0 ? `－${Math.abs(val8)}` : val8}.`
-      : `Αντικαθιστώντας x ＝ ${dispX8} και y ＝ ${dispY8} προκύπτει ${val8 < 0 ? `－${Math.abs(val8)}` : val8}.`
+      ? `Evaluating powers first gives ${formatSigned(c8)} · (${formatSigned(px8)}) · (${formatSigned(py8)}) ＝ ${formatSigned(ans8)}.`
+      : `Υπολογίζοντας πρώτα τις δυνάμεις προκύπτει ${formatSigned(c8)} · (${formatSigned(px8)}) · (${formatSigned(py8)}) ＝ ${formatSigned(ans8)}.`
   });
 
   // Q9
-  const v9 = Q9_VARIANTS[seeds[8] % Q9_VARIANTS.length];
-  const sumCoef9 = v9.a1 + v9.a2;
-  const totalDeg9 = v9.expX + v9.expY;
-  const q9Correct = v9.askSumCoef ? sumCoef9 : `${totalDeg9}${t.degreeSuffix}`;
-  const q9Distractors = [2, 3, 4, 5, 6, 7, 8, 9]
-    .filter((d) => d !== totalDeg9)
-    .map((d) => `${d}${t.degreeSuffix}`);
+  const s8 = seeds[8] ?? 8;
+  const v9 = Q9_VARIANTS[s8 % Q9_VARIANTS.length];
+  const c1_9 = v9.c1 + (Math.floor(s8 / 10) % 3);
+  const areaCoef9 = c1_9 * v9.c2;
+  const areaExp9 = v9.ex1 + v9.ex2;
+  const q9Correct = `${areaCoef9}|${areaExp9}`;
+  const q9Distractors = [
+    `${c1_9 + v9.c2}|${areaExp9}`,
+    `${areaCoef9}|${v9.ex1 * v9.ex2 === areaExp9 ? areaExp9 + 1 : v9.ex1 * v9.ex2}`,
+    `${areaCoef9}|${areaExp9 + 1}`,
+    `${areaCoef9 + 2}|${areaExp9}`
+  ];
   qList.push({
     id: 9,
-    title: isEn ? 'Like Monomials Problem' : 'Πρόβλημα με Όμοια Μονώνυμα',
+    title: isEn ? 'Rectangle Area with Monomial Sides' : 'Πρόβλημα Εμβαδού Ορθογωνίου',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
-        <span>{isEn ? 'We add the like monomials' : 'Προσθέτουμε τα όμοια μονώνυμα'}</span>
+        <span>{isEn ? 'A rectangle has length' : 'Ένα ορθογώνιο έχει μήκος'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>{v9.a1} ·</span>
-          <Pow base="x" exp={v9.expX} />
-          <span>·</span>
-          <Pow base="y" exp={v9.expY} />
+          <span>{`${c1_9} ·`}</span>
+          <Pow base="x" exp={v9.ex1} />
         </span>
-        <span>{isEn ? 'and' : 'και'}</span>
+        <span>{isEn ? 'and width' : 'και πλάτος'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>{v9.a2} ·</span>
-          <Pow base="x" exp={v9.expX} />
-          <span>·</span>
-          <Pow base="y" exp={v9.expY} />
+          <span>{`${v9.c2} ·`}</span>
+          {v9.ex2 === 1 ? <span>x</span> : <Pow base="x" exp={v9.ex2} />}
         </span>
         <span>
           {isEn
-            ? v9.askSumCoef
-              ? '. What is the coefficient of the resulting monomial?'
-              : '. What is the total degree of the resulting monomial?'
-            : v9.askSumCoef
-            ? '. Ποιος είναι ο συντελεστής του αθροίσματος;'
-            : '. Ποιος είναι ο συνολικός βαθμός του αθροίσματος;'}
+            ? '. Express its area E(x) as a monomial.'
+            : '. Εκφράστε το εμβαδόν του E(x) ως μονώνυμο.'}
         </span>
       </span>
     ),
-    type: v9.askSumCoef ? 'input' : 'mcq',
+    type: 'mcq',
     correct: q9Correct,
-    options: v9.askSumCoef ? undefined : buildFourUniqueOptions(q9Correct, q9Distractors, seeds[8]),
+    options: buildFourUniqueOptions(q9Correct, q9Distractors, s8),
+    renderOption: (opt) => {
+      const [cc, ee] = opt.split('|').map(Number);
+      return (
+        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+          <span>{`${cc} ·`}</span>
+          <Pow base="x" exp={ee} />
+        </span>
+      );
+    },
     tableData: [
       {
-        label: isEn ? 'Sum of monomials' : 'Άθροισμα μονωνύμων',
+        label: isEn ? 'Area E ＝ L · W' : 'Εμβαδόν E ＝ L · W',
         details: (
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{sumCoef9} ·</span>
-            <Pow base="x" exp={v9.expX} />
-            <span>·</span>
-            <Pow base="y" exp={v9.expY} />
+            <span>{`(${c1_9} · ${v9.c2}) ·`}</span>
+            <Pow base="x" exp={`${v9.ex1} ＋ ${v9.ex2}`} />
+            <span>{`＝ ${areaCoef9} ·`}</span>
+            <Pow base="x" exp={areaExp9} />
           </span>
         )
-      },
-      {
-        label: isEn ? 'Total degree' : 'Συνολικός βαθμός',
-        details: `${v9.expX} ＋ ${v9.expY} ＝ ${totalDeg9}`
       }
     ],
-    explanation: isEn
-      ? `The sum is ${sumCoef9} · x^${v9.expX} · y^${v9.expY}, with coefficient ${sumCoef9} and total degree ${totalDeg9}.`
-      : `Το άθροισμα είναι ${sumCoef9} · x^${v9.expX} · y^${v9.expY}, με συντελεστή ${sumCoef9} και συνολικό βαθμό ${totalDeg9}.`
+    explanation: (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span>{isEn ? 'Area E(x) ＝' : 'Το εμβαδόν E(x) ＝'}</span>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
+          <span>{`${areaCoef9} ·`}</span>
+          <Pow base="x" exp={areaExp9} />
+        </span>
+        <span>.</span>
+      </span>
+    )
   });
 
   // Q10
-  const v10 = Q10_VARIANTS[seeds[9] % Q10_VARIANTS.length];
-  const powX10 = Math.pow(v10.x, v10.expX);
-  const powY10 = Math.pow(v10.y, v10.expY);
-  const val10 = v10.coef * powX10 * powY10;
-  const unitDisp = isEn ? v10.unitEn : v10.unitEl;
+  const s9 = seeds[9] ?? 9;
+  const v10 = Q10_VARIANTS[s9 % Q10_VARIANTS.length];
+  const c1_10 = v10.c1 + (Math.floor(s9 / 10) % 2);
+  const volCoef10 = c1_10 * v10.c2 * v10.c3;
+  const xCube10 = v10.x * v10.x * v10.x;
+  const ans10 = volCoef10 * xCube10;
   qList.push({
     id: 10,
-    title: isEn ? 'Application Problem with a Monomial' : 'Πρόβλημα Εφαρμογής Μονωνύμου',
+    title: isEn ? 'Rectangular Box Volume Problem' : 'Πρόβλημα Όγκου Ορθογωνίου Παραλληλεπιπέδου',
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span>{isEn ? 'A rectangular box has edges' : 'Ένα ορθογώνιο παραλληλεπίπεδο έχει ακμές'}</span>
+        <span className="whitespace-nowrap font-mono font-bold">{`${c1_10} · x`}</span>
+        <span>,</span>
+        <span className="whitespace-nowrap font-mono font-bold">{v10.c2 === 1 ? 'x' : `${v10.c2} · x`}</span>
+        <span>{isEn ? 'and' : 'και'}</span>
+        <span className="whitespace-nowrap font-mono font-bold">{v10.c3 === 1 ? 'x' : `${v10.c3} · x`}</span>
         <span>
           {isEn
-            ? 'A measured quantity is given by the monomial'
-            : 'Ένα μετρούμενο μέγεθος δίνεται από το μονώνυμο'}
+            ? `. Find its volume in cubic meters when x ＝ ${v10.x}.`
+            : `. Βρείτε τον όγκο του σε κυβικά μέτρα όταν x ＝ ${v10.x}.`}
         </span>
-        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>{v10.coef} ·</span>
-          <Pow base="x" exp={v10.expX} />
-          <span>·</span>
-          <Pow base="y" exp={v10.expY} />
-        </span>
-        <span className="whitespace-nowrap font-mono font-bold">
-          {isEn ? `for x ＝ ${v10.x} and y ＝ ${v10.y}.` : `για x ＝ ${v10.x} και y ＝ ${v10.y}.`}
-        </span>
-        <span>{isEn ? `What is its value in ${unitDisp}?` : `Ποια είναι η τιμή του σε ${unitDisp};`}</span>
       </span>
     ),
     type: 'input',
-    unit: unitDisp,
-    correct: val10,
+    unit: isEn ? 'cu. m.' : 'κ.μ.',
+    correct: ans10,
     tableData: [
       {
-        label: isEn ? 'Substitution' : 'Αντικατάσταση',
+        label: isEn ? 'Volume monomial' : 'Μονώνυμο όγκου',
         details: (
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{v10.coef} ·</span>
-            <Pow base={v10.x} exp={v10.expX} />
-            <span>·</span>
-            <Pow base={v10.y} exp={v10.expY} />
+            <span>{`V(x) ＝ ${volCoef10} ·`}</span>
+            <Pow base="x" exp="3" />
           </span>
         )
       },
       {
-        label: isEn ? 'Result' : 'Αποτέλεσμα',
-        details: `${v10.coef} · ${powX10} · ${powY10} ＝ ${val10} ${unitDisp}`
+        label: isEn ? `Evaluate at x ＝ ${v10.x}` : `Τιμή για x ＝ ${v10.x}`,
+        details: <span className="whitespace-nowrap">{`V(${v10.x}) ＝ ${volCoef10} · ${xCube10} ＝ ${ans10}`}</span>
       }
     ],
     explanation: isEn
-      ? `Evaluating at x ＝ ${v10.x} and y ＝ ${v10.y} gives ${val10} ${unitDisp}.`
-      : `Με αντικατάσταση x ＝ ${v10.x} και y ＝ ${v10.y} προκύπτει ${val10} ${unitDisp}.`
+      ? `Volume is V(x) ＝ ${volCoef10} · x^3, so V(${v10.x}) ＝ ${volCoef10} · ${xCube10} ＝ ${ans10} cu. m.`
+      : `Ο όγκος είναι V(x) ＝ ${volCoef10} · x³, άρα V(${v10.x}) ＝ ${volCoef10} · ${xCube10} ＝ ${ans10} κ.μ.`
   });
 
   return qList;
@@ -946,9 +1022,12 @@ export default function MononimaExercises() {
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
 
+  useEffect(() => {
+    setSeeds((prev) => generateNextSeeds(prev, 10));
+  }, []);
+
   const loadNewSet = useCallback(() => {
-    const nextSeeds = Array.from({ length: 10 }, () => Math.floor(Math.random() * 100));
-    setSeeds(nextSeeds);
+    setSeeds((prev) => generateNextSeeds(prev, 10));
     setUserAnswers({});
     setSubmitted(false);
     setScore(0);
@@ -1085,9 +1164,9 @@ export default function MononimaExercises() {
       <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] 4k:max-w-[3840px] mx-auto px-3 sm:px-6 lg:px-12 2xl:px-16 4k:px-24 py-4 sm:py-6 pb-28 sm:pb-36 overflow-x-hidden text-slate-800 box-border">
         {/* Header Banner */}
         <section className="bg-gradient-to-r from-indigo-900 to-blue-900 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 lg:p-10 mb-6 sm:mb-8 shadow-xl min-w-0">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
             <div className="min-w-0">
-              <span className="px-2.5 py-1 bg-white/10 rounded-full text-indigo-200 text-[11px] sm:text-xs font-bold uppercase tracking-wider border border-white/10">
+              <span className="inline-block px-2.5 py-1 bg-white/10 rounded-full text-indigo-200 text-[11px] sm:text-xs font-bold uppercase tracking-wider border border-white/10">
                 {toCleanUppercase(t.headerBadge)}
               </span>
               <h1 className="text-xl sm:text-3xl lg:text-4xl font-black mt-2 leading-tight break-words [overflow-wrap:anywhere]">
@@ -1112,7 +1191,7 @@ export default function MononimaExercises() {
         {/* Results Banner */}
         {submitted && (
           <section className="p-5 sm:p-8 bg-white border-2 border-indigo-200 rounded-2xl sm:rounded-3xl shadow-lg mb-6 sm:mb-8 text-center min-w-0">
-            <h2 className="text-xl sm:text-3xl font-black text-slate-900 mb-2">
+            <h2 className="text-xl sm:text-3xl font-black text-slate-900 mb-2 break-words [overflow-wrap:anywhere]">
               {t.resultTitle}{' '}
               <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono">
                 {score} / {questions.length} ({Math.round((score / questions.length) * 100)}%)
@@ -1156,12 +1235,12 @@ export default function MononimaExercises() {
                     : 'border-slate-200 shadow-sm'
                 }`}
               >
-                <div className="flex items-center justify-between gap-3 mb-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-3 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center text-xs sm:text-sm shrink-0">
                       {idx + 1}
                     </span>
-                    <h3 className="font-bold text-sm sm:text-lg text-slate-900 leading-snug break-words [overflow-wrap:anywhere]">
+                    <h3 className="font-bold text-sm sm:text-lg text-slate-900 leading-snug break-words [overflow-wrap:anywhere] min-w-0">
                       {q.title}
                     </h3>
                   </div>
@@ -1176,13 +1255,13 @@ export default function MononimaExercises() {
                   )}
                 </div>
 
-                <div className="text-slate-800 text-xs sm:text-base leading-relaxed mb-4 sm:mb-6 font-medium break-words [overflow-wrap:anywhere]">
+                <div className="text-slate-800 text-xs sm:text-base leading-relaxed mb-4 sm:mb-6 font-medium break-words [overflow-wrap:anywhere] min-w-0">
                   {q.prompt}
                 </div>
 
                 <div className="mb-2 min-w-0">
                   {q.type === 'tf' && (
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3 max-w-xs sm:max-w-md">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3 max-w-xs sm:max-w-md min-w-0">
                       {q.options.map((opt) => {
                         const isSelected = userAnswers[q.id] === opt;
                         return (
@@ -1191,7 +1270,7 @@ export default function MononimaExercises() {
                             key={opt}
                             disabled={submitted}
                             onClick={() => handleAnswerChange(q.id, opt)}
-                            className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl font-bold text-xs sm:text-sm border transition-all ${
+                            className={`p-2.5 sm:p-3 rounded-xl sm:rounded-2xl font-bold text-xs sm:text-sm border transition-all min-w-0 break-words ${
                               isSelected
                                 ? 'bg-indigo-600 text-white border-indigo-600 shadow'
                                 : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
@@ -1205,7 +1284,7 @@ export default function MononimaExercises() {
                   )}
 
                   {q.type === 'mcq' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 min-w-0">
                       {q.options.map((opt) => {
                         const isSelected = userAnswers[q.id] === opt;
                         return (
@@ -1227,7 +1306,7 @@ export default function MononimaExercises() {
                             >
                               {isSelected && <span className="w-2 h-2 rounded-full bg-indigo-600" />}
                             </span>
-                            <span className="break-words [overflow-wrap:anywhere] whitespace-normal leading-snug flex-1 font-semibold text-xs sm:text-sm">
+                            <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] whitespace-normal leading-snug font-semibold text-xs sm:text-sm">
                               {q.renderOption ? q.renderOption(opt) : opt}
                             </span>
                           </button>
@@ -1237,7 +1316,7 @@ export default function MononimaExercises() {
                   )}
 
                   {q.type === 'input' && (
-                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full sm:max-w-xs">
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full sm:max-w-xs min-w-0">
                       <input
                         type="text"
                         disabled={submitted}
@@ -1247,10 +1326,10 @@ export default function MononimaExercises() {
                           handleAnswerChange(q.id, sanitized);
                         }}
                         placeholder={t.placeholderInput}
-                        className="w-full px-3.5 py-2 sm:px-4 sm:py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono font-bold text-slate-900 text-xs sm:text-sm"
+                        className="w-full min-w-0 px-3.5 py-2 sm:px-4 sm:py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono font-bold text-slate-900 text-xs sm:text-sm"
                       />
                       {q.unit && (
-                        <span className="text-xs sm:text-sm font-bold text-slate-500 whitespace-nowrap">
+                        <span className="text-xs sm:text-sm font-bold text-slate-500 whitespace-nowrap shrink-0">
                           {q.unit}
                         </span>
                       )}
@@ -1261,19 +1340,21 @@ export default function MononimaExercises() {
                 {submitted && (
                   <div className="mt-4 sm:mt-6 pt-4 sm:pt-6 border-t border-slate-200 space-y-3 min-w-0">
                     {q.tableData && q.tableData.length > 0 && (
-                      <div className="w-full rounded-xl border border-slate-200 bg-white overflow-hidden">
+                      <div className="w-full rounded-xl border border-slate-200 bg-white overflow-hidden min-w-0">
                         <table className="w-full table-fixed text-xs text-left">
                           <thead className="bg-slate-100 text-slate-700 font-bold">
                             <tr>
-                              <th className="p-2 border-b break-words">{t.tableColStep}</th>
-                              <th className="p-2 border-b break-words">{t.tableColDetails}</th>
+                              <th className="w-2/5 p-2 border-b break-words [overflow-wrap:anywhere]">{t.tableColStep}</th>
+                              <th className="w-3/5 p-2 border-b break-words [overflow-wrap:anywhere]">{t.tableColDetails}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 text-[11px] sm:text-xs">
                             {q.tableData.map((row, rIdx) => (
                               <tr key={rIdx}>
-                                <td className="p-2 font-semibold text-slate-800 break-words">{row.label}</td>
-                                <td className="p-2 font-mono text-indigo-900 break-words [overflow-wrap:anywhere]">
+                                <td className="p-2 font-semibold text-slate-800 break-words [overflow-wrap:anywhere] align-top">
+                                  {row.label}
+                                </td>
+                                <td className="p-2 font-mono text-indigo-900 break-words [overflow-wrap:anywhere] align-top">
                                   {row.details}
                                 </td>
                               </tr>
@@ -1284,13 +1365,13 @@ export default function MononimaExercises() {
                     )}
 
                     <div className="p-3 sm:p-4 bg-slate-100/70 rounded-xl sm:rounded-2xl text-xs sm:text-sm text-slate-800 leading-relaxed min-w-0">
-                      <div className="font-bold text-slate-900 mb-1 flex flex-wrap items-center gap-1.5">
+                      <div className="font-bold text-slate-900 mb-1 flex flex-wrap items-center gap-1.5 min-w-0">
                         <span>{t.correctAnswerLabel}</span>
-                        <span className="font-mono text-emerald-700 font-bold inline-flex items-center whitespace-nowrap gap-1">
+                        <span className="font-mono text-emerald-700 font-bold inline-flex flex-wrap items-center gap-1 break-words [overflow-wrap:anywhere]">
                           {q.renderOption ? q.renderOption(q.correct) : q.correct} {q.unit || ''}
                         </span>
                       </div>
-                      <div className="mt-1 break-words [overflow-wrap:anywhere]">{q.explanation}</div>
+                      <div className="mt-1 break-words [overflow-wrap:anywhere] min-w-0">{q.explanation}</div>
                     </div>
                   </div>
                 )}
@@ -1301,8 +1382,8 @@ export default function MononimaExercises() {
 
         {/* Sticky Bottom Score Bar */}
         <div className="fixed bottom-0 left-0 right-0 z-50 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 text-white px-3 sm:px-6 py-2.5 sm:py-3.5 shadow-2xl">
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
-            <div className="min-w-0">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4 min-w-0">
+            <div className="min-w-0 flex-1">
               {!submitted ? (
                 <div className="text-[11px] sm:text-sm font-bold text-slate-300 truncate">
                   {toCleanUppercase(t.footerAnswered)}:{' '}
@@ -1310,11 +1391,13 @@ export default function MononimaExercises() {
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-3 text-[11px] sm:text-sm font-black">
-                  <span className="text-emerald-400">
+                  <span className="text-emerald-400 whitespace-nowrap">
                     {toCleanUppercase(t.footerScore)}: {score} / {questions.length}
                   </span>
-                  <span className="hidden xs:inline text-slate-500">|</span>
-                  <span className="text-indigo-300">{Math.round((score / questions.length) * 100)}%</span>
+                  <span className="hidden sm:inline text-slate-500">|</span>
+                  <span className="text-indigo-300 whitespace-nowrap">
+                    {Math.round((score / questions.length) * 100)}%
+                  </span>
                 </div>
               )}
             </div>

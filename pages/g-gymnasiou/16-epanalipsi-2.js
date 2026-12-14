@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -92,6 +92,27 @@ const Radical = ({ children, className = '' }) => {
   );
 };
 
+function randomInt(maxExclusive) {
+  if (maxExclusive <= 0) return 0;
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    const arr = new Uint32Array(1);
+    window.crypto.getRandomValues(arr);
+    return arr[0] % maxExclusive;
+  }
+  return Math.floor(Math.random() * maxExclusive);
+}
+
+function generateNextSeeds(prevSeeds, count = 24) {
+  return Array.from({ length: count }, (_, idx) => {
+    const prev = prevSeeds?.[idx] ?? idx;
+    let next = randomInt(100000);
+    if (next % 10 === prev % 10) {
+      next = (next + 1 + randomInt(9)) % 100000;
+    }
+    return next;
+  });
+}
+
 function deterministicOrder(items, seed) {
   const arr = [...items];
   if (arr.length <= 1) return arr;
@@ -179,10 +200,10 @@ const I18N = {
     pageDesc: "Απαιτητικό επαναληπτικό τεστ 16 ασκήσεων και 8 προβλημάτων στα Κεφάλαια 07 έως 14 της Γ' Γυμνασίου: μονώνυμα, πολυώνυμα, πράξεις και αξιοσημείωτες ταυτότητες.",
     backNav: "Γ' Γυμνασίου",
     headerBadge: "ΕΠΑΝΑΛΗΨΗ 2 • ΚΕΦΑΛΑΙΑ 07–14 • Γ' ΓΥΜΝΑΣΙΟΥ",
-    headerTitle: "Επαναληπτικό Κριτήριο 2: Άλγεβρα",
-    headerDesc: "16 ασκήσεις και 8 προβλήματα εφαρμογής στα Κεφάλαια 07 έως 14. Απαντήστε και πατήστε «Έλεγχος».",
+    headerTitle: "Επαναληπτικό Κριτήριο 2: Άλγεβρα (Υψηλή Δυσκολία)",
+    headerDesc: "16 απαιτητικές ασκήσεις (2 ανά κεφάλαιο) και 8 προβλήματα εφαρμογής (1 ανά κεφάλαιο) στα Κεφάλαια 07 έως 14. Απαντήστε και πατήστε «Έλεγχος».",
     btnNewSet: "ΝΕΕΣ ΑΣΚΗΣΕΙΣ",
-    secExercisesTitle: "Μέρος Α': 16 Ασκήσεις (2 ανά Κεφάλαιο 07–14)",
+    secExercisesTitle: "Μέρος Α': 16 Απαιτητικές Ασκήσεις (2 ανά Κεφάλαιο 07–14)",
     secProblemsTitle: "Μέρος Β': 8 Προβλήματα Εφαρμογής (1 ανά Κεφάλαιο 07–14)",
     resultTitle: "Αποτέλεσμα:",
     feedbackHigh: "Εξαιρετική επίδοση! Κατακτήσατε σε βάθος τα μονώνυμα, τις πράξεις πολυωνύμων και τις ταυτότητες.",
@@ -198,7 +219,6 @@ const I18N = {
     footerAnswered: "ΑΠΑΝΤΗΘΗΚΑΝ",
     footerScore: "ΣΚΟΡ",
     btnCheck: "ΕΛΕΓΧΟΣ",
-    degreeSuffix: "ος βαθμός",
     breadcrumbHome: "Αρχική",
     breadcrumbGrade: "Γ' Γυμνασίου",
     breadcrumbReview: "Επαναληπτικό Κριτήριο 2 (Κεφ. 07–14)"
@@ -208,14 +228,14 @@ const I18N = {
     pageDesc: "Challenging review test of 16 exercises and 8 problems covering Chapters 07 to 14 of Grade 9: monomials, polynomials, operations, and algebraic identities.",
     backNav: "Grade 9",
     headerBadge: "REVIEW 2 • CHAPTERS 07–14 • GRADE 9",
-    headerTitle: "Review Test 2: Algebra",
-    headerDesc: "16 exercises and 8 applied problems across Chapters 07 to 14. Answer and click 'Check'.",
+    headerTitle: "Review Test 2: Algebra (Advanced Level)",
+    headerDesc: "16 challenging exercises (2 per chapter) and 8 applied problems (1 per chapter) across Chapters 07 to 14. Answer and click 'Check'.",
     btnNewSet: "NEW EXERCISES",
     secExercisesTitle: "Part A: 16 Challenging Exercises (2 per Chapter 07–14)",
     secProblemsTitle: "Part B: 8 Applied Problems (1 per Chapter 07–14)",
     resultTitle: "Result:",
     feedbackHigh: "Outstanding performance! You have mastered monomials, polynomial operations, and algebraic identities.",
-    feedbackMid: "Good effort! Study the detailed step-by-step operations below for any advanced items you missed.",
+    feedbackMid: "Good effort! Review the detailed step-by-step operations below for any advanced items you missed.",
     feedbackLow: "Needs a bit more practice. Review the solution steps and try a new set!",
     btnRetry: "TRY NEW SET",
     badgeCorrect: "✓ Correct",
@@ -227,21 +247,24 @@ const I18N = {
     footerAnswered: "ANSWERED",
     footerScore: "SCORE",
     btnCheck: "CHECK",
-    degreeSuffix: "th degree",
     breadcrumbHome: "Home",
     breadcrumbGrade: "Grade 9",
     breadcrumbReview: "Review Test 2 (Ch. 07–14)"
   }
 };
 
-// Δεξαμενές εκδοχών (6 εκδοχές ανά θέμα)
+// 10 εκδοχές για κάθε ένα από τα 24 θέματα (16 ασκήσεις + 8 προβλήματα)
 const POOL_CH07_EX1 = [
-  { k: 3, e1: 2, e2: 4, targetDeg: 9 },
-  { k: 4, e1: 3, e2: 2, targetDeg: 11 },
-  { k: 2, e1: 5, e2: 3, targetDeg: 12 },
-  { k: 5, e1: 2, e2: 6, targetDeg: 13 },
-  { k: 3, e1: 4, e2: 5, targetDeg: 14 },
-  { k: 4, e1: 2, e2: 3, targetDeg: 10 }
+  { k: 3, e1: 2, e2: 4, baseTarget: 9 },
+  { k: 4, e1: 3, e2: 2, baseTarget: 11 },
+  { k: 2, e1: 5, e2: 3, baseTarget: 12 },
+  { k: 5, e1: 2, e2: 6, baseTarget: 13 },
+  { k: 3, e1: 4, e2: 5, baseTarget: 14 },
+  { k: 4, e1: 2, e2: 3, baseTarget: 10 },
+  { k: 6, e1: 1, e2: 4, baseTarget: 10 },
+  { k: 7, e1: 2, e2: 2, baseTarget: 9 },
+  { k: 5, e1: 3, e2: 1, baseTarget: 8 },
+  { k: 8, e1: 1, e2: 3, baseTarget: 11 }
 ];
 
 const POOL_CH07_EX2 = [
@@ -250,7 +273,11 @@ const POOL_CH07_EX2 = [
   { c: -3, ex: 3, ey: 2, x: -3, y: -1 },
   { c: 4, ex: 3, ey: 3, x: -2, y: -1 },
   { c: -2, ex: 4, ey: 2, x: -2, y: -3 },
-  { c: -6, ex: 2, ey: 3, x: -1, y: -2 }
+  { c: -6, ex: 2, ey: 3, x: -1, y: -2 },
+  { c: 3, ex: 2, ey: 3, x: -3, y: -1 },
+  { c: -7, ex: 3, ey: 1, x: -2, y: -2 },
+  { c: 5, ex: 3, ey: 2, x: -1, y: -3 },
+  { c: -4, ex: 2, ey: 2, x: -3, y: -2 }
 ];
 
 const POOL_CH08_EX1 = [
@@ -259,7 +286,11 @@ const POOL_CH08_EX1 = [
   { a: 7, e1: 3, b: -4, e2: 1, c: 9, degAfter: 1 },
   { a: 6, e1: 4, b: 5, e2: 2, c: -3, degAfter: 2 },
   { a: 8, e1: 5, b: -2, e2: 3, c: 4, degAfter: 3 },
-  { a: 9, e1: 3, b: 7, e2: 1, c: -5, degAfter: 1 }
+  { a: 9, e1: 3, b: 7, e2: 1, c: -5, degAfter: 1 },
+  { a: 3, e1: 4, b: -5, e2: 2, c: 8, degAfter: 2 },
+  { a: 10, e1: 5, b: 4, e2: 3, c: -6, degAfter: 3 },
+  { a: 2, e1: 3, b: 6, e2: 1, c: 11, degAfter: 1 },
+  { a: 11, e1: 4, b: -3, e2: 2, c: -9, degAfter: 2 }
 ];
 
 const POOL_CH08_EX2 = [
@@ -268,7 +299,11 @@ const POOL_CH08_EX2 = [
   { a: -2, b: 3, c: 8, x: -3 },
   { a: 4, b: -3, c: -5, x: -2 },
   { a: -3, b: -4, c: 6, x: -2 },
-  { a: 2, b: 7, c: -9, x: -3 }
+  { a: 2, b: 7, c: -9, x: -3 },
+  { a: 5, b: -2, c: 3, x: -2 },
+  { a: -4, b: 5, c: -1, x: -2 },
+  { a: 3, b: -6, c: 10, x: -3 },
+  { a: -2, b: -5, c: 7, x: -3 }
 ];
 
 const POOL_CH09_EX1 = [
@@ -277,7 +312,11 @@ const POOL_CH09_EX1 = [
   { a1: 7, a2: -3, a3: -2, b1: -8, b2: 5, b3: 6, c1: 4, c2: -10, c3: 9 },
   { a1: -6, a2: 4, a3: 5, b1: 2, b2: -7, b3: 8, c1: 12, c2: -5, c3: -6 },
   { a1: 8, a2: -5, a3: 1, b1: -4, b2: -3, b3: 9, c1: -7, c2: 6, c3: 4 },
-  { a1: 3, a2: 6, a3: -7, b1: 5, b2: -9, b3: 2, c1: 9, c2: -3, c3: -8 }
+  { a1: 3, a2: 6, a3: -7, b1: 5, b2: -9, b3: 2, c1: 9, c2: -3, c3: -8 },
+  { a1: 6, a2: -2, a3: 3, b1: -7, b2: 9, b3: -4, c1: 5, c2: 2, c3: -11 },
+  { a1: -5, a2: 7, a3: 4, b1: 3, b2: -2, b3: -6, c1: -4, c2: 8, c3: 6 },
+  { a1: 9, a2: -6, a3: -1, b1: -2, b2: 4, b3: 5, c1: 10, c2: -7, c3: 2 },
+  { a1: -3, a2: 5, a3: 6, b1: 7, b2: -8, b3: -3, c1: -6, c2: 9, c3: 4 }
 ];
 
 const POOL_CH09_EX2 = [
@@ -286,7 +325,11 @@ const POOL_CH09_EX2 = [
   { m: 3, a: 6, b: -4, c: 9 },
   { m: 6, a: -3, b: 11, c: -4 },
   { m: 4, a: 5, b: -7, c: 8 },
-  { m: 7, a: -4, b: 12, c: -9 }
+  { m: 7, a: -4, b: 12, c: -9 },
+  { m: 3, a: -5, b: 9, c: 4 },
+  { m: 5, a: 4, b: -6, c: -3 },
+  { m: 2, a: 7, b: -5, c: 10 },
+  { m: 6, a: 2, b: -9, c: 7 }
 ];
 
 const POOL_CH10_EX1 = [
@@ -295,7 +338,11 @@ const POOL_CH10_EX1 = [
   { pA: -3, pB: 7, pC: 4, qA: 2, qB: -5, qC: 9 },
   { pA: 7, pB: -6, pC: -2, qA: 3, qB: 4, qC: -7 },
   { pA: 4, pB: 5, pC: 9, qA: -2, qB: -6, qC: 11 },
-  { pA: 8, pB: -3, pC: 1, qA: 5, qB: -8, qC: 6 }
+  { pA: 8, pB: -3, pC: 1, qA: 5, qB: -8, qC: 6 },
+  { pA: -5, pB: 6, pC: -3, qA: 4, qB: -2, qC: 7 },
+  { pA: 9, pB: -2, pC: 5, qA: 6, qB: 3, qC: -8 },
+  { pA: 3, pB: -8, pC: 6, qA: -4, qB: 5, qC: -2 },
+  { pA: -2, pB: 9, pC: -4, qA: 7, qB: -3, qC: 5 }
 ];
 
 const POOL_CH10_EX2 = [
@@ -304,7 +351,11 @@ const POOL_CH10_EX2 = [
   { a1: 7, b1: -2, c1: 8, a2: 3, b2: 5, c2: -2 },
   { a1: 6, b1: 4, c1: -3, a2: -2, b2: -3, c2: 5 },
   { a1: 3, b1: -7, c1: 6, a2: -1, b2: 2, c2: -4 },
-  { a1: 8, b1: 1, c1: -9, a2: 5, b2: -6, c2: -2 }
+  { a1: 8, b1: 1, c1: -9, a2: 5, b2: -6, c2: -2 },
+  { a1: 9, b1: -5, c1: 3, a2: 4, b2: 7, c2: -6 },
+  { a1: 2, b1: 8, c1: -4, a2: -3, b2: -5, c2: 9 },
+  { a1: 7, b1: -6, c1: 2, a2: 2, b2: 4, c2: -7 },
+  { a1: 5, b1: 3, c1: -8, a2: -1, b2: -9, c2: 6 }
 ];
 
 const POOL_CH11_EX1 = [
@@ -313,7 +364,11 @@ const POOL_CH11_EX1 = [
   { m: 5, a: 2, n: 2, b: -7 },
   { m: 2, a: -5, n: 4, b: 3 },
   { m: 3, a: 6, n: 3, b: -4 },
-  { m: 4, a: -5, n: 2, b: -3 }
+  { m: 4, a: -5, n: 2, b: -3 },
+  { m: 5, a: -3, n: 3, b: 4 },
+  { m: 2, a: 7, n: 5, b: -2 },
+  { m: 6, a: -2, n: 2, b: 3 },
+  { m: 3, a: -7, n: 4, b: 2 }
 ];
 
 const POOL_CH11_EX2 = [
@@ -322,7 +377,11 @@ const POOL_CH11_EX2 = [
   { a: 4, b: -5, c: 2, d: -3 },
   { a: 5, b: -4, c: 3, d: -2 },
   { a: 2, b: -7, c: 3, d: -4 },
-  { a: 3, b: -5, c: 4, d: -3 }
+  { a: 3, b: -5, c: 4, d: -3 },
+  { a: 6, b: -2, c: 3, d: -6 },
+  { a: 4, b: -6, c: 5, d: -1 },
+  { a: 5, b: -3, c: 2, d: -7 },
+  { a: 7, b: -4, c: 3, d: -5 }
 ];
 
 const POOL_CH12_EX1 = [
@@ -331,7 +390,11 @@ const POOL_CH12_EX1 = [
   { m: 5, b: 2 },
   { m: 2, b: 7 },
   { m: 4, b: 5 },
-  { m: 6, b: 5 }
+  { m: 6, b: 5 },
+  { m: 3, b: 8 },
+  { m: 5, b: 4 },
+  { m: 7, b: 2 },
+  { m: 4, b: 9 }
 ];
 
 const POOL_CH12_EX2 = [
@@ -340,7 +403,11 @@ const POOL_CH12_EX2 = [
   { a: 4, b: 3 },
   { a: 5, b: 2 },
   { a: 3, b: 5 },
-  { a: 4, b: 6 }
+  { a: 4, b: 6 },
+  { a: 6, b: 3 },
+  { a: 7, b: 2 },
+  { a: 5, b: 4 },
+  { a: 8, b: 3 }
 ];
 
 const POOL_CH13_EX1 = [
@@ -349,7 +416,11 @@ const POOL_CH13_EX1 = [
   { m: 3, b: 5 },
   { m: 6, b: 4 },
   { m: 2, b: 9 },
-  { m: 7, b: 3 }
+  { m: 7, b: 3 },
+  { m: 3, b: 7 },
+  { m: 5, b: 4 },
+  { m: 4, b: 6 },
+  { m: 8, b: 2 }
 ];
 
 const POOL_CH13_EX2 = [
@@ -358,7 +429,11 @@ const POOL_CH13_EX2 = [
   { a: 3, b: 4 },
   { a: 6, b: 2 },
   { a: 5, b: 3 },
-  { a: 4, b: 5 }
+  { a: 4, b: 5 },
+  { a: 7, b: 2 },
+  { a: 6, b: 4 },
+  { a: 8, b: 3 },
+  { a: 5, b: 6 }
 ];
 
 const POOL_CH14_EX1 = [
@@ -367,7 +442,11 @@ const POOL_CH14_EX1 = [
   { m: 7, b: 3 },
   { m: 4, b: 9 },
   { m: 8, b: 3 },
-  { m: 9, b: 4 }
+  { m: 9, b: 4 },
+  { m: 3, b: 8 },
+  { m: 5, b: 7 },
+  { m: 6, b: 7 },
+  { m: 10, b: 3 }
 ];
 
 const POOL_CH14_EX2 = [
@@ -376,17 +455,25 @@ const POOL_CH14_EX2 = [
   { a: 5, b: 2 },
   { a: 2, b: 5 },
   { a: 6, b: 4 },
-  { a: 5, b: 6 }
+  { a: 5, b: 6 },
+  { a: 7, b: 3 },
+  { a: 4, b: 7 },
+  { a: 8, b: 5 },
+  { a: 6, b: 8 }
 ];
 
-// 8 Προβλήματα (1 ανά κεφάλαιο 07–14)
+// 10 εκδοχές για κάθε ένα από τα 8 Προβλήματα (Κεφ. 07–14)
 const POOL_PROB_CH07 = [
   { c1: -2, ex1: 2, ey1: 1, c2: 3, ex2: 1, ey2: 2, x: -2, y: 2 },
   { c1: -3, ex1: 1, ey1: 2, c2: 2, ex2: 2, ey2: 1, x: 2, y: -2 },
   { c1: 4, ex1: 2, ey1: 1, c2: -2, ex2: 1, ey2: 2, x: -1, y: 3 },
   { c1: -2, ex1: 3, ey1: 1, c2: -3, ex2: 1, ey2: 2, x: -2, y: -1 },
   { c1: 3, ex1: 2, ey1: 2, c2: -2, ex2: 1, ey2: 1, x: -2, y: 2 },
-  { c1: -4, ex1: 1, ey1: 2, c2: -3, ex2: 2, ey2: 1, x: 2, y: -1 }
+  { c1: -4, ex1: 1, ey1: 2, c2: -3, ex2: 2, ey2: 1, x: 2, y: -1 },
+  { c1: 5, ex1: 2, ey1: 1, c2: -2, ex2: 1, ey2: 2, x: -2, y: 1 },
+  { c1: -2, ex1: 2, ey1: 2, c2: 4, ex2: 1, ey2: 1, x: 2, y: -2 },
+  { c1: 3, ex1: 1, ey1: 3, c2: -5, ex2: 2, ey2: 1, x: -1, y: 2 },
+  { c1: -6, ex1: 2, ey1: 1, c2: 2, ex2: 1, ey2: 2, x: -2, y: 2 }
 ];
 
 const POOL_PROB_CH08 = [
@@ -395,7 +482,11 @@ const POOL_PROB_CH08 = [
   { a: 2, b: -7, c: 9, x: -3 },
   { a: 5, b: -3, c: -8, x: -2 },
   { a: 3, b: -8, c: 5, x: -3 },
-  { a: 4, b: -5, c: 6, x: -2 }
+  { a: 4, b: -5, c: 6, x: -2 },
+  { a: 2, b: -4, c: 11, x: -3 },
+  { a: 6, b: -7, c: -2, x: -2 },
+  { a: 3, b: -2, c: 8, x: -3 },
+  { a: 5, b: -9, c: 4, x: -2 }
 ];
 
 const POOL_PROB_CH09 = [
@@ -404,7 +495,11 @@ const POOL_PROB_CH09 = [
   { s1a: 4, s1b: 1, s2a: 3, s2b: -2, s3a: 5, s3b: 4, x: 2 },
   { s1a: 2, s1b: 5, s2a: 6, s2b: -3, s3a: 3, s3b: 1, x: 4 },
   { s1a: 3, s1b: -4, s2a: 5, s2b: 6, s3a: 4, s3b: -1, x: 3 },
-  { s1a: 6, s1b: 2, s2a: 2, s2b: -5, s3a: 3, s3b: 6, x: 2 }
+  { s1a: 6, s1b: 2, s2a: 2, s2b: -5, s3a: 3, s3b: 6, x: 2 },
+  { s1a: 4, s1b: 3, s2a: 5, s2b: -2, s3a: 2, s3b: 4, x: 5 },
+  { s1a: 7, s1b: -2, s2a: 3, s2b: 1, s3a: 4, s3b: 5, x: 3 },
+  { s1a: 2, s1b: 6, s2a: 4, s2b: -4, s3a: 6, s3b: 3, x: 4 },
+  { s1a: 5, s1b: 1, s2a: 2, s2b: 3, s3a: 4, s3b: -2, x: 5 }
 ];
 
 const POOL_PROB_CH10 = [
@@ -413,7 +508,11 @@ const POOL_PROB_CH10 = [
   { pA: 11, pB: 10, s1a: 3, s1b: 4, s2a: 5, s2b: 2, x: 5 },
   { pA: 15, pB: 20, s1a: 6, s1b: 9, s2a: 4, s2b: 7, x: 2 },
   { pA: 13, pB: 12, s1a: 4, s1b: 5, s2a: 6, s2b: 3, x: 4 },
-  { pA: 16, pB: 22, s1a: 7, s1b: 10, s2a: 5, s2b: 9, x: 3 }
+  { pA: 16, pB: 22, s1a: 7, s1b: 10, s2a: 5, s2b: 9, x: 3 },
+  { pA: 18, pB: 16, s1a: 6, s1b: 5, s2a: 7, s2b: 4, x: 3 },
+  { pA: 14, pB: 21, s1a: 4, s1b: 8, s2a: 5, s2b: 6, x: 4 },
+  { pA: 17, pB: 19, s1a: 8, s1b: 7, s2a: 4, s2b: 5, x: 2 },
+  { pA: 15, pB: 14, s1a: 5, s1b: 3, s2a: 6, s2b: 5, x: 5 }
 ];
 
 const POOL_PROB_CH11 = [
@@ -422,7 +521,11 @@ const POOL_PROB_CH11 = [
   { m: 2, a: 5, n: 3, b: -2, x: 4 },
   { m: 5, a: -2, n: 2, b: 3, x: 3 },
   { m: 3, a: 4, n: 4, b: -3, x: 2 },
-  { m: 4, a: 1, n: 2, b: 3, x: 3 }
+  { m: 4, a: 1, n: 2, b: 3, x: 3 },
+  { m: 2, a: 3, n: 4, b: -1, x: 5 },
+  { m: 3, a: -2, n: 5, b: 1, x: 3 },
+  { m: 6, a: -1, n: 2, b: 4, x: 2 },
+  { m: 4, a: 2, n: 3, b: -2, x: 4 }
 ];
 
 const POOL_PROB_CH12 = [
@@ -431,7 +534,11 @@ const POOL_PROB_CH12 = [
   { k: 6, x: 4 },
   { k: 3, x: 7 },
   { k: 7, x: 5 },
-  { k: 8, x: 4 }
+  { k: 8, x: 4 },
+  { k: 2, x: 9 },
+  { k: 9, x: 3 },
+  { k: 5, x: 8 },
+  { k: 6, x: 7 }
 ];
 
 const POOL_PROB_CH13 = [
@@ -440,7 +547,11 @@ const POOL_PROB_CH13 = [
   { k: 5, x: 10 },
   { k: 2, x: 7 },
   { k: 6, x: 11 },
-  { k: 4, x: 12 }
+  { k: 4, x: 12 },
+  { k: 3, x: 10 },
+  { k: 5, x: 12 },
+  { k: 2, x: 9 },
+  { k: 7, x: 13 }
 ];
 
 const POOL_PROB_CH14 = [
@@ -449,16 +560,22 @@ const POOL_PROB_CH14 = [
   { k: 6, x: 9 },
   { k: 3, x: 6 },
   { k: 7, x: 10 },
-  { k: 8, x: 11 }
+  { k: 8, x: 11 },
+  { k: 4, x: 9 },
+  { k: 5, x: 11 },
+  { k: 6, x: 12 },
+  { k: 3, x: 8 }
 ];
 
 function buildAllItemsFromSeeds(seeds, isEn, t) {
   const items = [];
 
-  // === ΚΕΦΑΛΑΙΟ 07: ΜΟΝΩΝΥΜΑ ===
-  // 1. Ασκηση 07.1 (Παραμετρικός βαθμός μονωνύμου)
-  const v7_1 = POOL_CH07_EX1[seeds[0] % POOL_CH07_EX1.length];
-  const ans7_1 = v7_1.targetDeg - (v7_1.e1 + v7_1.e2);
+  // 1. Άσκηση Κεφ. 07 (10 εκδοχές × πολλαπλασιαστής)
+  const s0 = seeds[0] ?? 0;
+  const v7_1 = POOL_CH07_EX1[s0 % POOL_CH07_EX1.length];
+  const extraDeg7_1 = Math.floor(s0 / 10) % 4; // 0..3
+  const targetDeg7_1 = v7_1.baseTarget + extraDeg7_1;
+  const ans7_1 = targetDeg7_1 - (v7_1.e1 + v7_1.e2);
   items.push({
     id: 1,
     category: 'exercise',
@@ -477,8 +594,8 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         </span>
         <span>
           {isEn
-            ? `has total degree equal to ${v7_1.targetDeg}.`
-            : `να έχει συνολικό βαθμό ίσο με ${v7_1.targetDeg}.`}
+            ? `has total degree equal to ${targetDeg7_1}.`
+            : `να έχει συνολικό βαθμό ίσο με ${targetDeg7_1}.`}
         </span>
       </span>
     ),
@@ -487,23 +604,26 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
     tableData: [
       {
         label: isEn ? 'Sum of exponents' : 'Άθροισμα εκθετών',
-        details: <span className="whitespace-nowrap">{`${v7_1.e1} ＋ ${v7_1.e2} ＋ k ＝ ${v7_1.targetDeg}`}</span>
+        details: <span className="whitespace-nowrap">{`${v7_1.e1} ＋ ${v7_1.e2} ＋ k ＝ ${targetDeg7_1}`}</span>
       },
       {
         label: isEn ? 'Solve for k' : 'Υπολογισμός του k',
-        details: <span className="whitespace-nowrap">{`k ＝ ${v7_1.targetDeg} － ${v7_1.e1 + v7_1.e2} ＝ ${ans7_1}`}</span>
+        details: <span className="whitespace-nowrap">{`k ＝ ${targetDeg7_1} － ${v7_1.e1 + v7_1.e2} ＝ ${ans7_1}`}</span>
       }
     ],
     explanation: isEn
-      ? `Total degree equals the sum of exponents: ${v7_1.e1} ＋ ${v7_1.e2} ＋ k ＝ ${v7_1.targetDeg} ⇒ k ＝ ${ans7_1}.`
-      : `Ο συνολικός βαθμός ισούται με το άθροισμα των εκθετών: ${v7_1.e1} ＋ ${v7_1.e2} ＋ k ＝ ${v7_1.targetDeg} ⇒ k ＝ ${ans7_1}.`
+      ? `Total degree equals the sum of exponents: ${v7_1.e1} ＋ ${v7_1.e2} ＋ k ＝ ${targetDeg7_1} ⇒ k ＝ ${ans7_1}.`
+      : `Ο συνολικός βαθμός ισούται με το άθροισμα των εκθετών: ${v7_1.e1} ＋ ${v7_1.e2} ＋ k ＝ ${targetDeg7_1} ⇒ k ＝ ${ans7_1}.`
   });
 
-  // 2. Άσκηση 07.2 (Αριθμητική τιμή μονωνύμου με δύο αρνητικές βάσεις)
-  const v7_2 = POOL_CH07_EX2[seeds[1] % POOL_CH07_EX2.length];
+  // 2. Άσκηση Κεφ. 07 (10 εκδοχές × κλιμάκωση συντελεστή)
+  const s1 = seeds[1] ?? 1;
+  const v7_2 = POOL_CH07_EX2[s1 % POOL_CH07_EX2.length];
+  const scale7_2 = 1 + (Math.floor(s1 / 10) % 3); // 1..3
+  const c7_2 = v7_2.c * scale7_2;
   const px7_2 = Math.pow(v7_2.x, v7_2.ex);
   const py7_2 = Math.pow(v7_2.y, v7_2.ey);
-  const ans7_2 = v7_2.c * px7_2 * py7_2;
+  const ans7_2 = c7_2 * px7_2 * py7_2;
   items.push({
     id: 2,
     category: 'exercise',
@@ -513,7 +633,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Calculate the numerical value of' : 'Υπολογίστε την αριθμητική τιμή του μονωνύμου'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>{formatSigned(v7_2.c)} ·</span>
+          <span>{formatSigned(c7_2)} ·</span>
           <Pow base="x" exp={v7_2.ex} />
           <span>·</span>
           <Pow base="y" exp={v7_2.ey} />
@@ -547,19 +667,21 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Final product' : 'Τελικό γινόμενο',
         details: (
           <span className="whitespace-nowrap">
-            {`${formatSigned(v7_2.c)} · (${formatSigned(px7_2)}) · (${formatSigned(py7_2)}) ＝ ${formatSigned(ans7_2)}`}
+            {`${formatSigned(c7_2)} · (${formatSigned(px7_2)}) · (${formatSigned(py7_2)}) ＝ ${formatSigned(ans7_2)}`}
           </span>
         )
       }
     ],
     explanation: isEn
-      ? `Evaluating powers first gives ${formatSigned(v7_2.c)} · (${formatSigned(px7_2)}) · (${formatSigned(py7_2)}) ＝ ${formatSigned(ans7_2)}.`
-      : `Υπολογίζοντας πρώτα τις δυνάμεις προκύπτει ${formatSigned(v7_2.c)} · (${formatSigned(px7_2)}) · (${formatSigned(py7_2)}) ＝ ${formatSigned(ans7_2)}.`
+      ? `Evaluating powers first gives ${formatSigned(c7_2)} · (${formatSigned(px7_2)}) · (${formatSigned(py7_2)}) ＝ ${formatSigned(ans7_2)}.`
+      : `Υπολογίζοντας πρώτα τις δυνάμεις προκύπτει ${formatSigned(c7_2)} · (${formatSigned(px7_2)}) · (${formatSigned(py7_2)}) ＝ ${formatSigned(ans7_2)}.`
   });
 
-  // === ΚΕΦΑΛΑΙΟ 08: ΠΟΛΥΩΝΥΜΑ ===
-  // 3. Άσκηση 08.1 (Παραμετρική εξουδετέρωση μεγιστοβάθμιου όρου)
-  const v8_1 = POOL_CH08_EX1[seeds[2] % POOL_CH08_EX1.length];
+  // 3. Άσκηση Κεφ. 08 (10 εκδοχές × μετατόπιση παραμέτρου)
+  const s2 = seeds[2] ?? 2;
+  const v8_1 = POOL_CH08_EX1[s2 % POOL_CH08_EX1.length];
+  const shift8_1 = Math.floor(s2 / 10) % 5; // 0..4
+  const a8_1 = v8_1.a + shift8_1;
   items.push({
     id: 3,
     category: 'exercise',
@@ -570,7 +692,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         <span>{isEn ? 'Find the value of parameter λ so that the polynomial' : 'Βρείτε την τιμή της παραμέτρου λ ώστε το πολυώνυμο'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>P(x) ＝ (λ － {v8_1.a}) ·</span>
+            <span>P(x) ＝ (λ － {a8_1}) ·</span>
             <Pow base="x" exp={v8_1.e1} />
           </span>
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
@@ -587,22 +709,24 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       </span>
     ),
     type: 'input',
-    correct: v8_1.a,
+    correct: a8_1,
     tableData: [
       {
         label: isEn ? 'Condition for degree' : 'Συνθήκη μηδενισμού',
-        details: <span className="whitespace-nowrap">{`λ － ${v8_1.a} ＝ 0 ⇒ λ ＝ ${v8_1.a}`}</span>
+        details: <span className="whitespace-nowrap">{`λ － ${a8_1} ＝ 0 ⇒ λ ＝ ${a8_1}`}</span>
       }
     ],
     explanation: isEn
-      ? `For the degree to drop to ${v8_1.degAfter}, the coefficient of x^${v8_1.e1} must vanish: λ － ${v8_1.a} ＝ 0 ⇒ λ ＝ ${v8_1.a}.`
-      : `Για να είναι το πολυώνυμο ${v8_1.degAfter}ου βαθμού, πρέπει να μηδενιστεί ο συντελεστής του x^${v8_1.e1}: λ － ${v8_1.a} ＝ 0 ⇒ λ ＝ ${v8_1.a}.`
+      ? `For the degree to drop to ${v8_1.degAfter}, the coefficient of x^${v8_1.e1} must vanish: λ － ${a8_1} ＝ 0 ⇒ λ ＝ ${a8_1}.`
+      : `Για να είναι το πολυώνυμο ${v8_1.degAfter}ου βαθμού, πρέπει να μηδενιστεί ο συντελεστής του x^${v8_1.e1}: λ － ${a8_1} ＝ 0 ⇒ λ ＝ ${a8_1}.`
   });
 
-  // 4. Άσκηση 08.2 (Αριθμητική τιμή τριωνύμου σε αρνητικό x)
-  const v8_2 = POOL_CH08_EX2[seeds[3] % POOL_CH08_EX2.length];
+  // 4. Άσκηση Κεφ. 08 (10 εκδοχές × μετατόπιση σταθερού όρου)
+  const s3 = seeds[3] ?? 3;
+  const v8_2 = POOL_CH08_EX2[s3 % POOL_CH08_EX2.length];
+  const c8_2 = v8_2.c + ((Math.floor(s3 / 10) % 7) - 3);
   const xSq8_2 = v8_2.x * v8_2.x;
-  const ans8_2 = v8_2.a * xSq8_2 + v8_2.b * v8_2.x + v8_2.c;
+  const ans8_2 = v8_2.a * xSq8_2 + v8_2.b * v8_2.x + c8_2;
   items.push({
     id: 4,
     category: 'exercise',
@@ -615,7 +739,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         <span>{isEn ? ') for' : ') για το πολυώνυμο'}</span>
         <span className="font-mono font-bold">
           <span>P(x) ＝ </span>
-          <QuadraticExpr a={v8_2.a} b={v8_2.b} c={v8_2.c} />
+          <QuadraticExpr a={v8_2.a} b={v8_2.b} c={c8_2} />
         </span>
         <span>.</span>
       </span>
@@ -632,7 +756,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
               <Pow base={`(${formatSigned(v8_2.x)})`} exp="2" />
             </span>
             <span className="whitespace-nowrap">{`${formatMidSigned(v8_2.b)} · (${formatSigned(v8_2.x)})`}</span>
-            <span className="whitespace-nowrap">{formatMidSigned(v8_2.c)}</span>
+            <span className="whitespace-nowrap">{formatMidSigned(c8_2)}</span>
           </span>
         )
       },
@@ -640,7 +764,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Result' : 'Αποτέλεσμα',
         details: (
           <span className="whitespace-nowrap">
-            {`${formatSigned(v8_2.a * xSq8_2)} ${formatMidSigned(v8_2.b * v8_2.x)} ${formatMidSigned(v8_2.c)} ＝ ${formatSigned(ans8_2)}`}
+            {`${formatSigned(v8_2.a * xSq8_2)} ${formatMidSigned(v8_2.b * v8_2.x)} ${formatMidSigned(c8_2)} ＝ ${formatSigned(ans8_2)}`}
           </span>
         )
       }
@@ -650,10 +774,14 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       : `Αντικαθιστώντας x ＝ ${formatSigned(v8_2.x)} προκύπτει P(${formatSigned(v8_2.x)}) ＝ ${formatSigned(ans8_2)}.`
   });
 
-  // === ΚΕΦΑΛΑΙΟ 09: ΠΡΟΣΘΕΣΗ ΠΟΛΥΩΝΥΜΩΝ ===
-  // 5. Άσκηση 09.1 (Άθροισμα 3 τριωνύμων)
-  const v9_1 = POOL_CH09_EX1[seeds[4] % POOL_CH09_EX1.length];
-  const sA9_1 = v9_1.a1 + v9_1.a2 + v9_1.a3;
+  // 5. Άσκηση Κεφ. 09 (10 εκδοχές × κλιμάκωση)
+  const s4 = seeds[4] ?? 4;
+  const v9_1 = POOL_CH09_EX1[s4 % POOL_CH09_EX1.length];
+  const sc9_1 = 1 + (Math.floor(s4 / 10) % 3);
+  const a1_9 = v9_1.a1 * sc9_1;
+  const a2_9 = v9_1.a2 * sc9_1;
+  const a3_9 = v9_1.a3 * sc9_1;
+  const sA9_1 = a1_9 + a2_9 + a3_9;
   const sB9_1 = v9_1.b1 + v9_1.b2 + v9_1.b3;
   const sC9_1 = v9_1.c1 + v9_1.c2 + v9_1.c3;
   const q9_1Correct = `${sA9_1}|${sB9_1}|${sC9_1}`;
@@ -672,15 +800,15 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Find A(x) ＋ B(x) ＋ C(x) where' : 'Βρείτε το άθροισμα A(x) ＋ B(x) ＋ C(x), αν'}</span>
         <span className="font-mono font-bold">
-          A(x) ＝ <QuadraticExpr a={v9_1.a1} b={v9_1.b1} c={v9_1.c1} />,{' '}
-          B(x) ＝ <QuadraticExpr a={v9_1.a2} b={v9_1.b2} c={v9_1.c2} />,{' '}
-          C(x) ＝ <QuadraticExpr a={v9_1.a3} b={v9_1.b3} c={v9_1.c3} />.
+          A(x) ＝ <QuadraticExpr a={a1_9} b={v9_1.b1} c={v9_1.c1} />,{' '}
+          B(x) ＝ <QuadraticExpr a={a2_9} b={v9_1.b2} c={v9_1.c2} />,{' '}
+          C(x) ＝ <QuadraticExpr a={a3_9} b={v9_1.b3} c={v9_1.c3} />.
         </span>
       </span>
     ),
     type: 'mcq',
     correct: q9_1Correct,
-    options: buildFourUniqueOptions(q9_1Correct, q9_1Distractors, seeds[4]),
+    options: buildFourUniqueOptions(q9_1Correct, q9_1Distractors, s4),
     renderOption: (opt) => {
       const [aa, bb, cc] = opt.split('|').map(Number);
       return <QuadraticExpr a={aa} b={bb} c={cc} />;
@@ -688,7 +816,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
     tableData: [
       {
         label: isEn ? 'x² coefficients' : 'Συντελεστές x²',
-        details: <span className="whitespace-nowrap">{`${formatSigned(v9_1.a1)} ${formatMidSigned(v9_1.a2)} ${formatMidSigned(v9_1.a3)} ＝ ${formatSigned(sA9_1)}`}</span>
+        details: <span className="whitespace-nowrap">{`${formatSigned(a1_9)} ${formatMidSigned(a2_9)} ${formatMidSigned(a3_9)} ＝ ${formatSigned(sA9_1)}`}</span>
       },
       {
         label: isEn ? 'x coefficients' : 'Συντελεστές x',
@@ -710,9 +838,11 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // 6. Άσκηση 09.2 (Γραμμικός συνδυασμός m·P(x) + Q(x))
-  const v9_2 = POOL_CH09_EX2[seeds[5] % POOL_CH09_EX2.length];
-  const ans9_2 = v9_2.m * v9_2.a + v9_2.b;
+  // 6. Άσκηση Κεφ. 09 (10 εκδοχές × πολλαπλασιαστής m)
+  const s5 = seeds[5] ?? 5;
+  const v9_2 = POOL_CH09_EX2[s5 % POOL_CH09_EX2.length];
+  const m9_2 = v9_2.m + (Math.floor(s5 / 10) % 4); // +0..3
+  const ans9_2 = m9_2 * v9_2.a + v9_2.b;
   items.push({
     id: 6,
     category: 'exercise',
@@ -722,20 +852,20 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Given' : 'Δίνονται'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>P(x) ＝ {v9_2.a} ·</span>
+          <span>{`P(x) ＝ ${formatSigned(v9_2.a)} ·`}</span>
           <Pow base="x" exp="2" />
           <span>－ 2 · x</span>
         </span>
         <span>{isEn ? 'and' : 'και'}</span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-bold">
-          <span>Q(x) ＝ {formatSigned(v9_2.b)} ·</span>
+          <span>{`Q(x) ＝ ${formatSigned(v9_2.b)} ·`}</span>
           <Pow base="x" exp="2" />
           <span>{formatMidSigned(v9_2.c)}</span>
         </span>
         <span>
           {isEn
-            ? `. Find the coefficient of x^2 in ${v9_2.m} · P(x) ＋ Q(x).`
-            : `. Βρείτε τον συντελεστή του x² στο άθροισμα ${v9_2.m} · P(x) ＋ Q(x).`}
+            ? `. Find the coefficient of x^2 in ${m9_2} · P(x) ＋ Q(x).`
+            : `. Βρείτε τον συντελεστή του x² στο άθροισμα ${m9_2} · P(x) ＋ Q(x).`}
         </span>
       </span>
     ),
@@ -744,29 +874,31 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
     tableData: [
       {
         label: isEn ? 'Multiply P(x) by m' : 'Πολλαπλασιασμός P(x)',
-        details: <span className="whitespace-nowrap">{`${v9_2.m} · (${v9_2.a}) ＝ ${v9_2.m * v9_2.a}`}</span>
+        details: <span className="whitespace-nowrap">{`${m9_2} · (${formatSigned(v9_2.a)}) ＝ ${formatSigned(m9_2 * v9_2.a)}`}</span>
       },
       {
         label: isEn ? 'Add Q(x) coefficient' : 'Πρόσθεση συντελεστή Q(x)',
-        details: <span className="whitespace-nowrap">{`${v9_2.m * v9_2.a} ${formatMidSigned(v9_2.b)} ＝ ${formatSigned(ans9_2)}`}</span>
+        details: <span className="whitespace-nowrap">{`${formatSigned(m9_2 * v9_2.a)} ${formatMidSigned(v9_2.b)} ＝ ${formatSigned(ans9_2)}`}</span>
       }
     ],
     explanation: isEn
-      ? `The x^2 coefficient is ${v9_2.m} · (${v9_2.a}) ${formatMidSigned(v9_2.b)} ＝ ${formatSigned(ans9_2)}.`
-      : `Ο συντελεστής του x² είναι ${v9_2.m} · (${v9_2.a}) ${formatMidSigned(v9_2.b)} ＝ ${formatSigned(ans9_2)}.`
+      ? `The x^2 coefficient is ${m9_2} · (${formatSigned(v9_2.a)}) ${formatMidSigned(v9_2.b)} ＝ ${formatSigned(ans9_2)}.`
+      : `Ο συντελεστής του x² είναι ${m9_2} · (${formatSigned(v9_2.a)}) ${formatMidSigned(v9_2.b)} ＝ ${formatSigned(ans9_2)}.`
   });
 
-  // === ΚΕΦΑΛΑΙΟ 10: ΑΦΑΙΡΕΣΗ ΠΟΛΥΩΝΥΜΩΝ ===
-  // 7. Άσκηση 10.1 (Αφαίρεση P(x) - Q(x) με αρνητικούς συντελεστές)
-  const v10_1 = POOL_CH10_EX1[seeds[6] % POOL_CH10_EX1.length];
-  const dA10_1 = v10_1.pA - v10_1.qA;
+  // 7. Άσκηση Κεφ. 10 (10 εκδοχές × μετατόπιση όρων)
+  const s6 = seeds[6] ?? 6;
+  const v10_1 = POOL_CH10_EX1[s6 % POOL_CH10_EX1.length];
+  const shift10_1 = (Math.floor(s6 / 10) % 5) - 2; // -2..2
+  const pA10_1 = v10_1.pA + shift10_1;
+  const dA10_1 = pA10_1 - v10_1.qA;
   const dB10_1 = v10_1.pB - v10_1.qB;
   const dC10_1 = v10_1.pC - v10_1.qC;
   const q10_1Correct = `${dA10_1}|${dB10_1}|${dC10_1}`;
   const q10_1Distractors = [
     `${dA10_1}|${v10_1.pB + v10_1.qB}|${dC10_1}`,
     `${dA10_1}|${dB10_1}|${v10_1.pC + v10_1.qC}`,
-    `${v10_1.pA + v10_1.qA}|${dB10_1}|${dC10_1}`,
+    `${pA10_1 + v10_1.qA}|${dB10_1}|${dC10_1}`,
     `${dA10_1}|${-dB10_1}|${-dC10_1}`
   ];
   items.push({
@@ -778,7 +910,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Calculate P(x) － Q(x) for' : 'Υπολογίστε τη διαφορά P(x) － Q(x) για'}</span>
         <span className="font-mono font-bold">
-          P(x) ＝ <QuadraticExpr a={v10_1.pA} b={v10_1.pB} c={v10_1.pC} />{' '}
+          P(x) ＝ <QuadraticExpr a={pA10_1} b={v10_1.pB} c={v10_1.pC} />{' '}
           {isEn ? 'and' : 'και'}{' '}
           Q(x) ＝ <QuadraticExpr a={v10_1.qA} b={v10_1.qB} c={v10_1.qC} />.
         </span>
@@ -786,7 +918,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
     ),
     type: 'mcq',
     correct: q10_1Correct,
-    options: buildFourUniqueOptions(q10_1Correct, q10_1Distractors, seeds[6]),
+    options: buildFourUniqueOptions(q10_1Correct, q10_1Distractors, s6),
     renderOption: (opt) => {
       const [aa, bb, cc] = opt.split('|').map(Number);
       return <QuadraticExpr a={aa} b={bb} c={cc} />;
@@ -812,9 +944,12 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // 8. Άσκηση 10.2 (Εύρεση άγνωστου πολυωνύμου A(x) από A(x) + P(x) = Q(x))
-  const v10_2 = POOL_CH10_EX2[seeds[7] % POOL_CH10_EX2.length];
-  const ans10_2 = v10_2.b2 - v10_2.b1;
+  // 8. Άσκηση Κεφ. 10 (10 εκδοχές × μετατόπιση)
+  const s7 = seeds[7] ?? 7;
+  const v10_2 = POOL_CH10_EX2[s7 % POOL_CH10_EX2.length];
+  const shift10_2 = (Math.floor(s7 / 10) % 5) - 2;
+  const b2_10 = v10_2.b2 + shift10_2;
+  const ans10_2 = b2_10 - v10_2.b1;
   items.push({
     id: 8,
     category: 'exercise',
@@ -825,7 +960,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         <span>{isEn ? 'If' : 'Αν ισχύει'}</span>
         <span className="font-mono font-bold">
           A(x) ＋ (<QuadraticExpr a={v10_2.a1} b={v10_2.b1} c={v10_2.c1} />) ＝{' '}
-          <QuadraticExpr a={v10_2.a2} b={v10_2.b2} c={v10_2.c2} />,
+          <QuadraticExpr a={v10_2.a2} b={b2_10} c={v10_2.c2} />,
         </span>
         <span>
           {isEn
@@ -839,25 +974,27 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
     tableData: [
       {
         label: isEn ? 'Subtract known polynomial' : 'Αφαίρεση γνωστού πολυωνύμου',
-        details: <span className="whitespace-nowrap">{`${formatSigned(v10_2.b2)} － (${formatSigned(v10_2.b1)}) ＝ ${formatSigned(ans10_2)}`}</span>
+        details: <span className="whitespace-nowrap">{`${formatSigned(b2_10)} － (${formatSigned(v10_2.b1)}) ＝ ${formatSigned(ans10_2)}`}</span>
       }
     ],
     explanation: isEn
-      ? `A(x) is the difference of the right side minus the left polynomial, so the x coefficient is ${formatSigned(v10_2.b2)} － (${formatSigned(v10_2.b1)}) ＝ ${formatSigned(ans10_2)}.`
-      : `Το A(x) είναι η διαφορά των δύο πολυωνύμων, άρα ο συντελεστής του x είναι ${formatSigned(v10_2.b2)} － (${formatSigned(v10_2.b1)}) ＝ ${formatSigned(ans10_2)}.`
+      ? `A(x) is the difference of the right side minus the left polynomial, so the x coefficient is ${formatSigned(b2_10)} － (${formatSigned(v10_2.b1)}) ＝ ${formatSigned(ans10_2)}.`
+      : `Το A(x) είναι η διαφορά των δύο πολυωνύμων, άρα ο συντελεστής του x είναι ${formatSigned(b2_10)} － (${formatSigned(v10_2.b1)}) ＝ ${formatSigned(ans10_2)}.`
   });
 
-  // === ΚΕΦΑΛΑΙΟ 11: ΠΟΛΛΑΠΛΑΣΙΑΣΜΟΣ ΠΟΛΥΩΝΥΜΩΝ ===
-  // 9. Άσκηση 11.1 (Πολλαπλασιασμός (m·x + a)(n·x + b) με ετερόσημους όρους)
-  const v11_1 = POOL_CH11_EX1[seeds[8] % POOL_CH11_EX1.length];
-  const pA11_1 = v11_1.m * v11_1.n;
-  const pB11_1 = v11_1.m * v11_1.b + v11_1.a * v11_1.n;
+  // 9. Άσκηση Κεφ. 11 (10 εκδοχές × κλιμάκωση)
+  const s8 = seeds[8] ?? 8;
+  const v11_1 = POOL_CH11_EX1[s8 % POOL_CH11_EX1.length];
+  const sc11_1 = 1 + (Math.floor(s8 / 10) % 2); // 1..2
+  const m11_1 = v11_1.m * sc11_1;
+  const pA11_1 = m11_1 * v11_1.n;
+  const pB11_1 = m11_1 * v11_1.b + v11_1.a * v11_1.n;
   const pC11_1 = v11_1.a * v11_1.b;
   const q11_1Correct = `${pA11_1}|${pB11_1}|${pC11_1}`;
   const q11_1Distractors = [
     `${pA11_1}|${-pB11_1}|${pC11_1}`,
     `${pA11_1}|${pB11_1}|${-pC11_1}`,
-    `${v11_1.m + v11_1.n}|${pB11_1}|${pC11_1}`,
+    `${m11_1 + v11_1.n}|${pB11_1}|${pC11_1}`,
     `${pA11_1}|${pB11_1 + 3}|${pC11_1}`
   ];
   items.push({
@@ -869,7 +1006,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Expand and simplify:' : 'Αναπτύξτε και απλοποιήστε:'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <span className="whitespace-nowrap">{`(${v11_1.m} · x ${formatMidSigned(v11_1.a)})`}</span>
+          <span className="whitespace-nowrap">{`(${m11_1} · x ${formatMidSigned(v11_1.a)})`}</span>
           <span>·</span>
           <span className="whitespace-nowrap">{`(${v11_1.n} · x ${formatMidSigned(v11_1.b)})`}</span>
         </span>
@@ -877,7 +1014,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
     ),
     type: 'mcq',
     correct: q11_1Correct,
-    options: buildFourUniqueOptions(q11_1Correct, q11_1Distractors, seeds[8]),
+    options: buildFourUniqueOptions(q11_1Correct, q11_1Distractors, s8),
     renderOption: (opt) => {
       const [aa, bb, cc] = opt.split('|').map(Number);
       return <QuadraticExpr a={aa} b={bb} c={cc} />;
@@ -891,7 +1028,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
               <span>{`${pA11_1} ·`}</span>
               <Pow base="x" exp="2" />
             </span>
-            <span className="whitespace-nowrap">{formatMidSigned(v11_1.m * v11_1.b, ' · x')}</span>
+            <span className="whitespace-nowrap">{formatMidSigned(m11_1 * v11_1.b, ' · x')}</span>
             <span className="whitespace-nowrap">{formatMidSigned(v11_1.a * v11_1.n, ' · x')}</span>
             <span className="whitespace-nowrap">{formatMidSigned(pC11_1)}</span>
           </span>
@@ -913,9 +1050,12 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // 10. Άσκηση 11.2 (Διαφορά δύο γινομένων διωνύμων: (x + a)(x + b) - (x + c)(x + d))
-  const v11_2 = POOL_CH11_EX2[seeds[9] % POOL_CH11_EX2.length];
-  const ans11_2 = (v11_2.a + v11_2.b) - (v11_2.c + v11_2.d);
+  // 10. Άσκηση Κεφ. 11 (10 εκδοχές × μετατόπιση)
+  const s9 = seeds[9] ?? 9;
+  const v11_2 = POOL_CH11_EX2[s9 % POOL_CH11_EX2.length];
+  const shift11_2 = (Math.floor(s9 / 10) % 5) - 2;
+  const b11_2 = v11_2.b + shift11_2;
+  const ans11_2 = (v11_2.a + b11_2) - (v11_2.c + v11_2.d);
   items.push({
     id: 10,
     category: 'exercise',
@@ -925,7 +1065,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Simplify' : 'Απλοποιήστε την παράσταση'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <span className="whitespace-nowrap">{`(x ${formatMidSigned(v11_2.a)}) · (x ${formatMidSigned(v11_2.b)})`}</span>
+          <span className="whitespace-nowrap">{`(x ${formatMidSigned(v11_2.a)}) · (x ${formatMidSigned(b11_2)})`}</span>
           <span>－</span>
           <span className="whitespace-nowrap">{`(x ${formatMidSigned(v11_2.c)}) · (x ${formatMidSigned(v11_2.d)})`}</span>
         </span>
@@ -941,7 +1081,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
     tableData: [
       {
         label: isEn ? '1st product x-term' : 'Όρος x 1ου γινομένου',
-        details: <span className="whitespace-nowrap">{`(${v11_2.a} ${formatMidSigned(v11_2.b)}) · x ＝ ${formatSigned(v11_2.a + v11_2.b)} · x`}</span>
+        details: <span className="whitespace-nowrap">{`(${v11_2.a} ${formatMidSigned(b11_2)}) · x ＝ ${formatSigned(v11_2.a + b11_2)} · x`}</span>
       },
       {
         label: isEn ? '2nd product x-term' : 'Όρος x 2ου γινομένου',
@@ -949,26 +1089,27 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       },
       {
         label: isEn ? 'Difference of x-terms' : 'Διαφορά συντελεστών x',
-        details: <span className="whitespace-nowrap">{`${formatSigned(v11_2.a + v11_2.b)} － (${formatSigned(v11_2.c + v11_2.d)}) ＝ ${formatSigned(ans11_2)}`}</span>
+        details: <span className="whitespace-nowrap">{`${formatSigned(v11_2.a + b11_2)} － (${formatSigned(v11_2.c + v11_2.d)}) ＝ ${formatSigned(ans11_2)}`}</span>
       }
     ],
     explanation: isEn
-      ? `The x^2 terms cancel out, and the x coefficient is (${v11_2.a + v11_2.b}) － (${v11_2.c + v11_2.d}) ＝ ${formatSigned(ans11_2)}.`
-      : `Οι όροι x² αλληλοαναιρούνται και ο συντελεστής του x είναι (${v11_2.a + v11_2.b}) － (${v11_2.c + v11_2.d}) ＝ ${formatSigned(ans11_2)}.`
+      ? `The x^2 terms cancel out, and the x coefficient is (${v11_2.a + b11_2}) － (${v11_2.c + v11_2.d}) ＝ ${formatSigned(ans11_2)}.`
+      : `Οι όροι x² αλληλοαναιρούνται και ο συντελεστής του x είναι (${v11_2.a + b11_2}) － (${v11_2.c + v11_2.d}) ＝ ${formatSigned(ans11_2)}.`
   });
 
-  // === ΚΕΦΑΛΑΙΟ 12: ΤΕΤΡΑΓΩΝΟ ΑΘΡΟΙΣΜΑΤΟΣ ===
-  // 11. Άσκηση 12.1 (Πλήρες ανάπτυγμα (m·x + b)²)
-  const v12_1 = POOL_CH12_EX1[seeds[10] % POOL_CH12_EX1.length];
+  // 11. Άσκηση Κεφ. 12 (10 εκδοχές × μετατόπιση b)
+  const s10 = seeds[10] ?? 10;
+  const v12_1 = POOL_CH12_EX1[s10 % POOL_CH12_EX1.length];
+  const b12_1 = v12_1.b + (Math.floor(s10 / 10) % 4); // +0..3
   const a12_1 = v12_1.m * v12_1.m;
-  const b12_1 = 2 * v12_1.m * v12_1.b;
-  const c12_1 = v12_1.b * v12_1.b;
-  const q12_1Correct = `${a12_1}|${b12_1}|${c12_1}`;
+  const mid12_1 = 2 * v12_1.m * b12_1;
+  const c12_1 = b12_1 * b12_1;
+  const q12_1Correct = `${a12_1}|${mid12_1}|${c12_1}`;
   const q12_1Distractors = [
-    `${v12_1.m}|${b12_1}|${c12_1}`,
-    `${a12_1}|${v12_1.m * v12_1.b}|${c12_1}`,
-    `${a12_1}|${b12_1}|${v12_1.b * 2}`,
-    `${a12_1}|${-b12_1}|${c12_1}`
+    `${v12_1.m}|${mid12_1}|${c12_1}`,
+    `${a12_1}|${v12_1.m * b12_1}|${c12_1}`,
+    `${a12_1}|${mid12_1}|${b12_1 * 2}`,
+    `${a12_1}|${-mid12_1}|${c12_1}`
   ];
   items.push({
     id: 11,
@@ -978,12 +1119,12 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Expand the square of a sum:' : 'Αναπτύξτε το τετράγωνο αθροίσματος:'}</span>
-        <Pow base={`(${v12_1.m} · x ＋ ${v12_1.b})`} exp="2" className="font-mono font-bold" />
+        <Pow base={`(${v12_1.m} · x ＋ ${b12_1})`} exp="2" className="font-mono font-bold" />
       </span>
     ),
     type: 'mcq',
     correct: q12_1Correct,
-    options: buildFourUniqueOptions(q12_1Correct, q12_1Distractors, seeds[10]),
+    options: buildFourUniqueOptions(q12_1Correct, q12_1Distractors, s10),
     renderOption: (opt) => {
       const [aa, bb, cc] = opt.split('|').map(Number);
       return <QuadraticExpr a={aa} b={bb} c={cc} />;
@@ -994,33 +1135,35 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
             <Pow base={`(${v12_1.m} · x)`} exp="2" />
-            <span className="whitespace-nowrap">{`＋ 2 · (${v12_1.m} · x) · ${v12_1.b}`}</span>
+            <span className="whitespace-nowrap">{`＋ 2 · (${v12_1.m} · x) · ${b12_1}`}</span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span>＋</span>
-              <Pow base={v12_1.b} exp="2" />
+              <Pow base={b12_1} exp="2" />
             </span>
           </span>
         )
       },
       {
         label: isEn ? 'Final expansion' : 'Τελικό ανάπτυγμα',
-        details: <QuadraticExpr a={a12_1} b={b12_1} c={c12_1} />
+        details: <QuadraticExpr a={a12_1} b={mid12_1} c={c12_1} />
       }
     ],
     explanation: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Result:' : 'Αποτέλεσμα:'}</span>
         <span className="font-mono font-bold">
-          <QuadraticExpr a={a12_1} b={b12_1} c={c12_1} />
+          <QuadraticExpr a={a12_1} b={mid12_1} c={c12_1} />
         </span>
         <span>.</span>
       </span>
     )
   });
 
-  // 12. Άσκηση 12.2 (Άθροισμα δύο τετραγώνων αθροίσματος (x + a)² + (x + b)²)
-  const v12_2 = POOL_CH12_EX2[seeds[11] % POOL_CH12_EX2.length];
-  const ans12_2 = 2 * v12_2.a + 2 * v12_2.b;
+  // 12. Άσκηση Κεφ. 12 (10 εκδοχές × μετατόπιση)
+  const s11 = seeds[11] ?? 11;
+  const v12_2 = POOL_CH12_EX2[s11 % POOL_CH12_EX2.length];
+  const b12_2 = v12_2.b + (Math.floor(s11 / 10) % 4);
+  const ans12_2 = 2 * v12_2.a + 2 * b12_2;
   items.push({
     id: 12,
     category: 'exercise',
@@ -1032,7 +1175,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
           <Pow base={`(x ＋ ${v12_2.a})`} exp="2" />
           <span>＋</span>
-          <Pow base={`(x ＋ ${v12_2.b})`} exp="2" />
+          <Pow base={`(x ＋ ${b12_2})`} exp="2" />
         </span>
         <span>
           {isEn
@@ -1050,30 +1193,31 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       },
       {
         label: isEn ? '2nd middle term' : 'Μεσαίος όρος 2ου',
-        details: <span className="whitespace-nowrap">{`2 · x · ${v12_2.b} ＝ ${2 * v12_2.b} · x`}</span>
+        details: <span className="whitespace-nowrap">{`2 · x · ${b12_2} ＝ ${2 * b12_2} · x`}</span>
       },
       {
         label: isEn ? 'Total x coefficient' : 'Συνολικός συντελεστής x',
-        details: <span className="whitespace-nowrap">{`${2 * v12_2.a} ＋ ${2 * v12_2.b} ＝ ${ans12_2}`}</span>
+        details: <span className="whitespace-nowrap">{`${2 * v12_2.a} ＋ ${2 * b12_2} ＝ ${ans12_2}`}</span>
       }
     ],
     explanation: isEn
-      ? `Adding the two middle terms gives ${2 * v12_2.a} · x ＋ ${2 * v12_2.b} · x ＝ ${ans12_2} · x.`
-      : `Προσθέτοντας τους δύο μεσαίους όρους προκύπτει ${2 * v12_2.a} · x ＋ ${2 * v12_2.b} · x ＝ ${ans12_2} · x.`
+      ? `Adding the two middle terms gives ${2 * v12_2.a} · x ＋ ${2 * b12_2} · x ＝ ${ans12_2} · x.`
+      : `Προσθέτοντας τους δύο μεσαίους όρους προκύπτει ${2 * v12_2.a} · x ＋ ${2 * b12_2} · x ＝ ${ans12_2} · x.`
   });
 
-  // === ΚΕΦΑΛΑΙΟ 13: ΤΕΤΡΑΓΩΝΟ ΔΙΑΦΟΡΑΣ ===
-  // 13. Άσκηση 13.1 (Πλήρες ανάπτυγμα (m·x - b)²)
-  const v13_1 = POOL_CH13_EX1[seeds[12] % POOL_CH13_EX1.length];
+  // 13. Άσκηση Κεφ. 13 (10 εκδοχές × μετατόπιση b)
+  const s12 = seeds[12] ?? 12;
+  const v13_1 = POOL_CH13_EX1[s12 % POOL_CH13_EX1.length];
+  const b13_1 = v13_1.b + (Math.floor(s12 / 10) % 4);
   const a13_1 = v13_1.m * v13_1.m;
-  const b13_1 = -2 * v13_1.m * v13_1.b;
-  const c13_1 = v13_1.b * v13_1.b;
-  const q13_1Correct = `${a13_1}|${b13_1}|${c13_1}`;
+  const mid13_1 = -2 * v13_1.m * b13_1;
+  const c13_1 = b13_1 * b13_1;
+  const q13_1Correct = `${a13_1}|${mid13_1}|${c13_1}`;
   const q13_1Distractors = [
-    `${a13_1}|${-b13_1}|${c13_1}`,
-    `${a13_1}|${b13_1}|${-c13_1}`,
-    `${v13_1.m}|${b13_1}|${c13_1}`,
-    `${a13_1}|${-v13_1.m * v13_1.b}|${c13_1}`
+    `${a13_1}|${-mid13_1}|${c13_1}`,
+    `${a13_1}|${mid13_1}|${-c13_1}`,
+    `${v13_1.m}|${mid13_1}|${c13_1}`,
+    `${a13_1}|${-v13_1.m * b13_1}|${c13_1}`
   ];
   items.push({
     id: 13,
@@ -1083,12 +1227,12 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
     prompt: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Expand the square of a difference:' : 'Αναπτύξτε το τετράγωνο διαφοράς:'}</span>
-        <Pow base={`(${v13_1.m} · x － ${v13_1.b})`} exp="2" className="font-mono font-bold" />
+        <Pow base={`(${v13_1.m} · x － ${b13_1})`} exp="2" className="font-mono font-bold" />
       </span>
     ),
     type: 'mcq',
     correct: q13_1Correct,
-    options: buildFourUniqueOptions(q13_1Correct, q13_1Distractors, seeds[12]),
+    options: buildFourUniqueOptions(q13_1Correct, q13_1Distractors, s12),
     renderOption: (opt) => {
       const [aa, bb, cc] = opt.split('|').map(Number);
       return <QuadraticExpr a={aa} b={bb} c={cc} />;
@@ -1099,33 +1243,35 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
             <Pow base={`(${v13_1.m} · x)`} exp="2" />
-            <span className="whitespace-nowrap">{`－ 2 · (${v13_1.m} · x) · ${v13_1.b}`}</span>
+            <span className="whitespace-nowrap">{`－ 2 · (${v13_1.m} · x) · ${b13_1}`}</span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span>＋</span>
-              <Pow base={v13_1.b} exp="2" />
+              <Pow base={b13_1} exp="2" />
             </span>
           </span>
         )
       },
       {
         label: isEn ? 'Final expansion' : 'Τελικό ανάπτυγμα',
-        details: <QuadraticExpr a={a13_1} b={b13_1} c={c13_1} />
+        details: <QuadraticExpr a={a13_1} b={mid13_1} c={c13_1} />
       }
     ],
     explanation: (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Result:' : 'Αποτέλεσμα:'}</span>
         <span className="font-mono font-bold">
-          <QuadraticExpr a={a13_1} b={b13_1} c={c13_1} />
+          <QuadraticExpr a={a13_1} b={mid13_1} c={c13_1} />
         </span>
         <span>.</span>
       </span>
     )
   });
 
-  // 14. Άσκηση 13.2 (Διαφορά (x + a)² - (x - b)²)
-  const v13_2 = POOL_CH13_EX2[seeds[13] % POOL_CH13_EX2.length];
-  const ans13_2 = 2 * v13_2.a + 2 * v13_2.b;
+  // 14. Άσκηση Κεφ. 13 (10 εκδοχές × μετατόπιση)
+  const s13 = seeds[13] ?? 13;
+  const v13_2 = POOL_CH13_EX2[s13 % POOL_CH13_EX2.length];
+  const b13_2 = v13_2.b + (Math.floor(s13 / 10) % 4);
+  const ans13_2 = 2 * v13_2.a + 2 * b13_2;
   items.push({
     id: 14,
     category: 'exercise',
@@ -1137,7 +1283,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
           <Pow base={`(x ＋ ${v13_2.a})`} exp="2" />
           <span>－</span>
-          <Pow base={`(x － ${v13_2.b})`} exp="2" />
+          <Pow base={`(x － ${b13_2})`} exp="2" />
         </span>
         <span>
           {isEn
@@ -1162,27 +1308,28 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Subtract 2nd expansion' : 'Αφαίρεση 2ου',
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <span className="whitespace-nowrap">{`－ (${2 * v13_2.b * -1} · x)`}</span>
-            <span className="whitespace-nowrap">{`⇒ ${2 * v13_2.a} ＋ ${2 * v13_2.b} ＝ ${ans13_2}`}</span>
+            <span className="whitespace-nowrap">{`－ (－${2 * b13_2} · x)`}</span>
+            <span className="whitespace-nowrap">{`⇒ ${2 * v13_2.a} ＋ ${2 * b13_2} ＝ ${ans13_2}`}</span>
           </span>
         )
       }
     ],
     explanation: isEn
-      ? `Notice the double minus on the x term: ${2 * v13_2.a} · x － (－${2 * v13_2.b} · x) ＝ ${ans13_2} · x.`
-      : `Προσέχουμε το διπλό πλην στον όρο του x: ${2 * v13_2.a} · x － (－${2 * v13_2.b} · x) ＝ ${ans13_2} · x.`
+      ? `Notice the double minus on the x term: ${2 * v13_2.a} · x － (－${2 * b13_2} · x) ＝ ${ans13_2} · x.`
+      : `Προσέχουμε το διπλό πλην στον όρο του x: ${2 * v13_2.a} · x － (－${2 * b13_2} · x) ＝ ${ans13_2} · x.`
   });
 
-  // === ΚΕΦΑΛΑΙΟ 14: ΓΙΝΟΜΕΝΟ ΑΘΡΟΙΣΜΑΤΟΣ ΕΠΙ ΔΙΑΦΟΡΑ ===
-  // 15. Άσκηση 14.1 (Ανάπτυγμα (m·x + b)(m·x - b))
-  const v14_1 = POOL_CH14_EX1[seeds[14] % POOL_CH14_EX1.length];
+  // 15. Άσκηση Κεφ. 14 (10 εκδοχές × μετατόπιση b)
+  const s14 = seeds[14] ?? 14;
+  const v14_1 = POOL_CH14_EX1[s14 % POOL_CH14_EX1.length];
+  const b14_1 = v14_1.b + (Math.floor(s14 / 10) % 4);
   const a14_1 = v14_1.m * v14_1.m;
-  const c14_1 = -(v14_1.b * v14_1.b);
+  const c14_1 = -(b14_1 * b14_1);
   const q14_1Correct = `${a14_1}|0|${c14_1}`;
   const q14_1Distractors = [
     `${a14_1}|0|${-c14_1}`,
     `${v14_1.m}|0|${c14_1}`,
-    `${a14_1}|${-2 * v14_1.m * v14_1.b}|${c14_1}`,
+    `${a14_1}|${-2 * v14_1.m * b14_1}|${c14_1}`,
     `${v14_1.m}|0|${-c14_1}`
   ];
   items.push({
@@ -1194,15 +1341,15 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'Calculate the product:' : 'Υπολογίστε το γινόμενο:'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
-          <span className="whitespace-nowrap">{`(${v14_1.m} · x ＋ ${v14_1.b})`}</span>
+          <span className="whitespace-nowrap">{`(${v14_1.m} · x ＋ ${b14_1})`}</span>
           <span>·</span>
-          <span className="whitespace-nowrap">{`(${v14_1.m} · x － ${v14_1.b})`}</span>
+          <span className="whitespace-nowrap">{`(${v14_1.m} · x － ${b14_1})`}</span>
         </span>
       </span>
     ),
     type: 'mcq',
     correct: q14_1Correct,
-    options: buildFourUniqueOptions(q14_1Correct, q14_1Distractors, seeds[14]),
+    options: buildFourUniqueOptions(q14_1Correct, q14_1Distractors, s14),
     renderOption: (opt) => {
       const [aa, bb, cc] = opt.split('|').map(Number);
       return <QuadraticExpr a={aa} b={bb} c={cc} />;
@@ -1214,11 +1361,11 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
           <span className="inline-flex flex-wrap items-center gap-1">
             <Pow base={`(${v14_1.m} · x)`} exp="2" />
             <span>－</span>
-            <Pow base={v14_1.b} exp="2" />
+            <Pow base={b14_1} exp="2" />
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span>{`＝ ${a14_1} ·`}</span>
               <Pow base="x" exp="2" />
-              <span>{`－ ${v14_1.b * v14_1.b}`}</span>
+              <span>{`－ ${b14_1 * b14_1}`}</span>
             </span>
           </span>
         )
@@ -1235,9 +1382,11 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
     )
   });
 
-  // 16. Άσκηση 14.2 (Διαφορά (x + a)² - (x + b)(x - b))
-  const v14_2 = POOL_CH14_EX2[seeds[15] % POOL_CH14_EX2.length];
-  const ans14_2 = v14_2.a * v14_2.a + v14_2.b * v14_2.b;
+  // 16. Άσκηση Κεφ. 14 (10 εκδοχές × μετατόπιση)
+  const s15 = seeds[15] ?? 15;
+  const v14_2 = POOL_CH14_EX2[s15 % POOL_CH14_EX2.length];
+  const b14_2 = v14_2.b + (Math.floor(s15 / 10) % 4);
+  const ans14_2 = v14_2.a * v14_2.a + b14_2 * b14_2;
   items.push({
     id: 16,
     category: 'exercise',
@@ -1249,9 +1398,9 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
           <Pow base={`(x ＋ ${v14_2.a})`} exp="2" />
           <span>－</span>
-          <span className="whitespace-nowrap">{`(x ＋ ${v14_2.b})`}</span>
+          <span className="whitespace-nowrap">{`(x ＋ ${b14_2})`}</span>
           <span>·</span>
-          <span className="whitespace-nowrap">{`(x － ${v14_2.b})`}</span>
+          <span className="whitespace-nowrap">{`(x － ${b14_2})`}</span>
         </span>
         <span>
           {isEn
@@ -1268,24 +1417,26 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         details: (
           <span className="inline-flex flex-wrap items-center gap-1">
             <span className="whitespace-nowrap">{`(x² ＋ ${2 * v14_2.a} · x ＋ ${v14_2.a * v14_2.a})`}</span>
-            <span className="whitespace-nowrap">{`－ (x² － ${v14_2.b * v14_2.b})`}</span>
+            <span className="whitespace-nowrap">{`－ (x² － ${b14_2 * b14_2})`}</span>
           </span>
         )
       },
       {
         label: isEn ? 'Constant term' : 'Σταθερός όρος',
-        details: <span className="whitespace-nowrap">{`${v14_2.a * v14_2.a} － (－${v14_2.b * v14_2.b}) ＝ ${ans14_2}`}</span>
+        details: <span className="whitespace-nowrap">{`${v14_2.a * v14_2.a} － (－${b14_2 * b14_2}) ＝ ${ans14_2}`}</span>
       }
     ],
     explanation: isEn
-      ? `The constant term is ${v14_2.a * v14_2.a} － (－${v14_2.b * v14_2.b}) ＝ ${ans14_2}.`
-      : `Ο σταθερός όρος είναι ${v14_2.a * v14_2.a} － (－${v14_2.b * v14_2.b}) ＝ ${ans14_2}.`
+      ? `The constant term is ${v14_2.a * v14_2.a} － (－${b14_2 * b14_2}) ＝ ${ans14_2}.`
+      : `Ο σταθερός όρος είναι ${v14_2.a * v14_2.a} － (－${b14_2 * b14_2}) ＝ ${ans14_2}.`
   });
 
-  // === ΜΕΡΟΣ Β': 8 ΠΡΟΒΛΗΜΑΤΑ (1 ΑΝΑ ΚΕΦΑΛΑΙΟ 07–14) ===
-  // 17. Πρόβλημα Κεφ. 07 (Γινόμενο μονωνύμων & αριθμητική τιμή)
-  const p7 = POOL_PROB_CH07[seeds[16] % POOL_PROB_CH07.length];
-  const prodCoef7 = p7.c1 * p7.c2;
+  // 17. Πρόβλημα Κεφ. 07 (10 εκδοχές × κλιμάκωση)
+  const s16 = seeds[16] ?? 16;
+  const p7 = POOL_PROB_CH07[s16 % POOL_PROB_CH07.length];
+  const scP7 = 1 + (Math.floor(s16 / 10) % 2);
+  const c1_P7 = p7.c1 * scP7;
+  const prodCoef7 = c1_P7 * p7.c2;
   const prodEx7 = p7.ex1 + p7.ex2;
   const prodEy7 = p7.ey1 + p7.ey2;
   const ansP7 = prodCoef7 * Math.pow(p7.x, prodEx7) * Math.pow(p7.y, prodEy7);
@@ -1299,7 +1450,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         <span>{isEn ? 'Form the product M(x, y) ＝' : 'Σχηματίστε το γινόμενο M(x, y) ＝'}</span>
         <span className="inline-flex flex-wrap items-center gap-1 font-mono font-bold">
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span>{`(${formatSigned(p7.c1)} ·`}</span>
+            <span>{`(${formatSigned(c1_P7)} ·`}</span>
             <Pow base="x" exp={p7.ex1} />
             <span>·</span>
             <Pow base="y" exp={p7.ey1} />
@@ -1349,9 +1500,11 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       : `Το μονώνυμο του γινομένου είναι ${formatSigned(prodCoef7)} · x^${prodEx7} · y^${prodEy7} και η τιμή του είναι ${formatSigned(ansP7)}.`
   });
 
-  // 18. Πρόβλημα Κεφ. 08 (Αριθμητική τιμή πολυωνύμου κόστους/απόδοσης)
-  const p8 = POOL_PROB_CH08[seeds[17] % POOL_PROB_CH08.length];
-  const ansP8 = p8.a * (p8.x * p8.x) + p8.b * p8.x + p8.c;
+  // 18. Πρόβλημα Κεφ. 08 (10 εκδοχές × μετατόπιση c)
+  const s17 = seeds[17] ?? 17;
+  const p8 = POOL_PROB_CH08[s17 % POOL_PROB_CH08.length];
+  const cP8 = p8.c + ((Math.floor(s17 / 10) % 5) - 2);
+  const ansP8 = p8.a * (p8.x * p8.x) + p8.b * p8.x + cP8;
   items.push({
     id: 18,
     category: 'problem',
@@ -1361,7 +1514,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>{isEn ? 'A quantity is modeled by' : 'Ένα μέγεθος περιγράφεται από το πολυώνυμο'}</span>
         <span className="font-mono font-bold">
-          P(x) ＝ <QuadraticExpr a={p8.a} b={p8.b} c={p8.c} />.
+          P(x) ＝ <QuadraticExpr a={p8.a} b={p8.b} c={cP8} />.
         </span>
         <span>
           {isEn
@@ -1377,7 +1530,7 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         label: isEn ? 'Substitution' : 'Αντικατάσταση',
         details: (
           <span className="whitespace-nowrap">
-            {`${p8.a} · (${p8.x * p8.x}) ${formatMidSigned(p8.b * p8.x)} ${formatMidSigned(p8.c)}`}
+            {`${p8.a} · (${p8.x * p8.x}) ${formatMidSigned(p8.b * p8.x)} ${formatMidSigned(cP8)}`}
           </span>
         )
       },
@@ -1391,11 +1544,13 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       : `Υπολογίζοντας το P(${formatSigned(p8.x)}) προκύπτει ${formatSigned(ansP8)}.`
   });
 
-  // 19. Πρόβλημα Κεφ. 09 (Περίμετρος τριγώνου & υπολογισμός σε τιμή x)
-  const p9 = POOL_PROB_CH09[seeds[18] % POOL_PROB_CH09.length];
+  // 19. Πρόβλημα Κεφ. 09 (10 εκδοχές × μετατόπιση x)
+  const s18 = seeds[18] ?? 18;
+  const p9 = POOL_PROB_CH09[s18 % POOL_PROB_CH09.length];
+  const xP9 = p9.x + (Math.floor(s18 / 10) % 3); // +0..2
   const perA9 = p9.s1a + p9.s2a + p9.s3a;
   const perB9 = p9.s1b + p9.s2b + p9.s3b;
-  const ansP9 = perA9 * p9.x + perB9;
+  const ansP9 = perA9 * xP9 + perB9;
   items.push({
     id: 19,
     category: 'problem',
@@ -1411,8 +1566,8 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         <span className="whitespace-nowrap font-mono font-bold">{`${p9.s3a} · x ${formatMidSigned(p9.s3b)}`}</span>
         <span>
           {isEn
-            ? `. Find its perimeter in meters when x ＝ ${p9.x}.`
-            : `. Βρείτε την περίμετρό του σε μέτρα όταν x ＝ ${p9.x}.`}
+            ? `. Find its perimeter in meters when x ＝ ${xP9}.`
+            : `. Βρείτε την περίμετρό του σε μέτρα όταν x ＝ ${xP9}.`}
         </span>
       </span>
     ),
@@ -1425,20 +1580,22 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         details: <span className="whitespace-nowrap">{`Π(x) ＝ ${perA9} · x ${formatMidSigned(perB9)}`}</span>
       },
       {
-        label: isEn ? `Evaluate at x ＝ ${p9.x}` : `Τιμή για x ＝ ${p9.x}`,
-        details: <span className="whitespace-nowrap">{`Π(${p9.x}) ＝ ${perA9} · ${p9.x} ${formatMidSigned(perB9)} ＝ ${ansP9}`}</span>
+        label: isEn ? `Evaluate at x ＝ ${xP9}` : `Τιμή για x ＝ ${xP9}`,
+        details: <span className="whitespace-nowrap">{`Π(${xP9}) ＝ ${perA9} · ${xP9} ${formatMidSigned(perB9)} ＝ ${ansP9}`}</span>
       }
     ],
     explanation: isEn
-      ? `Perimeter polynomial is Π(x) ＝ ${perA9} · x ${formatMidSigned(perB9)}, so Π(${p9.x}) ＝ ${ansP9} m.`
-      : `Το πολυώνυμο της περιμέτρου είναι Π(x) ＝ ${perA9} · x ${formatMidSigned(perB9)}, άρα Π(${p9.x}) ＝ ${ansP9} μ.`
+      ? `Perimeter polynomial is Π(x) ＝ ${perA9} · x ${formatMidSigned(perB9)}, so Π(${xP9}) ＝ ${ansP9} m.`
+      : `Το πολυώνυμο της περιμέτρου είναι Π(x) ＝ ${perA9} · x ${formatMidSigned(perB9)}, άρα Π(${xP9}) ＝ ${ansP9} μ.`
   });
 
-  // 20. Πρόβλημα Κεφ. 10 (Άγνωστη πλευρά τριγώνου & τιμή σε x)
-  const p10 = POOL_PROB_CH10[seeds[19] % POOL_PROB_CH10.length];
+  // 20. Πρόβλημα Κεφ. 10 (10 εκδοχές × μετατόπιση x)
+  const s19 = seeds[19] ?? 19;
+  const p10 = POOL_PROB_CH10[s19 % POOL_PROB_CH10.length];
+  const xP10 = p10.x + (Math.floor(s19 / 10) % 3);
   const remA10 = p10.pA - (p10.s1a + p10.s2a);
   const remB10 = p10.pB - (p10.s1b + p10.s2b);
-  const ansP10 = remA10 * p10.x + remB10;
+  const ansP10 = remA10 * xP10 + remB10;
   items.push({
     id: 20,
     category: 'problem',
@@ -1454,8 +1611,8 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         <span className="whitespace-nowrap font-mono font-bold">{`${p10.s2a} · x ＋ ${p10.s2b}`}</span>
         <span>
           {isEn
-            ? `. Find the length of the third side in meters when x ＝ ${p10.x}.`
-            : `. Βρείτε το μήκος της τρίτης πλευράς σε μέτρα όταν x ＝ ${p10.x}.`}
+            ? `. Find the length of the third side in meters when x ＝ ${xP10}.`
+            : `. Βρείτε το μήκος της τρίτης πλευράς σε μέτρα όταν x ＝ ${xP10}.`}
         </span>
       </span>
     ),
@@ -1468,18 +1625,20 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         details: <span className="whitespace-nowrap">{`γ(x) ＝ ${remA10} · x ${formatMidSigned(remB10)}`}</span>
       },
       {
-        label: isEn ? `Evaluate at x ＝ ${p10.x}` : `Τιμή για x ＝ ${p10.x}`,
-        details: <span className="whitespace-nowrap">{`γ(${p10.x}) ＝ ${remA10} · ${p10.x} ${formatMidSigned(remB10)} ＝ ${ansP10}`}</span>
+        label: isEn ? `Evaluate at x ＝ ${xP10}` : `Τιμή για x ＝ ${xP10}`,
+        details: <span className="whitespace-nowrap">{`γ(${xP10}) ＝ ${remA10} · ${xP10} ${formatMidSigned(remB10)} ＝ ${ansP10}`}</span>
       }
     ],
     explanation: isEn
-      ? `Subtracting the two sides gives γ(x) ＝ ${remA10} · x ${formatMidSigned(remB10)}, so γ(${p10.x}) ＝ ${ansP10} m.`
-      : `Αφαιρώντας τις δύο πλευρές προκύπτει γ(x) ＝ ${remA10} · x ${formatMidSigned(remB10)}, άρα γ(${p10.x}) ＝ ${ansP10} μ.`
+      ? `Subtracting the two sides gives γ(x) ＝ ${remA10} · x ${formatMidSigned(remB10)}, so γ(${xP10}) ＝ ${ansP10} m.`
+      : `Αφαιρώντας τις δύο πλευρές προκύπτει γ(x) ＝ ${remA10} · x ${formatMidSigned(remB10)}, άρα γ(${xP10}) ＝ ${ansP10} μ.`
   });
 
-  // 21. Πρόβλημα Κεφ. 11 (Εμβαδόν ορθογωνίου (m·x + a)(n·x + b) σε x)
-  const p11 = POOL_PROB_CH11[seeds[20] % POOL_PROB_CH11.length];
-  const ansP11 = (p11.m * p11.x + p11.a) * (p11.n * p11.x + p11.b);
+  // 21. Πρόβλημα Κεφ. 11 (10 εκδοχές × μετατόπιση x)
+  const s20 = seeds[20] ?? 20;
+  const p11 = POOL_PROB_CH11[s20 % POOL_PROB_CH11.length];
+  const xP11 = p11.x + (Math.floor(s20 / 10) % 3);
+  const ansP11 = (p11.m * xP11 + p11.a) * (p11.n * xP11 + p11.b);
   items.push({
     id: 21,
     category: 'problem',
@@ -1493,8 +1652,8 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         <span className="whitespace-nowrap font-mono font-bold">{`${p11.n} · x ${formatMidSigned(p11.b)}`}</span>
         <span>
           {isEn
-            ? `. Find its area in sq. m. when x ＝ ${p11.x}.`
-            : `. Βρείτε το εμβαδόν του σε τ.μ. όταν x ＝ ${p11.x}.`}
+            ? `. Find its area in sq. m. when x ＝ ${xP11}.`
+            : `. Βρείτε το εμβαδόν του σε τ.μ. όταν x ＝ ${xP11}.`}
         </span>
       </span>
     ),
@@ -1504,21 +1663,23 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
     tableData: [
       {
         label: isEn ? 'Dimensions at x' : 'Διαστάσεις στο x',
-        details: <span className="whitespace-nowrap">{`L ＝ ${p11.m * p11.x + p11.a}, W ＝ ${p11.n * p11.x + p11.b}`}</span>
+        details: <span className="whitespace-nowrap">{`L ＝ ${p11.m * xP11 + p11.a}, W ＝ ${p11.n * xP11 + p11.b}`}</span>
       },
       {
         label: isEn ? 'Area E ＝ L · W' : 'Εμβαδόν E ＝ L · W',
-        details: <span className="whitespace-nowrap">{`${p11.m * p11.x + p11.a} · ${p11.n * p11.x + p11.b} ＝ ${ansP11}`}</span>
+        details: <span className="whitespace-nowrap">{`${p11.m * xP11 + p11.a} · ${p11.n * xP11 + p11.b} ＝ ${ansP11}`}</span>
       }
     ],
     explanation: isEn
-      ? `For x ＝ ${p11.x}, dimensions are ${p11.m * p11.x + p11.a} and ${p11.n * p11.x + p11.b}, giving area ${ansP11} sq. m.`
-      : `Για x ＝ ${p11.x}, οι διαστάσεις είναι ${p11.m * p11.x + p11.a} και ${p11.n * p11.x + p11.b}, οπότε το εμβαδόν είναι ${ansP11} τ.μ.`
+      ? `For x ＝ ${xP11}, dimensions are ${p11.m * xP11 + p11.a} and ${p11.n * xP11 + p11.b}, giving area ${ansP11} sq. m.`
+      : `Για x ＝ ${xP11}, οι διαστάσεις είναι ${p11.m * xP11 + p11.a} και ${p11.n * xP11 + p11.b}, οπότε το εμβαδόν είναι ${ansP11} τ.μ.`
   });
 
-  // 22. Πρόβλημα Κεφ. 12 (Αύξηση εμβαδού τετραγώνου (x + k)² - x²)
-  const p12 = POOL_PROB_CH12[seeds[21] % POOL_PROB_CH12.length];
-  const ansP12 = 2 * p12.k * p12.x + p12.k * p12.k;
+  // 22. Πρόβλημα Κεφ. 12 (10 εκδοχές × μετατόπιση x)
+  const s21 = seeds[21] ?? 21;
+  const p12 = POOL_PROB_CH12[s21 % POOL_PROB_CH12.length];
+  const xP12 = p12.x + (Math.floor(s21 / 10) % 4);
+  const ansP12 = 2 * p12.k * xP12 + p12.k * p12.k;
   items.push({
     id: 22,
     category: 'problem',
@@ -1528,8 +1689,8 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>
           {isEn
-            ? `Each side of a square of side x meters is increased by ${p12.k} meters. By how many sq. m. does its area increase when x ＝ ${p12.x}?`
-            : `Κάθε πλευρά ενός τετραγώνου πλευράς x μέτρων αυξάνεται κατά ${p12.k} μέτρα. Κατά πόσα τ.μ. αυξάνεται το εμβαδόν του όταν x ＝ ${p12.x};`}
+            ? `Each side of a square of side x meters is increased by ${p12.k} meters. By how many sq. m. does its area increase when x ＝ ${xP12}?`
+            : `Κάθε πλευρά ενός τετραγώνου πλευράς x μέτρων αυξάνεται κατά ${p12.k} μέτρα. Κατά πόσα τ.μ. αυξάνεται το εμβαδόν του όταν x ＝ ${xP12};`}
         </span>
       </span>
     ),
@@ -1549,8 +1710,8 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         )
       },
       {
-        label: isEn ? `Evaluate at x ＝ ${p12.x}` : `Τιμή για x ＝ ${p12.x}`,
-        details: <span className="whitespace-nowrap">{`${2 * p12.k} · ${p12.x} ＋ ${p12.k * p12.k} ＝ ${ansP12}`}</span>
+        label: isEn ? `Evaluate at x ＝ ${xP12}` : `Τιμή για x ＝ ${xP12}`,
+        details: <span className="whitespace-nowrap">{`${2 * p12.k} · ${xP12} ＋ ${p12.k * p12.k} ＝ ${ansP12}`}</span>
       }
     ],
     explanation: isEn
@@ -1558,9 +1719,11 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       : `Η αύξηση εμβαδού είναι (x ＋ ${p12.k})² － x² ＝ ${2 * p12.k} · x ＋ ${p12.k * p12.k} ＝ ${ansP12} τ.μ.`
   });
 
-  // 23. Πρόβλημα Κεφ. 13 (Μείωση εμβαδού τετραγώνου x² - (x - k)²)
-  const p13 = POOL_PROB_CH13[seeds[22] % POOL_PROB_CH13.length];
-  const ansP13 = 2 * p13.k * p13.x - p13.k * p13.k;
+  // 23. Πρόβλημα Κεφ. 13 (10 εκδοχές × μετατόπιση x)
+  const s22 = seeds[22] ?? 22;
+  const p13 = POOL_PROB_CH13[s22 % POOL_PROB_CH13.length];
+  const xP13 = p13.x + (Math.floor(s22 / 10) % 4);
+  const ansP13 = 2 * p13.k * xP13 - p13.k * p13.k;
   items.push({
     id: 23,
     category: 'problem',
@@ -1570,8 +1733,8 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>
           {isEn
-            ? `From each side of a square of side x meters (x ＞ ${p13.k}), we remove ${p13.k} meters. By how many sq. m. does its area decrease when x ＝ ${p13.x}?`
-            : `Από κάθε πλευρά ενός τετραγώνου πλευράς x μέτρων (x ＞ ${p13.k}) αφαιρούμε ${p13.k} μέτρα. Κατά πόσα τ.μ. μειώνεται το εμβαδόν του όταν x ＝ ${p13.x};`}
+            ? `From each side of a square of side x meters (x ＞ ${p13.k}), we remove ${p13.k} meters. By how many sq. m. does its area decrease when x ＝ ${xP13}?`
+            : `Από κάθε πλευρά ενός τετραγώνου πλευράς x μέτρων (x ＞ ${p13.k}) αφαιρούμε ${p13.k} μέτρα. Κατά πόσα τ.μ. μειώνεται το εμβαδόν του όταν x ＝ ${xP13};`}
         </span>
       </span>
     ),
@@ -1591,8 +1754,8 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         )
       },
       {
-        label: isEn ? `Evaluate at x ＝ ${p13.x}` : `Τιμή για x ＝ ${p13.x}`,
-        details: <span className="whitespace-nowrap">{`${2 * p13.k} · ${p13.x} － ${p13.k * p13.k} ＝ ${ansP13}`}</span>
+        label: isEn ? `Evaluate at x ＝ ${xP13}` : `Τιμή για x ＝ ${xP13}`,
+        details: <span className="whitespace-nowrap">{`${2 * p13.k} · ${xP13} － ${p13.k * p13.k} ＝ ${ansP13}`}</span>
       }
     ],
     explanation: isEn
@@ -1600,9 +1763,11 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       : `Η μείωση εμβαδού είναι x² － (x － ${p13.k})² ＝ ${2 * p13.k} · x － ${p13.k * p13.k} ＝ ${ansP13} τ.μ.`
   });
 
-  // 24. Πρόβλημα Κεφ. 14 (Μετατροπή τετραγώνου σε ορθογώνιο (x + k)(x - k))
-  const p14 = POOL_PROB_CH14[seeds[23] % POOL_PROB_CH14.length];
-  const ansP14 = p14.x * p14.x - p14.k * p14.k;
+  // 24. Πρόβλημα Κεφ. 14 (10 εκδοχές × μετατόπιση x)
+  const s23 = seeds[23] ?? 23;
+  const p14 = POOL_PROB_CH14[s23 % POOL_PROB_CH14.length];
+  const xP14 = p14.x + (Math.floor(s23 / 10) % 4);
+  const ansP14 = xP14 * xP14 - p14.k * p14.k;
   items.push({
     id: 24,
     category: 'problem',
@@ -1612,8 +1777,8 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <span>
           {isEn
-            ? `A square of side x meters has its length increased by ${p14.k} meters and its width decreased by ${p14.k} meters. Find the new rectangle's area in sq. m. when x ＝ ${p14.x}.`
-            : `Σε ένα τετράγωνο πλευράς x μέτρων αυξάνουμε το μήκος κατά ${p14.k} μέτρα και μειώνουμε το πλάτος κατά ${p14.k} μέτρα. Βρείτε το εμβαδόν του νέου ορθογωνίου σε τ.μ. όταν x ＝ ${p14.x}.`}
+            ? `A square of side x meters has its length increased by ${p14.k} meters and its width decreased by ${p14.k} meters. Find the new rectangle's area in sq. m. when x ＝ ${xP14}.`
+            : `Σε ένα τετράγωνο πλευράς x μέτρων αυξάνουμε το μήκος κατά ${p14.k} μέτρα και μειώνουμε το πλάτος κατά ${p14.k} μέτρα. Βρείτε το εμβαδόν του νέου ορθογωνίου σε τ.μ. όταν x ＝ ${xP14}.`}
         </span>
       </span>
     ),
@@ -1635,10 +1800,10 @@ function buildAllItemsFromSeeds(seeds, isEn, t) {
         )
       },
       {
-        label: isEn ? `Evaluate at x ＝ ${p14.x}` : `Τιμή για x ＝ ${p14.x}`,
+        label: isEn ? `Evaluate at x ＝ ${xP14}` : `Τιμή για x ＝ ${xP14}`,
         details: (
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <Pow base={p14.x} exp="2" />
+            <Pow base={xP14} exp="2" />
             <span>{`－ ${p14.k * p14.k} ＝ ${ansP14}`}</span>
           </span>
         )
@@ -1666,9 +1831,12 @@ export default function Epanalipsi2Exercises() {
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
 
+  useEffect(() => {
+    setSeeds((prev) => generateNextSeeds(prev, 24));
+  }, []);
+
   const loadNewSet = useCallback(() => {
-    const nextSeeds = Array.from({ length: 24 }, () => Math.floor(Math.random() * 100));
-    setSeeds(nextSeeds);
+    setSeeds((prev) => generateNextSeeds(prev, 24));
     setUserAnswers({});
     setSubmitted(false);
     setScore(0);
