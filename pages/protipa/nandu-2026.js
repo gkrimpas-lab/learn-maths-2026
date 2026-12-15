@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/router';
 import Layout from '../../components/Layout';
 import { LAYOUT } from '../../shared/layout-config';
@@ -23,21 +23,6 @@ function Frac({ num, den, inline = true, small = false }) {
       <span className="self-start px-1 pt-[1.5px] text-center">{den}</span>
     </span>
   );
-}
-
-function extractPlainText(node, isEn = false) {
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map((n) => extractPlainText(n, isEn)).join('');
-  if (node && typeof node === 'object' && node.props) {
-    if (node.props.num !== undefined && node.props.den !== undefined) {
-      const n = extractPlainText(node.props.num, isEn).trim();
-      const d = extractPlainText(node.props.den, isEn).trim();
-      return `${n}/${d}`;
-    }
-    if (node.type === 'svg') return '';
-    return extractPlainText(node.props.children, isEn);
-  }
-  return '';
 }
 
 const LEVELS = [
@@ -163,7 +148,7 @@ function getAllSections(locale) {
                 '54 λευκές, 18 μαύρες, 45 κόκκινες',
                 '60 λευκές, 24 μαύρες, 51 κόκκινες'
               ],
-          correct: isEn ? '57 white, 21 black, 48 red' : '57 λευκές, 21 μαύρες, 48 κόκκινες',
+          correctKey: 'A',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -296,9 +281,7 @@ function getAllSections(locale) {
                 'Περ.(ΒΓΔΕ)=98 cm, Περ.(ΒΓΔ)=68 cm, ΑΒΕ: 18, 18, 28 cm',
                 'Περ.(ΒΓΔΕ)=88 cm, Περ.(ΒΓΔ)=62 cm, ΑΒΕ: 17, 17, 26 cm'
               ],
-          correct: isEn
-            ? 'Perim(BCDE)=94 cm, Perim(BCD)=64 cm, ABE: 17, 17, 30 cm'
-            : 'Περ.(ΒΓΔΕ)=94 cm, Περ.(ΒΓΔ)=64 cm, ΑΒΕ: 17, 17, 30 cm',
+          correctKey: 'A',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -385,7 +368,7 @@ function getAllSections(locale) {
           options: isEn
             ? ['24 ways', '36 ways', '48 ways', '72 ways']
             : ['24 τρόποι', '36 τρόποι', '48 τρόποι', '72 τρόποι'],
-          correct: isEn ? '48 ways' : '48 τρόποι',
+          correctKey: 'C',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -487,7 +470,7 @@ function getAllSections(locale) {
                 'Τζαζ: 32, Λούλι: 56, Σόφι: 51',
                 'Τζαζ: 40, Λούλι: 72, Σόφι: 59'
               ],
-          correct: isEn ? 'Jazz: 35, Luli: 62, Sofi: 54' : 'Τζαζ: 35, Λούλι: 62, Σόφι: 54',
+          correctKey: 'A',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -628,9 +611,7 @@ function getAllSections(locale) {
                 'Εμβ.(ΑΦΒΕ)＝360 cm², Εμβ.(ΒΓΕ)＝72 cm²',
                 'Εμβ.(ΑΦΒΕ)＝500 cm², Εμβ.(ΒΓΕ)＝84 cm²'
               ],
-          correct: isEn
-            ? 'Area(AFBE)＝432 cm², Area(BCE)＝84 cm²'
-            : 'Εμβ.(ΑΦΒΕ)＝432 cm², Εμβ.(ΒΓΕ)＝84 cm²',
+          correctKey: 'A',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -757,7 +738,7 @@ function getAllSections(locale) {
           options: isEn
             ? ['62 ways', '66 ways', '68 ways', '70 ways']
             : ['62 τρόποι', '66 τρόποι', '68 τρόποι', '70 τρόποι'],
-          correct: isEn ? '66 ways' : '66 τρόποι',
+          correctKey: 'B',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -855,7 +836,7 @@ function getAllSections(locale) {
                 'Αδερφή: 144, Φίλη: 432',
                 'Αδερφή: 110, Φίλη: 330'
               ],
-          correct: isEn ? 'Sister: 132, Friend: 396' : 'Αδερφή: 132, Φίλη: 396',
+          correctKey: 'A',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -1030,9 +1011,7 @@ function getAllSections(locale) {
                 'Περ.(ΑΓΕΦ)＝148 cm, Εμβ.(ΑΓΔΕ)＝1020 cm²',
                 'Περ.(ΑΓΕΦ)＝132 cm, Εμβ.(ΑΓΔΕ)＝910 cm²'
               ],
-          correct: isEn
-            ? 'Perim(ACEF)＝140 cm, Area(ACDE)＝980 cm²'
-            : 'Περ.(ΑΓΕΦ)＝140 cm, Εμβ.(ΑΓΔΕ)＝980 cm²',
+          correctKey: 'A',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -1163,7 +1142,7 @@ function getAllSections(locale) {
           options: isEn
             ? ['6 ways', '12 ways', '18 ways', '24 ways']
             : ['6 τρόποι', '12 τρόποι', '18 τρόποι', '24 τρόποι'],
-          correct: isEn ? '12 ways' : '12 τρόποι',
+          correctKey: 'B',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -1235,6 +1214,7 @@ function getAllSections(locale) {
 
 const TOTAL_TIME_SECONDS = 60 * 60;
 const POINTS_PER_QUESTION = 5;
+const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 
 export default function Nandu2026Page() {
   const router = useRouter();
@@ -1255,52 +1235,56 @@ export default function Nandu2026Page() {
   const timerRef = useRef(null);
 
   useEffect(() => {
-    if (router.isReady && router.query.timer === '0') {
+    if (router?.isReady && router.query?.timer === '0') {
       setTimerEnabled(false);
     }
-  }, [router.isReady, router.query]);
+  }, [router?.isReady, router?.query?.timer]);
 
-  useEffect(() => {
-    setAnswers({});
-    setSubmitted(false);
-    setScore(0);
-  }, [locale]);
+  const calculateScore = useCallback(
+    (currentAnswers) => {
+      let s = 0;
+      allQuestions.forEach((q) => {
+        if (currentAnswers[q.key] === q.correctKey) s += POINTS_PER_QUESTION;
+      });
+      return s;
+    },
+    [allQuestions]
+  );
+
+  const handleSubmit = useCallback(
+    (e) => {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      if (submitted) return;
+      if (timerRef.current) clearInterval(timerRef.current);
+      setScore(calculateScore(answers));
+      setSubmitted(true);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [submitted, calculateScore, answers]
+  );
 
   useEffect(() => {
     if (!timerEnabled || submitted) return;
     timerRef.current = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
-          clearInterval(timerRef.current);
+          if (timerRef.current) clearInterval(timerRef.current);
           handleSubmit();
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
-    return () => clearInterval(timerRef.current);
-  }, [timerEnabled, submitted]);
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [timerEnabled, submitted, handleSubmit]);
 
-  const handleSelect = (qKey, optionVal) => {
+  const handleSelect = (qKey, letterVal) => {
     if (submitted) return;
-    setAnswers((prev) => ({ ...prev, [qKey]: optionVal }));
-  };
-
-  const calculateScore = (currentAnswers) => {
-    let s = 0;
-    allQuestions.forEach((q) => {
-      if (currentAnswers[q.key] === q.correct) s += POINTS_PER_QUESTION;
-    });
-    return s;
-  };
-
-  const handleSubmit = (e) => {
-    if (e) e.preventDefault();
-    if (submitted) return;
-    if (timerRef.current) clearInterval(timerRef.current);
-    setScore(calculateScore(answers));
-    setSubmitted(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setAnswers((prev) => ({ ...prev, [qKey]: letterVal }));
   };
 
   const formatTime = (seconds) => {
@@ -1309,7 +1293,7 @@ export default function Nandu2026Page() {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
-  const answeredCount = Object.keys(answers).length;
+  const answeredCount = Object.values(answers).filter(Boolean).length;
   const baseUrl = isEn ? 'https://learnmaths.gr/en' : 'https://learnmaths.gr';
 
   const schemaData = [
@@ -1335,20 +1319,20 @@ export default function Nandu2026Page() {
       <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] mx-auto px-3 sm:px-6 lg:px-12 py-4 sm:py-6 pb-28 sm:pb-36 overflow-x-hidden text-slate-800 space-y-8">
 
         {/* HERO BANNER */}
-        <div className="bg-gradient-to-br from-sky-950 via-sky-800 to-cyan-800 rounded-3xl p-5 sm:p-7 text-white shadow-lg space-y-4">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div className="space-y-1.5">
+        <div className="bg-gradient-to-br from-sky-950 via-sky-800 to-cyan-800 rounded-3xl p-5 sm:p-7 text-white shadow-lg space-y-4 min-w-0">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 min-w-0">
+            <div className="space-y-1.5 min-w-0">
               <span className="inline-block bg-white/20 px-3 py-0.5 rounded-full text-[11px] font-black tracking-wider text-sky-100">
                 {toCleanUppercase(t.heroBadge)}
               </span>
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight break-words [overflow-wrap:anywhere]">
                 {t.heroTitle}
               </h1>
             </div>
 
             {timerEnabled && (
               <div
-                className={`px-4 py-2 rounded-2xl font-mono font-black text-base sm:text-lg flex items-center gap-2 shadow-inner ${
+                className={`px-4 py-2 rounded-2xl font-mono font-black text-base sm:text-lg flex items-center gap-2 shadow-inner shrink-0 ${
                   timeLeft < 300 ? 'bg-rose-500 text-white animate-pulse' : 'bg-white text-sky-950'
                 }`}
               >
@@ -1358,7 +1342,7 @@ export default function Nandu2026Page() {
             )}
           </div>
 
-          <p className="text-xs sm:text-sm text-sky-100/95 leading-relaxed max-w-3xl">
+          <p className="text-xs sm:text-sm text-sky-100/95 leading-relaxed max-w-3xl break-words [overflow-wrap:anywhere]">
             {t.heroSubtitle}
           </p>
 
@@ -1371,7 +1355,7 @@ export default function Nandu2026Page() {
 
         {/* ΑΠΟΤΕΛΕΣΜΑΤΑ */}
         {submitted && (
-          <div className="bg-white border-2 border-sky-300 rounded-3xl p-6 shadow-md text-center space-y-3">
+          <div className="bg-white border-2 border-sky-300 rounded-3xl p-6 shadow-md text-center space-y-3 min-w-0">
             <span className="text-4xl block">🏆</span>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900">{t.resultTitle}</h2>
             <div className="inline-block bg-sky-50 border border-sky-200 px-6 py-2 rounded-2xl">
@@ -1388,11 +1372,11 @@ export default function Nandu2026Page() {
         )}
 
         {/* ΚΑΙ ΤΑ 3 ΕΠΙΠΕΔΑ ΤΟ ΕΝΑ ΚΑΤΩ ΑΠΟ ΤΟ ΑΛΛΟ */}
-        <form onSubmit={handleSubmit} className="space-y-10">
+        <form onSubmit={handleSubmit} className="space-y-10 min-w-0">
           {sections.map((sec) => (
-            <section key={sec.levelId} className="space-y-5">
-              <div className="bg-sky-50 border-2 border-sky-200 rounded-2xl px-4 py-3 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <h2 className="text-lg sm:text-xl font-black text-sky-950">
+            <section key={sec.levelId} className="space-y-5 min-w-0">
+              <div className="bg-sky-50 border-2 border-sky-200 rounded-2xl px-4 py-3 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 min-w-0">
+                <h2 className="text-lg sm:text-xl font-black text-sky-950 break-words [overflow-wrap:anywhere]">
                   {sec.title}
                 </h2>
                 <span className="text-[11px] font-black tracking-wider text-sky-700 uppercase">
@@ -1400,10 +1384,10 @@ export default function Nandu2026Page() {
                 </span>
               </div>
 
-              <div className="space-y-6">
+              <div className="space-y-6 min-w-0">
                 {sec.questions.map((q) => {
                   const userChoice = answers[q.key];
-                  const isCorrect = userChoice === q.correct;
+                  const isCorrect = userChoice === q.correctKey;
 
                   let cardBorder = 'border-slate-200';
                   if (submitted) {
@@ -1426,24 +1410,24 @@ export default function Nandu2026Page() {
                         </div>
 
                         {submitted && (
-                          <span className="text-sm font-black">
+                          <span className="text-sm font-black shrink-0">
                             {isCorrect ? t.pointsEarned(POINTS_PER_QUESTION) : t.pointsZero}
                           </span>
                         )}
                       </div>
 
-                      <div className="text-sm sm:text-base text-slate-900 font-bold leading-relaxed break-words">
+                      <div className="text-sm sm:text-base text-slate-900 font-bold leading-relaxed break-words [overflow-wrap:anywhere] min-w-0">
                         {q.prompt}
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 min-w-0">
                         {q.options.map((opt, optIdx) => {
-                          const optVal = extractPlainText(opt, isEn);
-                          const isSelected = userChoice === optVal;
+                          const letter = OPTION_LETTERS[optIdx] || String.fromCharCode(65 + optIdx);
+                          const isSelected = userChoice === letter;
                           let btnStyle = 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50';
 
                           if (submitted) {
-                            if (optVal === q.correct) {
+                            if (letter === q.correctKey) {
                               btnStyle = 'bg-emerald-600 text-white border-emerald-600 shadow-sm font-black';
                             } else if (isSelected && !isCorrect) {
                               btnStyle = 'bg-rose-600 text-white border-rose-600 font-black';
@@ -1459,19 +1443,19 @@ export default function Nandu2026Page() {
                               key={optIdx}
                               type="button"
                               disabled={submitted}
-                              onClick={() => handleSelect(q.key, optVal)}
+                              onClick={() => handleSelect(q.key, letter)}
                               className={`p-3 rounded-2xl border text-left text-xs sm:text-sm transition flex items-center gap-3 min-w-0 cursor-pointer ${btnStyle}`}
                             >
                               <span
                                 className={`w-6 h-6 rounded-xl flex items-center justify-center font-mono font-black text-xs shrink-0 border ${
-                                  isSelected || (submitted && optVal === q.correct)
+                                  isSelected || (submitted && letter === q.correctKey)
                                     ? 'bg-white/20 border-white/40 text-white'
                                     : 'bg-slate-100 border-slate-200 text-slate-700'
                                 }`}
                               >
-                                {String.fromCharCode(65 + optIdx)}
+                                {letter}
                               </span>
-                              <div className="font-mono font-bold leading-normal flex items-center flex-wrap break-words">
+                              <div className="font-mono font-bold leading-normal flex items-center flex-wrap break-words [overflow-wrap:anywhere] min-w-0">
                                 {opt}
                               </div>
                             </button>
@@ -1481,7 +1465,7 @@ export default function Nandu2026Page() {
 
                       <details
                         open={submitted}
-                        className={`group rounded-2xl text-xs sm:text-sm leading-relaxed border transition ${
+                        className={`group rounded-2xl text-xs sm:text-sm leading-relaxed border transition min-w-0 ${
                           submitted
                             ? isCorrect
                               ? 'bg-emerald-100/60 text-emerald-950 border-emerald-200'
@@ -1498,7 +1482,7 @@ export default function Nandu2026Page() {
                             <span className="text-xs font-bold text-sky-700 group-open:rotate-180 transition-transform">▼</span>
                           )}
                         </summary>
-                        <div className="px-3.5 pb-4 sm:px-4 pt-2 border-t border-slate-200/60 font-medium break-words">
+                        <div className="px-3.5 pb-4 sm:px-4 pt-2 border-t border-slate-200/60 font-medium break-words [overflow-wrap:anywhere] min-w-0">
                           {q.explain}
                         </div>
                       </details>
@@ -1560,7 +1544,9 @@ export default function Nandu2026Page() {
                   setSubmitted(false);
                   setScore(0);
                   setTimeLeft(TOTAL_TIME_SECONDS);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  if (typeof window !== 'undefined') {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
                 }}
                 className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-4 py-2 rounded-xl text-xs transition cursor-pointer"
               >

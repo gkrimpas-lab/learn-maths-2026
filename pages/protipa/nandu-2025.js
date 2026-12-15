@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/router';
 import Layout from '../../components/Layout';
 import { LAYOUT } from '../../shared/layout-config';
@@ -23,21 +23,6 @@ function Frac({ num, den, inline = true, small = false }) {
       <span className="self-start px-1 pt-[1.5px] text-center">{den}</span>
     </span>
   );
-}
-
-function extractPlainText(node, isEn = false) {
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map((n) => extractPlainText(n, isEn)).join('');
-  if (node && typeof node === 'object' && node.props) {
-    if (node.props.num !== undefined && node.props.den !== undefined) {
-      const n = extractPlainText(node.props.num, isEn).trim();
-      const d = extractPlainText(node.props.den, isEn).trim();
-      return `${n}/${d}`;
-    }
-    if (node.type === 'svg') return '';
-    return extractPlainText(node.props.children, isEn);
-  }
-  return '';
 }
 
 const LEVELS = [
@@ -169,9 +154,7 @@ function getAllSections(locale) {
                 '16 ενήλικες & 16 παιδιά· παιδικό εισιτήριο: 400 $',
                 '15 ενήλικες & 15 παιδιά· παιδικό εισιτήριο: 450 $'
               ],
-          correct: isEn
-            ? '15 adults & 15 children; child cinema ticket: $420'
-            : '15 ενήλικες & 15 παιδιά· παιδικό εισιτήριο: 420 $',
+          correctKey: 'A',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -292,9 +275,7 @@ function getAllSections(locale) {
                 'Περ.(ΑΓΔΦ)=90 cm· πλευρές ΑΓΕΦ: 26, 20, 14, 20 cm',
                 'Περ.(ΑΓΔΦ)=80 cm· πλευρές ΑΓΕΦ: 24, 16, 12, 16 cm'
               ],
-          correct: isEn
-            ? 'Perim(ACDF)=84 cm; ACEF sides: 24, 18, 12, 18 cm'
-            : 'Περ.(ΑΓΔΦ)=84 cm· πλευρές ΑΓΕΦ: 24, 18, 12, 18 cm',
+          correctKey: 'A',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -357,7 +338,7 @@ function getAllSections(locale) {
           options: isEn
             ? ['35 ways', '45 ways', '50 ways', '60 ways']
             : ['35 τρόποι', '45 τρόποι', '50 τρόποι', '60 τρόποι'],
-          correct: isEn ? '50 ways' : '50 τρόποι',
+          correctKey: 'C',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -441,13 +422,11 @@ function getAllSections(locale) {
                 'Περίσσεψαν: 10· Σακουλάκια: 47· Με 20 καραμέλες: 7',
                 'Περίσσεψαν: 5· Σακουλάκια: 46· Με 20 καραμέλες: 8'
               ],
-          correct: isEn
-            ? 'Leftover: 10; Total bags: 46; Bags of 20: 7'
-            : 'Περίσσεψαν: 10· Σακουλάκια: 46· Με 20 καραμέλες: 7',
+          correctKey: 'A',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
-                <svg viewBox="0 0 600 130" className="w-full h-auto max-w-[580px] mx-auto block select-none font-sans" role="img" aria-label="6 cycles = 42 bags (840 candies), then bags of 5, 10, 15, 20 (60 candies), leaving 10 candies">
+                <svg viewBox="0 0 600 130" className="w-full h-auto max-w-[580px] mx-auto block select-none font-sans" role="img" aria-label="6 cycles = 42 bags (840 candies), then bags of 5, 10, 15, 20 (50 candies), leaving 10 candies">
                   <rect x="25" y="16" width="265" height="54" rx="10" fill="#eff6ff" stroke="#3b82f6" strokeWidth="2" />
                   <text x="157.5" y="38" fontSize="11.5" fontWeight="bold" textAnchor="middle" fill="#1e3a8a">1 Cycle (7 bags): 5＋10＋…＋35 ＝ 140</text>
                   <text x="157.5" y="58" fontSize="12.5" fontWeight="black" textAnchor="middle" fill="#1d4ed8">6 Cycles ＝ 42 bags (840 candies; 60 left)</text>
@@ -501,11 +480,8 @@ function getAllSections(locale) {
               </p>
               <div className="bg-slate-50/90 p-3 rounded-2xl border border-slate-200">
                 <svg viewBox="0 0 420 265" className="w-full h-auto max-w-[370px] mx-auto block select-none font-sans" role="img" aria-label="Rectangle ACDF containing squares EFGH and BCDE with AG = 4 cm">
-                  {/* Τετράγωνο EFGH (90x90) πάνω αριστερά */}
                   <rect x="75" y="35" width="90" height="90" fill="#dbeafe" fillOpacity="0.6" stroke="#1e293b" strokeWidth="2.2" />
-                  {/* Ορθογώνιο ABGH (90x40) κάτω αριστερά, ώστε το συνολικό ύψος AF = 90 + 40 = 130 */}
                   <rect x="75" y="125" width="90" height="40" fill="#eff6ff" fillOpacity="0.5" stroke="#1e293b" strokeWidth="2.2" />
-                  {/* Τετράγωνο BCDE (130x130) δεξιά */}
                   <rect x="165" y="35" width="130" height="130" fill="#fef3c7" fillOpacity="0.55" stroke="#1e293b" strokeWidth="2.2" />
 
                   <text x="75" y="24" fontSize="13.5" fontWeight="black" textAnchor="middle" fill="#0f172a">F</text>
@@ -526,29 +502,26 @@ function getAllSections(locale) {
           ) : (
             <div className="space-y-3">
               <p>
-                Στο διπλανό σχήμα δίνονται: το ΑΓΔΦ είναι ορθογώνιο, τα ΕΦΓΗ και ΒΓΔΕ είναι τετράγωνα, ΑΓ ＝ 4 cm και περίμετρος του ΑΓΔΦ ＝ 70 cm. Ποια είναι η περίμετρος του ΑΒΕΦ και ποιο είναι το εμβαδόν του ΒΓΔΕ;
+                Στο διπλανό σχήμα δίνονται: το ΑΓΔΦ είναι ορθογώνιο, τα ΕΦΖΗ και ΒΓΔΕ είναι τετράγωνα, ΑΖ ＝ 4 cm και περίμετρος του ΑΓΔΦ ＝ 70 cm. Ποια είναι η περίμετρος του ΑΒΕΦ και ποιο είναι το εμβαδόν του ΒΓΔΕ;
               </p>
               <div className="bg-slate-50/90 p-3 rounded-2xl border border-slate-200">
-                <svg viewBox="0 0 420 265" className="w-full h-auto max-w-[370px] mx-auto block select-none font-sans" role="img" aria-label="Ορθογώνιο ΑΓΔΦ με τετράγωνα ΕΦΓΗ και ΒΓΔΕ και ΑΓ = 4 cm">
-                  {/* Τετράγωνο ΕΦΓΗ (90x90) πάνω αριστερά */}
+                <svg viewBox="0 0 420 265" className="w-full h-auto max-w-[370px] mx-auto block select-none font-sans" role="img" aria-label="Ορθογώνιο ΑΓΔΦ με τετράγωνα ΕΦΖΗ και ΒΓΔΕ και ΑΖ = 4 cm">
                   <rect x="75" y="35" width="90" height="90" fill="#dbeafe" fillOpacity="0.6" stroke="#1e293b" strokeWidth="2.2" />
-                  {/* Ορθογώνιο ΑΒΗΓ (90x40) κάτω αριστερά, ώστε το συνολικό ύψος ΑΦ = 90 + 40 = 130 */}
                   <rect x="75" y="125" width="90" height="40" fill="#eff6ff" fillOpacity="0.5" stroke="#1e293b" strokeWidth="2.2" />
-                  {/* Τετράγωνο ΒΓΔΕ (130x130) δεξιά */}
                   <rect x="165" y="35" width="130" height="130" fill="#fef3c7" fillOpacity="0.55" stroke="#1e293b" strokeWidth="2.2" />
 
                   <text x="75" y="24" fontSize="13.5" fontWeight="black" textAnchor="middle" fill="#0f172a">Φ</text>
                   <text x="165" y="24" fontSize="13.5" fontWeight="black" textAnchor="middle" fill="#0f172a">Ε</text>
                   <text x="295" y="24" fontSize="13.5" fontWeight="black" textAnchor="middle" fill="#0f172a">Δ</text>
 
-                  <text x="61" y="129" fontSize="13.5" fontWeight="black" fill="#0f172a">Γ</text>
+                  <text x="61" y="129" fontSize="13.5" fontWeight="black" fill="#0f172a">Ζ</text>
                   <text x="174" y="120" fontSize="13.5" fontWeight="black" fill="#0f172a">Η</text>
 
                   <text x="75" y="185" fontSize="13.5" fontWeight="black" textAnchor="middle" fill="#0f172a">Α</text>
                   <text x="165" y="185" fontSize="13.5" fontWeight="black" textAnchor="middle" fill="#0f172a">Β</text>
                   <text x="295" y="185" fontSize="13.5" fontWeight="black" textAnchor="middle" fill="#0f172a">Γ</text>
 
-                  <text x="36" y="149" fontSize="11.5" fontWeight="bold" fill="#1d4ed8">ΑΓ＝4</text>
+                  <text x="36" y="149" fontSize="11.5" fontWeight="bold" fill="#1d4ed8">ΑΖ＝4</text>
                 </svg>
               </div>
             </div>
@@ -566,9 +539,7 @@ function getAllSections(locale) {
                 'Περ.(ΑΒΕΦ)=48 cm· Εμβ.(ΒΓΔΕ)=196 cm²',
                 'Περ.(ΑΒΕΦ)=42 cm· Εμβ.(ΒΓΔΕ)=169 cm²'
               ],
-          correct: isEn
-            ? 'Perim(ABEF)=44 cm; Area(BCDE)=169 cm²'
-            : 'Περ.(ΑΒΕΦ)=44 cm· Εμβ.(ΒΓΔΕ)=169 cm²',
+          correctKey: 'A',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -596,7 +567,7 @@ function getAllSections(locale) {
           ) : (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
-                <svg viewBox="0 0 600 185" className="w-full h-auto max-w-[580px] mx-auto block select-none font-sans" role="img" aria-label="Υπολογισμένες διαστάσεις: τετράγωνο ΕΦΓΗ 9x9, ΒΓΔΕ 13x13, Περ.(ΑΒΕΦ) = 44 cm, Εμβ.(ΒΓΔΕ) = 169 cm²">
+                <svg viewBox="0 0 600 185" className="w-full h-auto max-w-[580px] mx-auto block select-none font-sans" role="img" aria-label="Υπολογισμένες διαστάσεις: τετράγωνο ΕΦΖΗ 9x9, ΒΓΔΕ 13x13, Περ.(ΑΒΕΦ) = 44 cm, Εμβ.(ΒΓΔΕ) = 169 cm²">
                   <rect x="45" y="26" width="90" height="90" fill="#dbeafe" stroke="#1d4ed8" strokeWidth="2" />
                   <rect x="45" y="116" width="90" height="40" fill="#eff6ff" stroke="#1e293b" strokeWidth="1.8" />
                   <rect x="135" y="26" width="130" height="130" fill="#dcfce7" stroke="#15803d" strokeWidth="2" />
@@ -612,7 +583,7 @@ function getAllSections(locale) {
                 </svg>
               </div>
               <div className="space-y-1.5 font-mono text-slate-900">
-                <div>• Έστω πλευρά του τετραγώνου ΕΦΓΗ το <strong>σ</strong>. Τότε ΑΦ ＝ σ ＋ 4 και το τετράγωνο ΒΓΔΕ έχει πλευρά <strong>σ ＋ 4</strong>.</div>
+                <div>• Έστω πλευρά του τετραγώνου ΕΦΖΗ το <strong>σ</strong>. Τότε ΑΦ ＝ σ ＋ 4 και το τετράγωνο ΒΓΔΕ έχει πλευρά <strong>σ ＋ 4</strong>.</div>
                 <div>• ΑΓ ＝ σ ＋ (σ ＋ 4) ＝ 2σ ＋ 4· Περ.(ΑΓΔΦ) ＝ 2·[(2σ ＋ 4) ＋ (σ ＋ 4)] ＝ 6σ ＋ 16 ＝ 70 ➔ <strong>σ ＝ 9 cm</strong>.</div>
                 <div className="text-emerald-700 font-bold">Περ.(ΑΒΕΦ) ＝ 2·(9 ＋ 13) ＝ 44 cm· Εμβ.(ΒΓΔΕ) ＝ 13 × 13 ＝ 169 cm².</div>
               </div>
@@ -671,7 +642,7 @@ function getAllSections(locale) {
           options: isEn
             ? ['4 ways', '6 ways', '9 ways', '12 ways']
             : ['4 τρόποι', '6 τρόποι', '9 τρόποι', '12 τρόποι'],
-          correct: isEn ? '6 ways' : '6 τρόποι',
+          correctKey: 'B',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -767,9 +738,7 @@ function getAllSections(locale) {
                 'Μπέα→Άνα: 250 μ.· Σέσι→Μπέα: 180 μ.· Σέσι→Ντέλφι: 190 μ.',
                 'Μπέα→Άνα: 220 μ.· Σέσι→Μπέα: 150 μ.· Σέσι→Ντέλφι: 240 μ.'
               ],
-          correct: isEn
-            ? 'Bea→Ana: 250 m; Cesi→Bea: 150 m; Cesi→Delfi: 210 m'
-            : 'Μπέα→Άνα: 250 μ.· Σέσι→Μπέα: 150 μ.· Σέσι→Ντέλφι: 210 μ.',
+          correctKey: 'A',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -894,9 +863,7 @@ function getAllSections(locale) {
                 'Περ.(ΑΓΔΕ)=176 cm· Εμβ.(ΒΓΔ)=720 cm²',
                 'Περ.(ΑΓΔΕ)=184 cm· Εμβ.(ΒΓΔ)=960 cm²'
               ],
-          correct: isEn
-            ? 'Perim(ACDE)=176 cm; Area(BCD)=864 cm²'
-            : 'Περ.(ΑΓΔΕ)=176 cm· Εμβ.(ΒΓΔ)=864 cm²',
+          correctKey: 'A',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
@@ -916,9 +883,9 @@ function getAllSections(locale) {
                 </svg>
               </div>
               <div className="space-y-1.5 font-mono text-slate-900">
-                <div>• Perim(ABDE) ＝ 2·(AB ＋ 3·AB) ＝ 8·AB ＝ 128 ➔ <strong>AB ＝ 16 cm</strong> and <strong>AE ＝ BD ＝ 48 cm</strong>.</div>
-                <div>• BC ＝ <Frac num="3" den="4" /> · 48 ＝ <strong>36 cm</strong>; CD ＝ 144 － 48 － 36 ＝ <strong>60 cm</strong>.</div>
-                <div className="text-emerald-700 font-bold">Perim(ACDE) ＝ (16 ＋ 36) ＋ 60 ＋ 16 ＋ 48 ＝ 176 cm; Area(BCD) ＝ (36 × 48) : 2 ＝ 864 cm².</div>
+                <div>• Let square EFGH have side <strong>s</strong>. Then AF ＝ s ＋ 4, and square BCDE has side <strong>s ＋ 4</strong>.</div>
+                <div>• AC ＝ s ＋ (s ＋ 4) ＝ 2s ＋ 4; Perim(ACDF) ＝ 2·[(2s ＋ 4) ＋ (s ＋ 4)] ＝ 6s ＋ 16 ＝ 70 ➔ <strong>s ＝ 9 cm</strong>.</div>
+                <div className="text-emerald-700 font-bold">Perim(ABEF) ＝ 2·(9 ＋ 13) ＝ 44 cm; Area(BCDE) ＝ 13 × 13 ＝ 169 cm².</div>
               </div>
             </div>
           ) : (
@@ -957,14 +924,14 @@ function getAllSections(locale) {
           options: isEn
             ? ['12 sets', '16 sets', '24 sets', '36 sets']
             : ['12 σύνολα', '16 σύνολα', '24 σύνολα', '36 σύνολα'],
-          correct: isEn ? '16 sets' : '16 σύνολα',
+          correctKey: 'B',
           explain: isEn ? (
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="bg-white/95 p-3 rounded-2xl border border-slate-200/90">
                 <svg viewBox="0 0 600 120" className="w-full h-auto max-w-[580px] mx-auto block select-none font-sans" role="img" aria-label="4S = 45 + 3u requires u = 1, S = 12, and 4 pairs summing to 11 with 2 choices per card = 16 sets">
                   <rect x="25" y="18" width="260" height="54" rx="10" fill="#eff6ff" stroke="#3b82f6" strokeWidth="2" />
                   <text x="155" y="39" fontSize="11.5" fontWeight="bold" textAnchor="middle" fill="#1e3a8a">4·S ＝ 45 ＋ 3·u (u＝1 ➔ S＝12)</text>
-                  <text x="155" y="59" fontSize="12" fontWeight="black" textAnchor="middle" fill="#1d4ed8">Pairs summing to 11: {2,9},{3,8},{4,7},{5,6}</text>
+                  <text x="155" y="59" fontSize="12" fontWeight="black" textAnchor="middle" fill="#1d4ed8">Pairs summing to 11: {'{2,9},{3,8},{4,7},{5,6}'}</text>
 
                   <rect x="310" y="18" width="265" height="54" rx="10" fill="#dcfce7" stroke="#16a34a" strokeWidth="2" />
                   <text x="442.5" y="40" fontSize="12" fontWeight="bold" textAnchor="middle" fill="#166534">Each card has 2 orders (ab or ba)</text>
@@ -974,7 +941,7 @@ function getAllSections(locale) {
                 </svg>
               </div>
               <div className="space-y-1.5 font-mono text-slate-900">
-                <div>• Total sum of digits across 4 cards is 4S ＝ 45 ＋ 3u; only <strong>u ＝ 1</strong> gives 4S ＝ 48 ➔ <strong>S ＝ 12</strong> with disjoint pairs summing to 11 ({2,9}, {3,8}, {4,7}, {5,6}).</div>
+                <div>• Total sum of digits across 4 cards is 4S ＝ 45 ＋ 3u; only <strong>u ＝ 1</strong> gives 4S ＝ 48 ➔ <strong>S ＝ 12</strong> with disjoint pairs summing to 11 ({'{2,9}'}, {'{3,8}'}, {'{4,7}'}, {'{5,6}'}).</div>
                 <div className="text-emerald-700 font-bold">Each of the 4 cards has 2 choices for hundreds/tens digits: 2⁴ ＝ 16 sets.</div>
               </div>
             </div>
@@ -984,7 +951,7 @@ function getAllSections(locale) {
                 <svg viewBox="0 0 600 120" className="w-full h-auto max-w-[580px] mx-auto block select-none font-sans" role="img" aria-label="4Α = 45 + 3μ δίνει μ = 1, Α = 12 και 4 ζεύγη με άθροισμα 11 και 2 επιλογές ανά κάρτα = 16 σύνολα">
                   <rect x="25" y="18" width="260" height="54" rx="10" fill="#eff6ff" stroke="#3b82f6" strokeWidth="2" />
                   <text x="155" y="39" fontSize="11.5" fontWeight="bold" textAnchor="middle" fill="#1e3a8a">4·Α ＝ 45 ＋ 3·μ (μ＝1 ➔ Α＝12)</text>
-                  <text x="155" y="59" fontSize="12" fontWeight="black" textAnchor="middle" fill="#1d4ed8">Ζεύγη με άθροισμα 11: {2,9},{3,8},{4,7},{5,6}</text>
+                  <text x="155" y="59" fontSize="12" fontWeight="black" textAnchor="middle" fill="#1d4ed8">Ζεύγη με άθροισμα 11: {'{2,9},{3,8},{4,7},{5,6}'}</text>
 
                   <rect x="310" y="18" width="265" height="54" rx="10" fill="#dcfce7" stroke="#16a34a" strokeWidth="2" />
                   <text x="442.5" y="40" fontSize="12" fontWeight="bold" textAnchor="middle" fill="#166534">Κάθε κάρτα έχει 2 σειρές (αβ ή βα)</text>
@@ -994,7 +961,7 @@ function getAllSections(locale) {
                 </svg>
               </div>
               <div className="space-y-1.5 font-mono text-slate-900">
-                <div>• Το άθροισμα όλων των ψηφίων στις 4 κάρτες είναι 4Α ＝ 45 ＋ 3μ· μόνο το <strong>μ ＝ 1</strong> δίνει 4Α ＝ 48 ➔ <strong>Α ＝ 12</strong> με ξένα ζεύγη αθροίσματος 11 ({2,9}, {3,8}, {4,7}, {5,6}).</div>
+                <div>• Το άθροισμα όλων των ψηφίων στις 4 κάρτες είναι 4Α ＝ 45 ＋ 3μ· μόνο το <strong>μ ＝ 1</strong> δίνει 4Α ＝ 48 ➔ <strong>Α ＝ 12</strong> με ξένα ζεύγη αθροίσματος 11 ({'{2,9}'}, {'{3,8}'}, {'{4,7}'}, {'{5,6}'}).</div>
                 <div className="text-emerald-700 font-bold">Κάθε μία από τις 4 κάρτες έχει 2 διατάξεις για εκατοντάδες/δεκάδες: 2⁴ ＝ 16 σύνολα.</div>
               </div>
             </div>
@@ -1007,6 +974,7 @@ function getAllSections(locale) {
 
 const TOTAL_TIME_SECONDS = 60 * 60;
 const POINTS_PER_QUESTION = 5;
+const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 
 export default function Nandu2025Page() {
   const router = useRouter();
@@ -1027,52 +995,56 @@ export default function Nandu2025Page() {
   const timerRef = useRef(null);
 
   useEffect(() => {
-    if (router.isReady && router.query.timer === '0') {
+    if (router?.isReady && router.query?.timer === '0') {
       setTimerEnabled(false);
     }
-  }, [router.isReady, router.query]);
+  }, [router?.isReady, router?.query?.timer]);
 
-  useEffect(() => {
-    setAnswers({});
-    setSubmitted(false);
-    setScore(0);
-  }, [locale]);
+  const calculateScore = useCallback(
+    (currentAnswers) => {
+      let s = 0;
+      allQuestions.forEach((q) => {
+        if (currentAnswers[q.key] === q.correctKey) s += POINTS_PER_QUESTION;
+      });
+      return s;
+    },
+    [allQuestions]
+  );
+
+  const handleSubmit = useCallback(
+    (e) => {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      if (submitted) return;
+      if (timerRef.current) clearInterval(timerRef.current);
+      setScore(calculateScore(answers));
+      setSubmitted(true);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [submitted, calculateScore, answers]
+  );
 
   useEffect(() => {
     if (!timerEnabled || submitted) return;
     timerRef.current = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
-          clearInterval(timerRef.current);
+          if (timerRef.current) clearInterval(timerRef.current);
           handleSubmit();
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
-    return () => clearInterval(timerRef.current);
-  }, [timerEnabled, submitted]);
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [timerEnabled, submitted, handleSubmit]);
 
-  const handleSelect = (qKey, optionVal) => {
+  const handleSelect = (qKey, letterVal) => {
     if (submitted) return;
-    setAnswers((prev) => ({ ...prev, [qKey]: optionVal }));
-  };
-
-  const calculateScore = (currentAnswers) => {
-    let s = 0;
-    allQuestions.forEach((q) => {
-      if (currentAnswers[q.key] === q.correct) s += POINTS_PER_QUESTION;
-    });
-    return s;
-  };
-
-  const handleSubmit = (e) => {
-    if (e) e.preventDefault();
-    if (submitted) return;
-    if (timerRef.current) clearInterval(timerRef.current);
-    setScore(calculateScore(answers));
-    setSubmitted(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setAnswers((prev) => ({ ...prev, [qKey]: letterVal }));
   };
 
   const formatTime = (seconds) => {
@@ -1081,7 +1053,7 @@ export default function Nandu2025Page() {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
-  const answeredCount = Object.keys(answers).length;
+  const answeredCount = Object.values(answers).filter(Boolean).length;
   const baseUrl = isEn ? 'https://learnmaths.gr/en' : 'https://learnmaths.gr';
 
   const schemaData = [
@@ -1107,20 +1079,20 @@ export default function Nandu2025Page() {
       <div className="w-full min-w-0 max-w-[1920px] 2xl:max-w-[2560px] mx-auto px-3 sm:px-6 lg:px-12 py-4 sm:py-6 pb-28 sm:pb-36 overflow-x-hidden text-slate-800 space-y-8">
 
         {/* HERO BANNER */}
-        <div className="bg-gradient-to-br from-sky-950 via-sky-800 to-cyan-800 rounded-3xl p-5 sm:p-7 text-white shadow-lg space-y-4">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div className="space-y-1.5">
+        <div className="bg-gradient-to-br from-sky-950 via-sky-800 to-cyan-800 rounded-3xl p-5 sm:p-7 text-white shadow-lg space-y-4 min-w-0">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 min-w-0">
+            <div className="space-y-1.5 min-w-0">
               <span className="inline-block bg-white/20 px-3 py-0.5 rounded-full text-[11px] font-black tracking-wider text-sky-100">
                 {toCleanUppercase(t.heroBadge)}
               </span>
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight break-words [overflow-wrap:anywhere]">
                 {t.heroTitle}
               </h1>
             </div>
 
             {timerEnabled && (
               <div
-                className={`px-4 py-2 rounded-2xl font-mono font-black text-base sm:text-lg flex items-center gap-2 shadow-inner ${
+                className={`px-4 py-2 rounded-2xl font-mono font-black text-base sm:text-lg flex items-center gap-2 shadow-inner shrink-0 ${
                   timeLeft < 300 ? 'bg-rose-500 text-white animate-pulse' : 'bg-white text-sky-950'
                 }`}
               >
@@ -1130,7 +1102,7 @@ export default function Nandu2025Page() {
             )}
           </div>
 
-          <p className="text-xs sm:text-sm text-sky-100/95 leading-relaxed max-w-3xl">
+          <p className="text-xs sm:text-sm text-sky-100/95 leading-relaxed max-w-3xl break-words [overflow-wrap:anywhere]">
             {t.heroSubtitle}
           </p>
 
@@ -1143,7 +1115,7 @@ export default function Nandu2025Page() {
 
         {/* ΑΠΟΤΕΛΕΣΜΑΤΑ */}
         {submitted && (
-          <div className="bg-white border-2 border-sky-300 rounded-3xl p-6 shadow-md text-center space-y-3">
+          <div className="bg-white border-2 border-sky-300 rounded-3xl p-6 shadow-md text-center space-y-3 min-w-0">
             <span className="text-4xl block">🏆</span>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900">{t.resultTitle}</h2>
             <div className="inline-block bg-sky-50 border border-sky-200 px-6 py-2 rounded-2xl">
@@ -1160,11 +1132,11 @@ export default function Nandu2025Page() {
         )}
 
         {/* ΚΑΙ ΤΑ 3 ΕΠΙΠΕΔΑ ΤΟ ΕΝΑ ΚΑΤΩ ΑΠΟ ΤΟ ΑΛΛΟ */}
-        <form onSubmit={handleSubmit} className="space-y-10">
+        <form onSubmit={handleSubmit} className="space-y-10 min-w-0">
           {sections.map((sec) => (
-            <section key={sec.levelId} className="space-y-5">
-              <div className="bg-sky-50 border-2 border-sky-200 rounded-2xl px-4 py-3 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <h2 className="text-lg sm:text-xl font-black text-sky-950">
+            <section key={sec.levelId} className="space-y-5 min-w-0">
+              <div className="bg-sky-50 border-2 border-sky-200 rounded-2xl px-4 py-3 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 min-w-0">
+                <h2 className="text-lg sm:text-xl font-black text-sky-950 break-words [overflow-wrap:anywhere]">
                   {sec.title}
                 </h2>
                 <span className="text-[11px] font-black tracking-wider text-sky-700 uppercase">
@@ -1172,10 +1144,10 @@ export default function Nandu2025Page() {
                 </span>
               </div>
 
-              <div className="space-y-6">
+              <div className="space-y-6 min-w-0">
                 {sec.questions.map((q) => {
                   const userChoice = answers[q.key];
-                  const isCorrect = userChoice === q.correct;
+                  const isCorrect = userChoice === q.correctKey;
 
                   let cardBorder = 'border-slate-200';
                   if (submitted) {
@@ -1198,24 +1170,24 @@ export default function Nandu2025Page() {
                         </div>
 
                         {submitted && (
-                          <span className="text-sm font-black">
+                          <span className="text-sm font-black shrink-0">
                             {isCorrect ? t.pointsEarned(POINTS_PER_QUESTION) : t.pointsZero}
                           </span>
                         )}
                       </div>
 
-                      <div className="text-sm sm:text-base text-slate-900 font-bold leading-relaxed break-words">
+                      <div className="text-sm sm:text-base text-slate-900 font-bold leading-relaxed break-words [overflow-wrap:anywhere] min-w-0">
                         {q.prompt}
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 min-w-0">
                         {q.options.map((opt, optIdx) => {
-                          const optVal = extractPlainText(opt, isEn);
-                          const isSelected = userChoice === optVal;
+                          const letter = OPTION_LETTERS[optIdx] || String.fromCharCode(65 + optIdx);
+                          const isSelected = userChoice === letter;
                           let btnStyle = 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50';
 
                           if (submitted) {
-                            if (optVal === q.correct) {
+                            if (letter === q.correctKey) {
                               btnStyle = 'bg-emerald-600 text-white border-emerald-600 shadow-sm font-black';
                             } else if (isSelected && !isCorrect) {
                               btnStyle = 'bg-rose-600 text-white border-rose-600 font-black';
@@ -1231,19 +1203,19 @@ export default function Nandu2025Page() {
                               key={optIdx}
                               type="button"
                               disabled={submitted}
-                              onClick={() => handleSelect(q.key, optVal)}
+                              onClick={() => handleSelect(q.key, letter)}
                               className={`p-3 rounded-2xl border text-left text-xs sm:text-sm transition flex items-center gap-3 min-w-0 cursor-pointer ${btnStyle}`}
                             >
                               <span
                                 className={`w-6 h-6 rounded-xl flex items-center justify-center font-mono font-black text-xs shrink-0 border ${
-                                  isSelected || (submitted && optVal === q.correct)
+                                  isSelected || (submitted && letter === q.correctKey)
                                     ? 'bg-white/20 border-white/40 text-white'
                                     : 'bg-slate-100 border-slate-200 text-slate-700'
                                 }`}
                               >
-                                {String.fromCharCode(65 + optIdx)}
+                                {letter}
                               </span>
-                              <div className="font-mono font-bold leading-normal flex items-center flex-wrap break-words">
+                              <div className="font-mono font-bold leading-normal flex items-center flex-wrap break-words [overflow-wrap:anywhere] min-w-0">
                                 {opt}
                               </div>
                             </button>
@@ -1253,7 +1225,7 @@ export default function Nandu2025Page() {
 
                       <details
                         open={submitted}
-                        className={`group rounded-2xl text-xs sm:text-sm leading-relaxed border transition ${
+                        className={`group rounded-2xl text-xs sm:text-sm leading-relaxed border transition min-w-0 ${
                           submitted
                             ? isCorrect
                               ? 'bg-emerald-100/60 text-emerald-950 border-emerald-200'
@@ -1270,7 +1242,7 @@ export default function Nandu2025Page() {
                             <span className="text-xs font-bold text-sky-700 group-open:rotate-180 transition-transform">▼</span>
                           )}
                         </summary>
-                        <div className="px-3.5 pb-4 sm:px-4 pt-2 border-t border-slate-200/60 font-medium break-words">
+                        <div className="px-3.5 pb-4 sm:px-4 pt-2 border-t border-slate-200/60 font-medium break-words [overflow-wrap:anywhere] min-w-0">
                           {q.explain}
                         </div>
                       </details>
@@ -1332,7 +1304,9 @@ export default function Nandu2025Page() {
                   setSubmitted(false);
                   setScore(0);
                   setTimeLeft(TOTAL_TIME_SECONDS);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  if (typeof window !== 'undefined') {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
                 }}
                 className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-4 py-2 rounded-xl text-xs transition cursor-pointer"
               >
