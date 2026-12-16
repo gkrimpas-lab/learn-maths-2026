@@ -228,36 +228,36 @@ function renderQuestionSvg(svgType, locale) {
   // Ερώτηση 3: Λίμνη με 10 νησιά και 12 γέφυρες από P σε Q
   if (svgType === 'q3') {
     const islands = [
-      { id: 'P', cx: 52, cy: 86, rx: 22, ry: 16, label: 'P' },
-      { id: 'n1', cx: 112, cy: 36, rx: 18, ry: 11 },
-      { id: 'n2', cx: 192, cy: 38, rx: 20, ry: 12 },
-      { id: 'n3', cx: 268, cy: 56, rx: 21, ry: 12 },
-      { id: 'c1', cx: 132, cy: 86, rx: 15, ry: 12 },
-      { id: 'c2', cx: 188, cy: 104, rx: 19, ry: 11 },
-      { id: 'n4', cx: 92, cy: 144, rx: 17, ry: 11 },
-      { id: 'n5', cx: 146, cy: 156, rx: 19, ry: 12 },
-      { id: 'n6', cx: 222, cy: 158, rx: 16, ry: 12 },
-      { id: 'Q', cx: 278, cy: 116, rx: 22, ry: 16, label: 'Q' }
+      { id: 'P', cx: 52, cy: 92, rx: 22, ry: 17, label: 'P' },
+      { id: 'n1', cx: 112, cy: 34, rx: 19, ry: 11 },
+      { id: 'n2', cx: 192, cy: 36, rx: 21, ry: 12 },
+      { id: 'n3', cx: 268, cy: 54, rx: 22, ry: 12 },
+      { id: 'c1', cx: 132, cy: 86, rx: 14, ry: 11 },
+      { id: 'c2', cx: 188, cy: 108, rx: 20, ry: 11 },
+      { id: 'n4', cx: 84, cy: 146, rx: 18, ry: 11 },
+      { id: 'n5', cx: 146, cy: 158, rx: 20, ry: 12 },
+      { id: 'n6', cx: 222, cy: 160, rx: 16, ry: 12 },
+      { id: 'Q', cx: 280, cy: 118, rx: 22, ry: 17, label: 'Q' }
     ];
+    // Ακριβώς 12 γέφυρες όπως στο σχήμα της εκφώνησης
     const bridges = [
-      [52, 86, 112, 36],
-      [52, 86, 132, 86],
-      [52, 86, 92, 144],
-      [112, 36, 192, 38],
-      [192, 38, 268, 56],
-      [192, 38, 132, 86],
-      [268, 56, 278, 116],
-      [132, 86, 188, 104],
-      [188, 104, 278, 116],
-      [188, 104, 146, 156],
-      [92, 144, 146, 156],
-      [146, 156, 222, 158],
-      [222, 158, 278, 116]
+      [52, 92, 112, 34],   // P - n1
+      [52, 92, 132, 86],   // P - c1
+      [52, 92, 84, 146],   // P - n4 (γέφυρα 1)
+      [112, 34, 192, 36],  // n1 - n2
+      [192, 36, 268, 54],  // n2 - n3 (γέφυρα 3)
+      [192, 36, 132, 86],  // n2 - c1
+      [268, 54, 280, 118], // n3 - Q (γέφυρα 4)
+      [146, 158, 188, 108],// n5 - c2
+      [188, 108, 280, 118],// c2 - Q
+      [84, 146, 146, 158], // n4 - n5 (γέφυρα 2)
+      [146, 158, 222, 160],// n5 - n6
+      [222, 160, 280, 118] // n6 - Q
     ];
     return (
       <div className="flex justify-center p-3 bg-slate-50 rounded-2xl border border-slate-200">
-        <svg viewBox="0 0 330 190" className="w-full max-w-[360px] h-auto select-none mx-auto block" role="img" aria-label={isEn ? '10 islands connected by bridges from P to Q' : '10 νησιά συνδεδεμένα με γέφυρες από το P στο Q'}>
-          <rect x="10" y="10" width="310" height="170" rx="22" fill="#cbd5e1" />
+        <svg viewBox="0 0 330 192" className="w-full max-w-[360px] h-auto select-none mx-auto block" role="img" aria-label={isEn ? 'Lake with 10 islands and 12 bridges from P to Q' : 'Λίμνη με 10 νησιά και 12 γέφυρες από το P στο Q'}>
+          <rect x="10" y="10" width="310" height="172" rx="22" fill="#cbd5e1" />
           {bridges.map(([x1, y1, x2, y2], i) => (
             <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#0f172a" strokeWidth="3.2" strokeLinecap="round" />
           ))}
@@ -275,7 +275,6 @@ function renderQuestionSvg(svgType, locale) {
       </div>
     );
   }
-
   // Ερώτηση 6: Καναπές (220 cm), Διθέσιος (160 cm), Πολυθρόνα (?)
   if (svgType === 'q6') {
     return (
@@ -809,52 +808,112 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '2',
       explain: isEn ? (
         <div className="space-y-3 font-mono text-slate-900">
-          <div>1. There are two non-intersecting routes from P to Q: an &ldquo;upper&rdquo; route and a &ldquo;lower&rdquo; route (starting with bridge <strong>1</strong>). Closing only one bridge cannot stop travel from P to Q.</div>
-          <div>2. Closing either bridge <strong>1</strong> or <strong>2</strong> together with either bridge <strong>3</strong> or <strong>4</strong> blocks both the upper and lower routes.</div>
-          <div>3. Therefore, the smallest number of bridges that need to be closed is <strong className="text-emerald-700">2</strong> (Choice <strong>B</strong>).</div>
-          <svg viewBox="0 0 260 110" className="w-full max-w-[270px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2 font-sans">
-            <rect x="6" y="6" width="248" height="98" rx="14" fill="#e2e8f0" />
-            <line x1="36" y1="54" x2="132" y2="26" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="132" y1="26" x2="224" y2="54" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="36" y1="54" x2="132" y2="84" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="132" y1="84" x2="224" y2="54" stroke="#0f172a" strokeWidth="2.5" />
-            <text x="58" y="84" fontSize="11" fontWeight="900" fill="#0f172a">1</text>
-            <text x="104" y="96" fontSize="11" fontWeight="900" fill="#0f172a">2</text>
-            <text x="172" y="32" fontSize="11" fontWeight="900" fill="#0f172a">3</text>
-            <text x="205" y="42" fontSize="11" fontWeight="900" fill="#0f172a">4</text>
-            <g stroke="#dc2626" strokeWidth="2.5">
-              <line x1="78" y1="62" x2="88" y2="72" /><line x1="88" y1="62" x2="78" y2="72" />
-              <line x1="184" y1="36" x2="194" y2="46" /><line x1="194" y1="36" x2="184" y2="46" />
+          <div>1. There are two distinct directions of travel from island P to island Q that do not intersect: an &ldquo;upper&rdquo; route (starting with one of the two upper bridges from P) and a &ldquo;lower&rdquo; route (starting with the lowest bridge from P, labelled <strong>1</strong>). Closing only one bridge cannot prevent travel from P to Q.</div>
+          <div>2. Closing either bridge <strong>1</strong> or <strong>2</strong> together with either bridge <strong>3</strong> or <strong>4</strong> closes both the upper and lower routes and prevents anyone from walking from P to Q.</div>
+          <div>3. Therefore, the smallest number of bridges that could be closed is <strong className="text-emerald-700">2</strong> (Choice <strong>B</strong>).</div>
+          <svg viewBox="0 0 330 192" className="w-full max-w-[340px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2 font-sans">
+            <rect x="8" y="8" width="314" height="176" rx="20" fill="#cbd5e1" />
+            {[
+              [52, 92, 112, 34],
+              [52, 92, 132, 86],
+              [52, 92, 84, 146],
+              [112, 34, 192, 36],
+              [192, 36, 268, 54],
+              [192, 36, 132, 86],
+              [268, 54, 280, 118],
+              [146, 158, 188, 108],
+              [188, 108, 280, 118],
+              [84, 146, 146, 158],
+              [146, 158, 222, 160],
+              [222, 160, 280, 118]
+            ].map(([x1, y1, x2, y2], i) => (
+              <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
+            ))}
+            {[
+              { id: 'P', cx: 52, cy: 92, rx: 22, ry: 17, label: 'P' },
+              { id: 'n1', cx: 112, cy: 34, rx: 19, ry: 11 },
+              { id: 'n2', cx: 192, cy: 36, rx: 21, ry: 12 },
+              { id: 'n3', cx: 268, cy: 54, rx: 22, ry: 12 },
+              { id: 'c1', cx: 132, cy: 86, rx: 14, ry: 11 },
+              { id: 'c2', cx: 188, cy: 108, rx: 20, ry: 11 },
+              { id: 'n4', cx: 84, cy: 146, rx: 18, ry: 11 },
+              { id: 'n5', cx: 146, cy: 158, rx: 20, ry: 12 },
+              { id: 'n6', cx: 222, cy: 160, rx: 16, ry: 12 },
+              { id: 'Q', cx: 280, cy: 118, rx: 22, ry: 17, label: 'Q' }
+            ].map((isl) => (
+              <g key={isl.id}>
+                <ellipse cx={isl.cx} cy={isl.cy} rx={isl.rx} ry={isl.ry} fill="#ffffff" stroke="#0f172a" strokeWidth="1.7" />
+                {isl.label && (
+                  <text x={isl.cx} y={isl.cy + 5} textAnchor="middle" fontSize="13" fontWeight="900" fill="#0f172a">
+                    {isl.label}
+                  </text>
+                )}
+              </g>
+            ))}
+            {/* Labels 1, 2, 3, 4 */}
+            <text x="54" y="128" fontSize="12" fontWeight="900" fill="#0f172a">1</text>
+            <text x="112" y="168" fontSize="12" fontWeight="900" fill="#0f172a">2</text>
+            <text x="234" y="34" fontSize="12" fontWeight="900" fill="#0f172a">3</text>
+            <text x="284" y="84" fontSize="12" fontWeight="900" fill="#0f172a">4</text>
+            {/* Closed bridges 2 and 4 highlighted with red X */}
+            <g stroke="#dc2626" strokeWidth="2.8">
+              <line x1="110" y1="146" x2="120" y2="156" /><line x1="120" y1="146" x2="110" y2="156" />
+              <line x1="269" y1="81" x2="279" y2="91" /><line x1="279" y1="81" x2="269" y2="91" />
             </g>
-            <circle cx="36" cy="54" r="11" fill="#ffffff" stroke="#0f172a" strokeWidth="1.8" />
-            <text x="36" y="58" textAnchor="middle" fontSize="11" fontWeight="900">P</text>
-            <circle cx="224" cy="54" r="11" fill="#ffffff" stroke="#0f172a" strokeWidth="1.8" />
-            <text x="224" y="58" textAnchor="middle" fontSize="11" fontWeight="900">Q</text>
           </svg>
         </div>
       ) : (
         <div className="space-y-3 font-mono text-slate-900">
-          <div>1. Υπάρχουν δύο διαδρομές από το P στο Q που δεν τέμνονται («άνω» και «κάτω», που ξεκινά από τη γέφυρα <strong>1</strong>). Με κλείσιμο μόνο μιας γέφυρας δεν εμποδίζεται η μετάβαση.</div>
-          <div>2. Κλείνοντας μία από τις γέφυρες <strong>1</strong> ή <strong>2</strong> μαζί με μία από τις γέφυρες <strong>3</strong> ή <strong>4</strong>, κλείνουν και η άνω και η κάτω διαδρομή.</div>
-          <div>3. Επομένως, ο μικρότερος αριθμός γεφυρών είναι <strong className="text-emerald-700">2</strong> (Επιλογή <strong>Β</strong>).</div>
-          <svg viewBox="0 0 260 110" className="w-full max-w-[270px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2 font-sans">
-            <rect x="6" y="6" width="248" height="98" rx="14" fill="#e2e8f0" />
-            <line x1="36" y1="54" x2="132" y2="26" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="132" y1="26" x2="224" y2="54" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="36" y1="54" x2="132" y2="84" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="132" y1="84" x2="224" y2="54" stroke="#0f172a" strokeWidth="2.5" />
-            <text x="58" y="84" fontSize="11" fontWeight="900" fill="#0f172a">1</text>
-            <text x="104" y="96" fontSize="11" fontWeight="900" fill="#0f172a">2</text>
-            <text x="172" y="32" fontSize="11" fontWeight="900" fill="#0f172a">3</text>
-            <text x="205" y="42" fontSize="11" fontWeight="900" fill="#0f172a">4</text>
-            <g stroke="#dc2626" strokeWidth="2.5">
-              <line x1="78" y1="62" x2="88" y2="72" /><line x1="88" y1="62" x2="78" y2="72" />
-              <line x1="184" y1="36" x2="194" y2="46" /><line x1="194" y1="36" x2="184" y2="46" />
+          <div>1. Υπάρχουν δύο διακριτές κατευθύνσεις μετάβασης από το νησί P στο νησί Q που δεν τέμνονται: μία «άνω» διαδρομή (που ξεκινά από μία από τις δύο πάνω γέφυρες από το P) και μία «κάτω» διαδρομή (που ξεκινά από την κατώτερη γέφυρα από το P, με αριθμό <strong>1</strong>). Κλείνοντας μόνο μία γέφυρα δεν εμποδίζεται η μετάβαση.</div>
+          <div>2. Κλείνοντας είτε τη γέφυρα <strong>1</strong> είτε τη γέφυρα <strong>2</strong> μαζί με είτε τη γέφυρα <strong>3</strong> είτε τη γέφυρα <strong>4</strong>, κλείνουν και η άνω και η κάτω διαδρομή και κανείς δεν μπορεί να πάει από το P στο Q.</div>
+          <div>3. Επομένως, ο μικρότερος αριθμός γεφυρών που θα έπρεπε να κλείσουν είναι <strong className="text-emerald-700">2</strong> (Επιλογή <strong>Β</strong>).</div>
+          <svg viewBox="0 0 330 192" className="w-full max-w-[340px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2 font-sans">
+            <rect x="8" y="8" width="314" height="176" rx="20" fill="#cbd5e1" />
+            {[
+              [52, 92, 112, 34],
+              [52, 92, 132, 86],
+              [52, 92, 84, 146],
+              [112, 34, 192, 36],
+              [192, 36, 268, 54],
+              [192, 36, 132, 86],
+              [268, 54, 280, 118],
+              [146, 158, 188, 108],
+              [188, 108, 280, 118],
+              [84, 146, 146, 158],
+              [146, 158, 222, 160],
+              [222, 160, 280, 118]
+            ].map(([x1, y1, x2, y2], i) => (
+              <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
+            ))}
+            {[
+              { id: 'P', cx: 52, cy: 92, rx: 22, ry: 17, label: 'P' },
+              { id: 'n1', cx: 112, cy: 34, rx: 19, ry: 11 },
+              { id: 'n2', cx: 192, cy: 36, rx: 21, ry: 12 },
+              { id: 'n3', cx: 268, cy: 54, rx: 22, ry: 12 },
+              { id: 'c1', cx: 132, cy: 86, rx: 14, ry: 11 },
+              { id: 'c2', cx: 188, cy: 108, rx: 20, ry: 11 },
+              { id: 'n4', cx: 84, cy: 146, rx: 18, ry: 11 },
+              { id: 'n5', cx: 146, cy: 158, rx: 20, ry: 12 },
+              { id: 'n6', cx: 222, cy: 160, rx: 16, ry: 12 },
+              { id: 'Q', cx: 280, cy: 118, rx: 22, ry: 17, label: 'Q' }
+            ].map((isl) => (
+              <g key={isl.id}>
+                <ellipse cx={isl.cx} cy={isl.cy} rx={isl.rx} ry={isl.ry} fill="#ffffff" stroke="#0f172a" strokeWidth="1.7" />
+                {isl.label && (
+                  <text x={isl.cx} y={isl.cy + 5} textAnchor="middle" fontSize="13" fontWeight="900" fill="#0f172a">
+                    {isl.label}
+                  </text>
+                )}
+              </g>
+            ))}
+            <text x="54" y="128" fontSize="12" fontWeight="900" fill="#0f172a">1</text>
+            <text x="112" y="168" fontSize="12" fontWeight="900" fill="#0f172a">2</text>
+            <text x="234" y="34" fontSize="12" fontWeight="900" fill="#0f172a">3</text>
+            <text x="284" y="84" fontSize="12" fontWeight="900" fill="#0f172a">4</text>
+            <g stroke="#dc2626" strokeWidth="2.8">
+              <line x1="110" y1="146" x2="120" y2="156" /><line x1="120" y1="146" x2="110" y2="156" />
+              <line x1="269" y1="81" x2="279" y2="91" /><line x1="279" y1="81" x2="269" y2="91" />
             </g>
-            <circle cx="36" cy="54" r="11" fill="#ffffff" stroke="#0f172a" strokeWidth="1.8" />
-            <text x="36" y="58" textAnchor="middle" fontSize="11" fontWeight="900">P</text>
-            <circle cx="224" cy="54" r="11" fill="#ffffff" stroke="#0f172a" strokeWidth="1.8" />
-            <text x="224" y="58" textAnchor="middle" fontSize="11" fontWeight="900">Q</text>
           </svg>
         </div>
       )
