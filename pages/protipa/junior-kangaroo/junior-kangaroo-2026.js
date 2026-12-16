@@ -135,7 +135,7 @@ function renderQuestionSvg(svgType, locale) {
   const isEn = locale === 'en';
   const t = I18N[locale];
 
-  // Ερώτηση 2: Τρίφυλλο κομμάτι 1x3 και τα ακριβή σχήματα Α, Β, Γ, Δ, Ε
+  // Ερώτηση 2: Τρίφυλλο κομμάτι 1x3 και σχήματα Α, Β, Γ, Δ, Ε
   if (svgType === 'q2') {
     const labels = isEn ? ['A', 'B', 'C', 'D', 'E'] : ['Α', 'Β', 'Γ', 'Δ', 'Ε'];
     return (
@@ -190,7 +190,7 @@ function renderQuestionSvg(svgType, locale) {
             </svg>
           </div>
 
-          {/* D: Base of 7 (cols 0-6), col 3 has 2 above (rows 1,2), col 6 has 3 above (rows 0,1,2) -> wait: 7 + 2 + 3 = 12 squares */}
+          {/* D: Base of 7 (cols 0-6), col 3 has 2 above (rows 1,2), col 6 has 3 above (rows 0,1,2) = 12 squares */}
           <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex flex-col items-center">
             <span className="text-xs font-black text-slate-800 mb-1 self-start">{labels[3]}</span>
             <svg viewBox="0 0 152 92" className="w-full max-w-[126px] h-auto select-none">
@@ -224,6 +224,7 @@ function renderQuestionSvg(svgType, locale) {
       </div>
     );
   }
+
   // Ερώτηση 3: Λίμνη με 10 νησιά και 12 γέφυρες από P σε Q
   if (svgType === 'q3') {
     const islands = [
@@ -280,7 +281,6 @@ function renderQuestionSvg(svgType, locale) {
     return (
       <div className="flex justify-center p-3 bg-slate-50 rounded-2xl border border-slate-200">
         <svg viewBox="0 0 390 115" className="w-full max-w-[420px] h-auto select-none font-sans mx-auto block" role="img" aria-label={isEn ? 'Sofa, love seat, and chair widths' : 'Πλάτη καναπέ, διθέσιου και πολυθρόνας'}>
-          {/* Sofa (3 seats + 2 arms = 220 cm) */}
           <text x="72" y="18" textAnchor="middle" fontSize="12" fontWeight="800" fill="#0f172a">{t.sofaLabel}</text>
           <rect x="12" y="24" width="120" height="12" fill="#94a3b8" stroke="#0f172a" strokeWidth="1.6" />
           <rect x="12" y="36" width="14" height="44" fill="#94a3b8" stroke="#0f172a" strokeWidth="1.6" />
@@ -290,7 +290,6 @@ function renderQuestionSvg(svgType, locale) {
           <rect x="118" y="36" width="14" height="44" fill="#94a3b8" stroke="#0f172a" strokeWidth="1.6" />
           <text x="72" y="99" textAnchor="middle" fontSize="12" fontWeight="900" fill="#0f172a">220 cm</text>
 
-          {/* Love seat (2 seats + 2 arms = 160 cm) */}
           <text x="206" y="18" textAnchor="middle" fontSize="12" fontWeight="800" fill="#0f172a">{t.loveSeatLabel}</text>
           <rect x="160" y="24" width="92" height="12" fill="#94a3b8" stroke="#0f172a" strokeWidth="1.6" />
           <rect x="160" y="36" width="14" height="44" fill="#94a3b8" stroke="#0f172a" strokeWidth="1.6" />
@@ -299,7 +298,6 @@ function renderQuestionSvg(svgType, locale) {
           <rect x="238" y="36" width="14" height="44" fill="#94a3b8" stroke="#0f172a" strokeWidth="1.6" />
           <text x="206" y="99" textAnchor="middle" fontSize="12" fontWeight="900" fill="#0f172a">160 cm</text>
 
-          {/* Chair (1 seat + 2 arms = ?) */}
           <text x="318" y="18" textAnchor="middle" fontSize="12" fontWeight="800" fill="#0f172a">{t.chairLabel}</text>
           <rect x="284" y="24" width="68" height="12" fill="#94a3b8" stroke="#0f172a" strokeWidth="1.6" />
           <rect x="284" y="36" width="14" height="44" fill="#94a3b8" stroke="#0f172a" strokeWidth="1.6" />
@@ -376,7 +374,6 @@ function renderQuestionSvg(svgType, locale) {
           <text x="46" y="86" textAnchor="middle" fontSize="18" fill="#0f172a">c</text>
           <text x="90" y="86" textAnchor="middle" fontSize="18" fill="#0f172a">d</text>
 
-          {/* Row arrows */}
           <line x1="112" y1="36" x2="138" y2="36" stroke="#0f172a" strokeWidth="1.6" />
           <polygon points="145,36 136,32 136,40" fill="#0f172a" />
           <text x="155" y="41" fontStyle="normal" fontWeight="800" fontSize="15" fill="#0f172a">2</text>
@@ -385,7 +382,6 @@ function renderQuestionSvg(svgType, locale) {
           <polygon points="145,80 136,76 136,84" fill="#0f172a" />
           <text x="155" y="85" fontStyle="normal" fontWeight="800" fontSize="15" fill="#0f172a">3</text>
 
-          {/* Column arrows */}
           <line x1="46" y1="102" x2="46" y2="122" stroke="#0f172a" strokeWidth="1.6" />
           <polygon points="46,129 42,120 50,120" fill="#0f172a" />
           <text x="46" y="146" textAnchor="middle" fontStyle="normal" fontWeight="800" fontSize="15" fill="#0f172a">1</text>
@@ -403,11 +399,8 @@ function renderQuestionSvg(svgType, locale) {
     return (
       <div className="flex justify-center p-3 bg-slate-50 rounded-2xl border border-slate-200">
         <svg viewBox="0 0 210 195" className="w-full max-w-[230px] h-auto select-none font-mono mx-auto block" role="img" aria-label={isEn ? 'Three overlapping squares of sides 3 cm, 5 cm, and 7 cm' : 'Τρία τετράγωνα με πλευρές 3 cm, 5 cm και 7 cm'}>
-          {/* Square 1: 3x3 (scaled 14px/cm -> 42x42), center at (37, 45) */}
           <rect x="16" y="24" width="42" height="42" fill="#cbd5e1" stroke="#0f172a" strokeWidth="1.8" />
-          {/* Square 2: 5x5 (70x70), top-left vertex at center of square 1 -> (37, 45), center at (72, 80) */}
           <rect x="37" y="45" width="70" height="70" fill="#94a3b8" fillOpacity="0.65" stroke="#0f172a" strokeWidth="1.8" />
-          {/* Square 3: 7x7 (98x98), top-left vertex at center of square 2 -> (72, 80) */}
           <rect x="72" y="80" width="98" height="98" fill="#64748b" fillOpacity="0.55" stroke="#0f172a" strokeWidth="1.8" />
 
           <text x="37" y="18" textAnchor="middle" fontSize="11" fontWeight="800" fill="#0f172a">3 cm</text>
@@ -418,7 +411,7 @@ function renderQuestionSvg(svgType, locale) {
     );
   }
 
-  // Ερώτηση 19: Σχήμα 5 κελιών (3 πάνω σειρά, 2 κάτω από το πρώτο)
+  // Ερώτηση 19: Σχήμα 5 κελιών
   if (svgType === 'q19') {
     return (
       <div className="flex justify-center p-3 bg-slate-50 rounded-2xl border border-slate-200">
@@ -488,28 +481,24 @@ function renderQuestionSvg(svgType, locale) {
     return (
       <div className="flex justify-center p-3 bg-slate-50 rounded-2xl border border-slate-200">
         <svg viewBox="0 0 220 155" className="w-full max-w-[240px] h-auto select-none mx-auto block" role="img" aria-label={isEn ? 'Map of four regions sharing borders' : 'Χάρτης τεσσάρων περιοχών με κοινά σύνορα'}>
-          {/* Top-left region */}
           <path
             d="M 24 88 C 16 62, 28 24, 62 18 C 92 14, 118 20, 148 16 L 122 48 C 122 72, 134 94, 112 106 C 92 114, 72 96, 52 104 Z"
             fill="#f8fafc"
             stroke="#0f172a"
             strokeWidth="2"
           />
-          {/* Right region */}
           <path
             d="M 148 16 C 176 26, 202 36, 198 66 C 194 94, 184 114, 152 114 L 118 104 C 134 92, 122 72, 122 48 Z"
             fill="#f1f5f9"
             stroke="#0f172a"
             strokeWidth="2"
           />
-          {/* Bottom-left small region */}
           <path
             d="M 24 88 L 52 104 C 58 118, 56 132, 46 138 C 28 134, 20 112, 24 88 Z"
             fill="#e2e8f0"
             stroke="#0f172a"
             strokeWidth="2"
           />
-          {/* Bottom-right large region */}
           <path
             d="M 52 104 C 72 96, 92 114, 112 106 L 118 104 L 152 114 C 132 132, 92 144, 46 138 C 56 132, 58 118, 52 104 Z"
             fill="#f8fafc"
@@ -548,17 +537,17 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '5',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Legs of 3 flies and 2 spiders: 3 · 6 ＋ 2 · 8 ＝ 18 ＋ 16 ＝ <strong>34 legs</strong>.</div>
-          <div>2. Legs of 7 chickens: 7 · 2 ＝ <strong>14 legs</strong>.</div>
-          <div>3. Remaining legs for dogs: 34 － 14 ＝ <strong>20 legs</strong>.</div>
-          <div>4. Since each dog has 4 legs, number of dogs ＝ <Frac num="20" den="4" /> ＝ <strong className="text-emerald-700">5</strong> (Choice <strong>D</strong>).</div>
+          <div>1. Three flies and two spiders have 3 · 6 ＋ 2 · 8 ＝ 18 ＋ 16 ＝ <strong>34 legs</strong> in total.</div>
+          <div>2. Seven chickens have 7 · 2 ＝ <strong>14 legs</strong> in total.</div>
+          <div>3. The dogs therefore have 34 － 14 ＝ <strong>20 legs</strong> in total.</div>
+          <div>4. Since each dog has 4 legs, the number of dogs is <Frac num="20" den="4" /> ＝ <strong className="text-emerald-700">5</strong> (Choice <strong>D</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Πόδια από 3 μύγες και 2 αράχνες: 3 · 6 ＋ 2 · 8 ＝ 18 ＋ 16 ＝ <strong>34 πόδια</strong>.</div>
-          <div>2. Πόδια από 7 κότες: 7 · 2 ＝ <strong>14 πόδια</strong>.</div>
-          <div>3. Υπόλοιπο ποδιών για τους σκύλους: 34 － 14 ＝ <strong>20 πόδια</strong>.</div>
-          <div>4. Επειδή κάθε σκύλος έχει 4 πόδια, πλήθος σκύλων ＝ <Frac num="20" den="4" /> ＝ <strong className="text-emerald-700">5</strong> (Επιλογή <strong>Δ</strong>).</div>
+          <div>1. Οι τρεις μύγες και οι δύο αράχνες έχουν συνολικά 3 · 6 ＋ 2 · 8 ＝ 18 ＋ 16 ＝ <strong>34 πόδια</strong>.</div>
+          <div>2. Οι επτά κότες έχουν συνολικά 7 · 2 ＝ <strong>14 πόδια</strong>.</div>
+          <div>3. Συνεπώς, οι σκύλοι έχουν συνολικά 34 － 14 ＝ <strong>20 πόδια</strong>.</div>
+          <div>4. Επειδή κάθε σκύλος έχει 4 πόδια, ο αριθμός των σκύλων είναι <Frac num="20" den="4" /> ＝ <strong className="text-emerald-700">5</strong> (Επιλογή <strong>Δ</strong>).</div>
         </div>
       )
     },
@@ -589,28 +578,24 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: isEn ? 'E' : 'Ε',
       explain: isEn ? (
         <div className="space-y-3 font-mono text-slate-900">
-          <div>1. In <strong>E</strong>, the two squares at the ends of the two left &ldquo;prongs&rdquo; and the two squares at the end of the right &ldquo;spike&rdquo; can only be filled with three horizontal 1×3 strips.</div>
-          <div>2. However, placing those three horizontal strips leaves three disconnected squares (marked with <strong>×</strong>), which cannot be covered by the fourth 1×3 strip.</div>
-          <div>3. The diagrams below show how <strong>A, B, C, and D</strong> can each be made with four 1×3 copies (different colors), while <strong>E</strong> cannot (Choice <strong>E</strong>).</div>
+          <div>1. In shape <strong>E</strong>, the two squares at the ends of the two left &ldquo;prongs&rdquo; and the two squares at the end of the right &ldquo;spike&rdquo; can only be filled with horizontal copies of the 1×3 shape.</div>
+          <div>2. However, this leaves three disconnected squares (marked with <strong>×</strong>), which cannot be filled by the fourth copy of the 1×3 shape.</div>
+          <div>3. The diagrams below show how <strong>A, B, C, and D</strong> can each be formed with four 1×3 copies, while <strong>E</strong> cannot (Choice <strong>E</strong>).</div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2">
             {/* A ✓ */}
             <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center">
               <span className="text-[11px] font-black text-emerald-700 self-start">A ✓</span>
               <svg viewBox="0 0 88 88" className="w-full max-w-[80px] h-auto select-none mt-1">
-                {/* Top 3 (cols 0,1,2 row 0) */}
                 <rect x="4" y="4" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="24" y1="4" x2="24" y2="24" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="44" y1="4" x2="44" y2="24" stroke="#0f172a" strokeWidth="1.2" />
-                {/* Right 3 (col 3 rows 0,1,2) */}
                 <rect x="64" y="4" width="20" height="60" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="64" y1="24" x2="84" y2="24" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="64" y1="44" x2="84" y2="44" stroke="#0f172a" strokeWidth="1.2" />
-                {/* Bottom 3 (cols 1,2,3 row 3) */}
                 <rect x="24" y="64" width="60" height="20" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="44" y1="64" x2="44" y2="84" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="64" y1="64" x2="64" y2="84" stroke="#0f172a" strokeWidth="1.2" />
-                {/* Left 3 (col 0 rows 1,2,3) */}
                 <rect x="4" y="24" width="20" height="60" fill="#fde047" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="4" y1="44" x2="24" y2="44" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="4" y1="64" x2="24" y2="64" stroke="#0f172a" strokeWidth="1.2" />
@@ -640,19 +625,15 @@ function getQuestionsJuniorKangaroo2026(locale) {
             <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center">
               <span className="text-[11px] font-black text-emerald-700 self-start">C ✓</span>
               <svg viewBox="0 0 148 68" className="w-full max-w-[116px] h-auto select-none mt-1">
-                {/* Top-left 3 (cols 0,1,2) */}
                 <rect x="4" y="4" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="24" y1="4" x2="24" y2="24" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="44" y1="4" x2="44" y2="24" stroke="#0f172a" strokeWidth="1.2" />
-                {/* Bottom-left 3 (cols 0,1,2) */}
                 <rect x="4" y="44" width="60" height="20" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="24" y1="44" x2="24" y2="64" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="44" y1="44" x2="44" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                {/* Vertical middle 3 (col 3 rows 0,1,2) */}
                 <rect x="64" y="4" width="20" height="60" fill="#fde047" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="64" y1="24" x2="84" y2="24" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="64" y1="44" x2="84" y2="44" stroke="#0f172a" strokeWidth="1.2" />
-                {/* Right-middle 3 (cols 4,5,6) */}
                 <rect x="84" y="24" width="60" height="20" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="104" y1="24" x2="104" y2="44" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="124" y1="24" x2="124" y2="44" stroke="#0f172a" strokeWidth="1.2" />
@@ -663,19 +644,15 @@ function getQuestionsJuniorKangaroo2026(locale) {
             <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center">
               <span className="text-[11px] font-black text-emerald-700 self-start">D ✓</span>
               <svg viewBox="0 0 148 88" className="w-full max-w-[116px] h-auto select-none mt-1">
-                {/* Base left 3 (cols 0,1,2) */}
                 <rect x="4" y="64" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="24" y1="64" x2="24" y2="84" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="44" y1="64" x2="44" y2="84" stroke="#0f172a" strokeWidth="1.2" />
-                {/* Vertical middle 3 (col 3 rows 1,2,3) */}
                 <rect x="64" y="24" width="20" height="60" fill="#fde047" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="64" y1="44" x2="84" y2="44" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="64" y1="64" x2="84" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                {/* Base right-ish 3 (cols 4,5,6 row 3) */}
                 <rect x="84" y="64" width="60" height="20" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="104" y1="64" x2="104" y2="84" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="124" y1="64" x2="124" y2="84" stroke="#0f172a" strokeWidth="1.2" />
-                {/* Vertical right 3 (col 6 rows 0,1,2) */}
                 <rect x="124" y="4" width="20" height="60" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="124" y1="24" x2="144" y2="24" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="124" y1="44" x2="144" y2="44" stroke="#0f172a" strokeWidth="1.2" />
@@ -686,25 +663,19 @@ function getQuestionsJuniorKangaroo2026(locale) {
             <div className="bg-rose-50/70 p-2 rounded-xl border border-rose-300 flex flex-col items-center col-span-2 sm:col-span-1">
               <span className="text-[11px] font-black text-rose-800 self-start">E ✗</span>
               <svg viewBox="0 0 128 68" className="w-full max-w-[106px] h-auto select-none mt-1 font-sans">
-                {/* Top-left 3 (cols 0,1,2) */}
                 <rect x="4" y="4" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="24" y1="4" x2="24" y2="24" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="44" y1="4" x2="44" y2="24" stroke="#0f172a" strokeWidth="1.2" />
-                {/* Disconnected square top col 3 */}
                 <rect x="64" y="4" width="20" height="20" fill="#fee2e2" stroke="#0f172a" strokeWidth="1.5" />
                 <text x="74" y="18" textAnchor="middle" fontSize="12" fontWeight="900" fill="#dc2626">×</text>
-                {/* Disconnected square mid col 2 */}
                 <rect x="44" y="24" width="20" height="20" fill="#fee2e2" stroke="#0f172a" strokeWidth="1.5" />
                 <text x="54" y="38" textAnchor="middle" fontSize="12" fontWeight="900" fill="#dc2626">×</text>
-                {/* Right-middle 3 (cols 3,4,5) */}
                 <rect x="64" y="24" width="60" height="20" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="84" y1="24" x2="84" y2="44" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="104" y1="24" x2="104" y2="44" stroke="#0f172a" strokeWidth="1.2" />
-                {/* Bottom-left 3 (cols 0,1,2) */}
                 <rect x="4" y="44" width="60" height="20" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="24" y1="44" x2="24" y2="64" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="44" y1="44" x2="44" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                {/* Disconnected square bot col 3 */}
                 <rect x="64" y="44" width="20" height="20" fill="#fee2e2" stroke="#0f172a" strokeWidth="1.5" />
                 <text x="74" y="58" textAnchor="middle" fontSize="12" fontWeight="900" fill="#dc2626">×</text>
               </svg>
@@ -713,9 +684,9 @@ function getQuestionsJuniorKangaroo2026(locale) {
         </div>
       ) : (
         <div className="space-y-3 font-mono text-slate-900">
-          <div>1. Στο σχήμα <strong>Ε</strong>, τα δύο ακραία τετράγωνα στις δύο αριστερές «προεξοχές» και τα δύο ακραία τετράγωνα στη δεξιά «μύτη» μπορούν να καλυφθούν μόνο με τρία οριζόντια κομμάτια 1×3.</div>
-          <div>2. Όμως, τοποθετώντας αυτά τα τρία οριζόντια κομμάτια, απομένουν τρία τετράγωνα που δεν είναι ενωμένα μεταξύ τους (σημειωμένα με <strong>×</strong>) και άρα δεν μπορούν να καλυφθούν από το 4ο κομμάτι 1×3.</div>
-          <div>3. Τα παρακάτω σχήματα δείχνουν έναν τρόπο με τον οποίο φτιάχνεται καθένα από τα <strong>Α, Β, Γ, Δ</strong> με τέσσερα κομμάτια 1×3 (διαφορετικά χρώματα), ενώ το <strong>Ε</strong> δεν φτιάχνεται (Επιλογή <strong>Ε</strong>).</div>
+          <div>1. Στο σχήμα <strong>Ε</strong>, τα δύο τετράγωνα στα άκρα των δύο αριστερών «προεξοχών» και τα δύο τετράγωνα στο άκρο της δεξιάς «μύτης» μπορούν να καλυφθούν μόνο με οριζόντια αντίγραφα του σχήματος των τριών τετραγώνων.</div>
+          <div>2. Όμως, έτσι μένουν τρία τετράγωνα που δεν είναι ενωμένα μεταξύ τους (με <strong>×</strong>), άρα δεν μπορούν να καλυφθούν από το τέταρτο αντίγραφο.</div>
+          <div>3. Τα παρακάτω σχήματα δείχνουν έναν τρόπο με τον οποίο φτιάχνεται καθένα από τα <strong>Α, Β, Γ, Δ</strong> με τέσσερα κομμάτια 1×3, ενώ το <strong>Ε</strong> δεν μπορεί να φτιαχτεί (Επιλογή <strong>Ε</strong>).</div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2">
             {/* Α ✓ */}
@@ -835,60 +806,55 @@ function getQuestionsJuniorKangaroo2026(locale) {
         { key: isEn ? 'D' : 'Δ', label: '4', raw: '4' },
         { key: 'E', label: '5', raw: '5' }
       ],
-      correctRaw: '3',
+      correctRaw: '2',
       explain: isEn ? (
         <div className="space-y-3 font-mono text-slate-900">
-          <div>1. Closing 1 or 2 bridges still leaves at least one connected route from P to Q around the lake or through the middle islands.</div>
-          <div>2. Closing <strong>3 bridges</strong>—for instance, the two bridges entering the upper-middle island from the left and the bridge entering the lower-middle island from the bottom-left—completely blocks every path from P to Q.</div>
-          <div>3. Smallest number of bridges ＝ <strong className="text-emerald-700">3</strong> (Choice <strong>C</strong>).</div>
-          <svg viewBox="0 0 260 110" className="w-full max-w-[270px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2">
+          <div>1. There are two non-intersecting routes from P to Q: an &ldquo;upper&rdquo; route and a &ldquo;lower&rdquo; route (starting with bridge <strong>1</strong>). Closing only one bridge cannot stop travel from P to Q.</div>
+          <div>2. Closing either bridge <strong>1</strong> or <strong>2</strong> together with either bridge <strong>3</strong> or <strong>4</strong> blocks both the upper and lower routes.</div>
+          <div>3. Therefore, the smallest number of bridges that need to be closed is <strong className="text-emerald-700">2</strong> (Choice <strong>B</strong>).</div>
+          <svg viewBox="0 0 260 110" className="w-full max-w-[270px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2 font-sans">
             <rect x="6" y="6" width="248" height="98" rx="14" fill="#e2e8f0" />
-            <line x1="36" y1="56" x2="104" y2="26" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="36" y1="56" x2="104" y2="56" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="36" y1="56" x2="104" y2="86" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="104" y1="26" x2="164" y2="26" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="104" y1="56" x2="164" y2="56" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="104" y1="86" x2="164" y2="86" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="164" y1="26" x2="224" y2="56" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="164" y1="56" x2="224" y2="56" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="164" y1="86" x2="224" y2="56" stroke="#0f172a" strokeWidth="2.5" />
-            {/* 3 closed bridges marked with X */}
+            <line x1="36" y1="54" x2="132" y2="26" stroke="#0f172a" strokeWidth="2.5" />
+            <line x1="132" y1="26" x2="224" y2="54" stroke="#0f172a" strokeWidth="2.5" />
+            <line x1="36" y1="54" x2="132" y2="84" stroke="#0f172a" strokeWidth="2.5" />
+            <line x1="132" y1="84" x2="224" y2="54" stroke="#0f172a" strokeWidth="2.5" />
+            <text x="58" y="84" fontSize="11" fontWeight="900" fill="#0f172a">1</text>
+            <text x="104" y="96" fontSize="11" fontWeight="900" fill="#0f172a">2</text>
+            <text x="172" y="32" fontSize="11" fontWeight="900" fill="#0f172a">3</text>
+            <text x="205" y="42" fontSize="11" fontWeight="900" fill="#0f172a">4</text>
             <g stroke="#dc2626" strokeWidth="2.5">
-              <line x1="65" y1="36" x2="75" y2="46" /><line x1="75" y1="36" x2="65" y2="46" />
-              <line x1="65" y1="51" x2="75" y2="61" /><line x1="75" y1="51" x2="65" y2="61" />
-              <line x1="65" y1="66" x2="75" y2="76" /><line x1="75" y1="66" x2="65" y2="76" />
+              <line x1="78" y1="62" x2="88" y2="72" /><line x1="88" y1="62" x2="78" y2="72" />
+              <line x1="184" y1="36" x2="194" y2="46" /><line x1="194" y1="36" x2="184" y2="46" />
             </g>
-            <circle cx="36" cy="56" r="11" fill="#ffffff" stroke="#0f172a" strokeWidth="1.8" />
-            <text x="36" y="60" textAnchor="middle" fontSize="11" fontWeight="900">P</text>
-            <circle cx="224" cy="56" r="11" fill="#ffffff" stroke="#0f172a" strokeWidth="1.8" />
-            <text x="224" y="60" textAnchor="middle" fontSize="11" fontWeight="900">Q</text>
+            <circle cx="36" cy="54" r="11" fill="#ffffff" stroke="#0f172a" strokeWidth="1.8" />
+            <text x="36" y="58" textAnchor="middle" fontSize="11" fontWeight="900">P</text>
+            <circle cx="224" cy="54" r="11" fill="#ffffff" stroke="#0f172a" strokeWidth="1.8" />
+            <text x="224" y="58" textAnchor="middle" fontSize="11" fontWeight="900">Q</text>
           </svg>
         </div>
       ) : (
         <div className="space-y-3 font-mono text-slate-900">
-          <div>1. Κλείνοντας 1 ή 2 γέφυρες παραμένει τουλάχιστον μία διαδρομή από το P στο Q (περιμετρικά ή μέσω των κεντρικών νησιών).</div>
-          <div>2. Κλείνοντας <strong>3 γέφυρες</strong> (π.χ. τις τρεις συνδέσεις μετά την αφετηρία P προς τα κεντρικά νησιά, όπως σημειώνεται με κόκκινο ×), αποκόπτεται κάθε πέρασμα από το P στο Q.</div>
-          <div>3. Ελάχιστος αριθμός γεφυρών ＝ <strong className="text-emerald-700">3</strong> (Επιλογή <strong>Γ</strong>).</div>
-          <svg viewBox="0 0 260 110" className="w-full max-w-[270px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2">
+          <div>1. Υπάρχουν δύο διαδρομές από το P στο Q που δεν τέμνονται («άνω» και «κάτω», που ξεκινά από τη γέφυρα <strong>1</strong>). Με κλείσιμο μόνο μιας γέφυρας δεν εμποδίζεται η μετάβαση.</div>
+          <div>2. Κλείνοντας μία από τις γέφυρες <strong>1</strong> ή <strong>2</strong> μαζί με μία από τις γέφυρες <strong>3</strong> ή <strong>4</strong>, κλείνουν και η άνω και η κάτω διαδρομή.</div>
+          <div>3. Επομένως, ο μικρότερος αριθμός γεφυρών είναι <strong className="text-emerald-700">2</strong> (Επιλογή <strong>Β</strong>).</div>
+          <svg viewBox="0 0 260 110" className="w-full max-w-[270px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2 font-sans">
             <rect x="6" y="6" width="248" height="98" rx="14" fill="#e2e8f0" />
-            <line x1="36" y1="56" x2="104" y2="26" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="36" y1="56" x2="104" y2="56" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="36" y1="56" x2="104" y2="86" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="104" y1="26" x2="164" y2="26" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="104" y1="56" x2="164" y2="56" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="104" y1="86" x2="164" y2="86" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="164" y1="26" x2="224" y2="56" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="164" y1="56" x2="224" y2="56" stroke="#0f172a" strokeWidth="2.5" />
-            <line x1="164" y1="86" x2="224" y2="56" stroke="#0f172a" strokeWidth="2.5" />
+            <line x1="36" y1="54" x2="132" y2="26" stroke="#0f172a" strokeWidth="2.5" />
+            <line x1="132" y1="26" x2="224" y2="54" stroke="#0f172a" strokeWidth="2.5" />
+            <line x1="36" y1="54" x2="132" y2="84" stroke="#0f172a" strokeWidth="2.5" />
+            <line x1="132" y1="84" x2="224" y2="54" stroke="#0f172a" strokeWidth="2.5" />
+            <text x="58" y="84" fontSize="11" fontWeight="900" fill="#0f172a">1</text>
+            <text x="104" y="96" fontSize="11" fontWeight="900" fill="#0f172a">2</text>
+            <text x="172" y="32" fontSize="11" fontWeight="900" fill="#0f172a">3</text>
+            <text x="205" y="42" fontSize="11" fontWeight="900" fill="#0f172a">4</text>
             <g stroke="#dc2626" strokeWidth="2.5">
-              <line x1="65" y1="36" x2="75" y2="46" /><line x1="75" y1="36" x2="65" y2="46" />
-              <line x1="65" y1="51" x2="75" y2="61" /><line x1="75" y1="51" x2="65" y2="61" />
-              <line x1="65" y1="66" x2="75" y2="76" /><line x1="75" y1="66" x2="65" y2="76" />
+              <line x1="78" y1="62" x2="88" y2="72" /><line x1="88" y1="62" x2="78" y2="72" />
+              <line x1="184" y1="36" x2="194" y2="46" /><line x1="194" y1="36" x2="184" y2="46" />
             </g>
-            <circle cx="36" cy="56" r="11" fill="#ffffff" stroke="#0f172a" strokeWidth="1.8" />
-            <text x="36" y="60" textAnchor="middle" fontSize="11" fontWeight="900">P</text>
-            <circle cx="224" cy="56" r="11" fill="#ffffff" stroke="#0f172a" strokeWidth="1.8" />
-            <text x="224" y="60" textAnchor="middle" fontSize="11" fontWeight="900">Q</text>
+            <circle cx="36" cy="54" r="11" fill="#ffffff" stroke="#0f172a" strokeWidth="1.8" />
+            <text x="36" y="58" textAnchor="middle" fontSize="11" fontWeight="900">P</text>
+            <circle cx="224" cy="54" r="11" fill="#ffffff" stroke="#0f172a" strokeWidth="1.8" />
+            <text x="224" y="58" textAnchor="middle" fontSize="11" fontWeight="900">Q</text>
           </svg>
         </div>
       )
@@ -911,17 +877,15 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '6',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. In each equal time interval, Beth solves <strong>3</strong> puzzles while Amy solves <strong>2</strong>, so together they solve 3 ＋ 2 ＝ <strong>5 puzzles</strong>.</div>
-          <div>2. Total intervals ＝ <Frac num="30" den="5" /> ＝ <strong>6 intervals</strong>.</div>
-          <div>3. Beth solved 6 · 3 ＝ <strong>18</strong> puzzles and Amy solved 6 · 2 ＝ <strong>12</strong> puzzles.</div>
-          <div>4. Beth solved 18 － 12 ＝ <strong className="text-emerald-700">6</strong> more puzzles than Amy (Choice <strong>C</strong>).</div>
+          <div>1. In each block of time where Beth solves 3 and Amy solves 2, they solve 3 ＋ 2 ＝ <strong>5 puzzles</strong> together.</div>
+          <div>2. Since they solved 30 puzzles in total, there are <Frac num="30" den="5" /> ＝ <strong>6 blocks of time</strong>.</div>
+          <div>3. In each block Beth solves 1 more puzzle than Amy, so she solved 6 · 1 ＝ <strong className="text-emerald-700">6</strong> more puzzles than Amy (Choice <strong>C</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Σε κάθε ίσο χρονικό διάστημα η Μπεθ λύνει <strong>3</strong> γρίφους και η Έιμι <strong>2</strong>, άρα μαζί λύνουν 3 ＋ 2 ＝ <strong>5 γρίφους</strong>.</div>
-          <div>2. Πλήθος διαστημάτων ＝ <Frac num="30" den="5" /> ＝ <strong>6 διαστήματα</strong>.</div>
-          <div>3. Η Μπεθ έλυσε 6 · 3 ＝ <strong>18</strong> γρίφους και η Έιμι 6 · 2 ＝ <strong>12</strong> γρίφους.</div>
-          <div>4. Η Μπεθ έλυσε 18 － 12 ＝ <strong className="text-emerald-700">6</strong> περισσότερους γρίφους από την Έιμι (Επιλογή <strong>Γ</strong>).</div>
+          <div>1. Σε κάθε χρονικό διάστημα που η Μπεθ λύνει 3 και η Έιμι 2, λύνουν μαζί 3 ＋ 2 ＝ <strong>5 γρίφους</strong>.</div>
+          <div>2. Αφού έλυσαν συνολικά 30 γρίφους, το πλήθος των διαστημάτων είναι <Frac num="30" den="5" /> ＝ <strong>6</strong>.</div>
+          <div>3. Σε κάθε διάστημα η Μπεθ λύνει 1 γρίφο περισσότερο από την Έιμι, άρα έλυσε <strong className="text-emerald-700">6</strong> περισσότερους γρίφους συνολικά (Επιλογή <strong>Γ</strong>).</div>
         </div>
       )
     },
@@ -943,17 +907,15 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '10',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. The mean of 5 integers is 4, so their sum is 5 · 4 ＝ <strong>20</strong>.</div>
-          <div>2. To make one integer as large as possible, the other four must be the smallest possible distinct positive integers: 1, 2, 3, and 4.</div>
-          <div>3. Sum of those four ＝ 1 ＋ 2 ＋ 3 ＋ 4 ＝ <strong>10</strong>.</div>
-          <div>4. Largest possible integer ＝ 20 － 10 ＝ <strong className="text-emerald-700">10</strong> (Choice <strong>A</strong>).</div>
+          <div>1. Since the mean of the five positive integers is 4, their total is 5 · 4 ＝ <strong>20</strong>.</div>
+          <div>2. The smallest possible total of four different positive integers is 1 ＋ 2 ＋ 3 ＋ 4 ＝ <strong>10</strong>.</div>
+          <div>3. Hence, the largest integer that could be in the set is 20 － 10 ＝ <strong className="text-emerald-700">10</strong> (Choice <strong>A</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Ο μέσος όρος 5 αριθμών είναι 4, άρα το άθροισμά τους είναι 5 · 4 ＝ <strong>20</strong>.</div>
-          <div>2. Για να γίνει ένας αριθμός όσο το δυνατόν μεγαλύτερος, οι άλλοι τέσσερις πρέπει να είναι οι μικρότεροι δυνατοί διαφορετικοί θετικοί ακέραιοι: 1, 2, 3 και 4.</div>
-          <div>3. Άθροισμα των τεσσάρων ＝ 1 ＋ 2 ＋ 3 ＋ 4 ＝ <strong>10</strong>.</div>
-          <div>4. Μέγιστος δυνατός ακέραιος ＝ 20 － 10 ＝ <strong className="text-emerald-700">10</strong> (Επιλογή <strong>Α</strong>).</div>
+          <div>1. Αφού ο μέσος όρος των πέντε θετικών ακεραίων είναι 4, το άθροισμά τους είναι 5 · 4 ＝ <strong>20</strong>.</div>
+          <div>2. Το μικρότερο δυνατό άθροισμα τεσσάρων διαφορετικών θετικών ακεραίων είναι 1 ＋ 2 ＋ 3 ＋ 4 ＝ <strong>10</strong>.</div>
+          <div>3. Συνεπώς, ο μεγαλύτερος ακέραιος του συνόλου μπορεί να είναι 20 － 10 ＝ <strong className="text-emerald-700">10</strong> (Επιλογή <strong>Α</strong>).</div>
         </div>
       )
     },
@@ -976,17 +938,15 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '100',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. The sofa has 3 seat sections and 2 armrests; the love seat has 2 seat sections and 2 armrests.</div>
-          <div>2. Subtracting love seat width from sofa width gives 1 seat section: 220 － 160 ＝ <strong>60 cm</strong>.</div>
-          <div>3. Both armrests together: 160 － 2 · 60 ＝ 160 － 120 ＝ <strong>40 cm</strong>.</div>
-          <div>4. The chair has 1 seat section and 2 armrests: 60 ＋ 40 ＝ <strong className="text-emerald-700">100 cm</strong> (Choice <strong>D</strong>).</div>
+          <div>1. The difference between the width of the sofa and the width of the love seat is 220 － 160 ＝ <strong>60 cm</strong>.</div>
+          <div>2. Since the sofa has one more seat than the love seat and the love seat has one more seat than the chair, the chair is also 60 cm narrower than the love seat.</div>
+          <div>3. Width of the chair ＝ 160 － 60 ＝ <strong className="text-emerald-700">100 cm</strong> (Choice <strong>D</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Ο καναπές έχει 3 έδρες καθίσματος και 2 μπράτσα, ενώ ο διθέσιος έχει 2 έδρες και 2 μπράτσα.</div>
-          <div>2. Η διαφορά καναπέ και διθέσιου δίνει το πλάτος 1 έδρας: 220 － 160 ＝ <strong>60 cm</strong>.</div>
-          <div>3. Τα δύο μπράτσα μαζί έχουν πλάτος: 160 － 2 · 60 ＝ 160 － 120 ＝ <strong>40 cm</strong>.</div>
-          <div>4. Η πολυθρόνα έχει 1 έδρα και 2 μπράτσα: 60 ＋ 40 ＝ <strong className="text-emerald-700">100 cm</strong> (Επιλογή <strong>Δ</strong>).</div>
+          <div>1. Η διαφορά ανάμεσα στο πλάτος του καναπέ και του διθέσιου είναι 220 － 160 ＝ <strong>60 cm</strong>.</div>
+          <div>2. Επειδή ο καναπές έχει μία θέση περισσότερη από τον διθέσιο και ο διθέσιος μία θέση περισσότερη από την πολυθρόνα, η πολυθρόνα είναι επίσης 60 cm στενότερη από τον διθέσιο.</div>
+          <div>3. Πλάτος πολυθρόνας ＝ 160 － 60 ＝ <strong className="text-emerald-700">100 cm</strong> (Επιλογή <strong>Δ</strong>).</div>
         </div>
       )
     },
@@ -1006,18 +966,20 @@ function getQuestionsJuniorKangaroo2026(locale) {
         { key: isEn ? 'D' : 'Δ', label: '823', raw: '823' },
         { key: 'E', label: '824', raw: '824' }
       ],
-      correctRaw: '824',
+      correctRaw: '284',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Padlock <strong>DAD</strong> has the first and third letters equal, matching key <strong>414</strong> (so <strong>D ＝ 4</strong>, <strong>A ＝ 1</strong>).</div>
-          <div>2. Among <strong>184</strong>, <strong>812</strong>, and <strong>124</strong>, the digit <strong>8</strong> appears twice (in 184 and 812) and the digit <strong>2</strong> appears twice (in 812 and 124).</div>
-          <div>3. In the padlocks, <strong>B</strong> appears twice (in BHD, ABD) and <strong>H</strong> appears twice (in BHD, AHD, HAB — 3 times), while <strong>B</strong> is in ABD and HAB. Following the digit-letter bijection gives <strong>H ＝ 8</strong>, <strong>B ＝ 2</strong>, and for <strong>HAB</strong> ➔ <strong className="text-emerald-700">824</strong> / remaining key <strong className="text-emerald-700">824</strong> (Choice <strong>E</strong>).</div>
+          <div>1. Only <strong>DAD</strong> has the first and third letters identical, matching <strong>414</strong> ➔ <strong>D ＝ 4</strong> and <strong>A ＝ 1</strong>.</div>
+          <div>2. The padlocks <strong>ABD</strong> and <strong>AHD</strong> (starting with A, ending with D) match <strong>124</strong> and <strong>184</strong>, so <strong>B</strong> and <strong>H</strong> are <strong>2</strong> and <strong>8</strong> in some order.</div>
+          <div>3. The remaining numbered key <strong>812</strong> is coded by <strong>HAB</strong> (not BAH), giving <strong>H ＝ 8</strong> and <strong>B ＝ 2</strong>.</div>
+          <div>4. Therefore, <strong>BHD</strong> corresponds to <strong className="text-emerald-700">284</strong> (Choice <strong>B</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Το λουκέτο <strong>DAD</strong> έχει ίδιο 1ο και 3ο γράμμα, που ταιριάζει με το κλειδί <strong>414</strong> (άρα <strong>D ＝ 4</strong>, <strong>A ＝ 1</strong>).</div>
-          <div>2. Από τα υπόλοιπα γνωστά κλειδιά (<strong>184</strong>, <strong>812</strong>, <strong>124</strong>) ταυτίζονται τα υπόλοιπα ψηφία/γράμματα (<strong>H ＝ 8</strong>, <strong>B ＝ 2</strong>).</div>
-          <div>3. Συμπληρώνοντας την αντιστοίχιση, ο αριθμός που απομένει είναι <strong className="text-emerald-700">824</strong> (Επιλογή <strong>Ε</strong>).</div>
+          <div>1. Μόνο το <strong>DAD</strong> έχει ίδιο πρώτο και τρίτο γράμμα, που αντιστοιχεί στο <strong>414</strong> ➔ <strong>D ＝ 4</strong> και <strong>A ＝ 1</strong>.</div>
+          <div>2. Τα λουκέτα <strong>ABD</strong> και <strong>AHD</strong> αντιστοιχούν στα <strong>124</strong> και <strong>184</strong>, οπότε τα <strong>B</strong> και <strong>H</strong> είναι το <strong>2</strong> και το <strong>8</strong>.</div>
+          <div>3. Το κλειδί <strong>812</strong> κωδικοποιείται ως <strong>HAB</strong> (υπάρχει στα λουκέτα), άρα <strong>H ＝ 8</strong> και <strong>B ＝ 2</strong>.</div>
+          <div>4. Συνεπώς, το λουκέτο <strong>BHD</strong> αντιστοιχεί στο <strong className="text-emerald-700">284</strong> (Επιλογή <strong>Β</strong>).</div>
         </div>
       )
     },
@@ -1039,17 +1001,15 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '9781920',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Deleting 24 of 31 digits leaves 31 － 24 ＝ <strong>7 digits</strong>.</div>
-          <div>2. The first digit must have at least 6 digits after it, so it must be <strong>9</strong> (leaving 1011121314151617181920).</div>
-          <div>3. The second digit must have at least 5 digits after it; the largest available digit is <strong>7</strong> (from 17), followed by <strong>81920</strong> (5 digits).</div>
-          <div>4. The largest 7-digit number formed is <strong className="text-emerald-700">9781920</strong> (Choice <strong>C</strong>).</div>
+          <div>1. Deleting 24 of 31 digits leaves a <strong>7-digit</strong> number. The first digit must be <strong>9</strong> (deleting 12345678).</div>
+          <div>2. The second 9 is only 3 digits from the end, and the first 8 after it is only 5 digits from the end, so neither can be the second digit of a 7-digit number.</div>
+          <div>3. Choosing <strong>7</strong> leaves six digits <strong>181920</strong>; choosing <strong>8</strong> next leaves <strong className="text-emerald-700">9781920</strong> (Choice <strong>C</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Διαγράφοντας 24 από τα 31 ψηφία μένουν 31 － 24 ＝ <strong>7 ψηφία</strong>.</div>
-          <div>2. Το πρώτο ψηφίο πρέπει να έχει τουλάχιστον 6 ψηφία μετά από αυτό, οπότε είναι αναγκαστικά το <strong>9</strong>.</div>
-          <div>3. Το δεύτερο ψηφίο πρέπει να έχει τουλάχιστον 5 ψηφία μετά από αυτό· το μεγαλύτερο δυνατό είναι το <strong>7</strong> και ακολουθούν τα 5 ψηφία <strong>81920</strong>.</div>
-          <div>4. Ο μεγαλύτερος αριθμός που προκύπτει είναι <strong className="text-emerald-700">9781920</strong> (Επιλογή <strong>Γ</strong>).</div>
+          <div>1. Διαγράφοντας 24 από τα 31 ψηφία μένει αριθμός <strong>7 ψηφίων</strong>. Το πρώτο ψηφίο είναι το <strong>9</strong> (σβήνοντας τα 12345678).</div>
+          <div>2. Το επόμενο 9 απέχει μόνο 3 ψηφία από το τέλος και το επόμενο 8 απέχει 5 ψηφία, οπότε δεν αρκούν για να συμπληρωθούν 7 ψηφία.</div>
+          <div>3. Επιλέγοντας το <strong>7</strong> μένουν τα 6 ψηφία <strong>181920</strong> και διαλέγοντας το <strong>8</strong> προκύπτει ο αριθμός <strong className="text-emerald-700">9781920</strong> (Επιλογή <strong>Γ</strong>).</div>
         </div>
       )
     },
@@ -1080,15 +1040,14 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: isEn ? 'a is less than d' : 'ο a είναι μικρότερος από τον d',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Equations from rows and columns: a ＋ b ＝ 2, c ＋ d ＝ 3, a ＋ c ＝ 1, b ＋ d ＝ 4.</div>
-          <div>2. From a ＋ c ＝ 1 and b ＋ d ＝ 4: (a ＋ b ＋ c ＋ d) ＝ 1 ＋ 4 ＝ 5.</div>
-          <div>3. Subtracting (a ＋ c) ＝ 1 from (b ＋ d) ＝ 4 gives (b ＋ d) － (a ＋ c) ＝ 3, while (a ＋ b) － (c ＋ d) ＝ －1. Adding gives 2(b － c) ＝ 2 ➔ b － c ＝ 1, and d － a ＝ 2 &gt; 0.</div>
-          <div>4. Therefore, <strong className="text-emerald-700">a is less than d</strong> (Choice <strong>A</strong>).</div>
+          <div>1. First row gives a ＋ b ＝ 2 and first column gives a ＋ c ＝ 1, so b ＝ c ＋ 1 (b &gt; c; B and D are false).</div>
+          <div>2. First column gives a ＋ c ＝ 1 and second row gives c ＋ d ＝ 3, so d ＝ a ＋ 2.</div>
+          <div>3. Hence <strong className="text-emerald-700">a is less than d</strong> (Choice <strong>A</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Από τις γραμμές και τις στήλες έχουμε: a ＋ b ＝ 2, c ＋ d ＝ 3, a ＋ c ＝ 1, b ＋ d ＝ 4.</div>
-          <div>2. Συγκρίνοντας τα αθροίσματα προκύπτει d － a ＝ 2 &gt; 0.</div>
+          <div>1. Η πρώτη γραμμή δίνει a ＋ b ＝ 2 και η πρώτη στήλη a ＋ c ＝ 1, άρα b ＝ c ＋ 1 (οπότε b &gt; c και οι Β, Δ είναι ψευδείς).</div>
+          <div>2. Η πρώτη στήλη δίνει a ＋ c ＝ 1 και η δεύτερη γραμμή c ＋ d ＝ 3, άρα d ＝ a ＋ 2.</div>
           <div>3. Συνεπώς, <strong className="text-emerald-700">ο a είναι μικρότερος από τον d</strong> (Επιλογή <strong>Α</strong>).</div>
         </div>
       )
@@ -1111,15 +1070,15 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '16 km',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. The 5 daily distances form an arithmetic progression with step 2 km, so the middle day (Wednesday) is the average: <Frac num="70" den="5" /> ＝ <strong>14 km</strong>.</div>
-          <div>2. Monday: 10 km, Tuesday: 12 km, Wednesday: 14 km, Thursday: <strong className="text-emerald-700">16 km</strong>, Friday: 18 km.</div>
-          <div>3. Check sum: 10 ＋ 12 ＋ 14 ＋ 16 ＋ 18 ＝ 70 km (Choice <strong>E</strong>).</div>
+          <div>1. Let Monday’s distance be x km: x ＋ (x ＋ 2) ＋ (x ＋ 4) ＋ (x ＋ 6) ＋ (x ＋ 8) ＝ 70.</div>
+          <div>2. Thus 5x ＋ 20 ＝ 70 ➔ x ＝ 10.</div>
+          <div>3. Distance on Thursday ＝ x ＋ 6 ＝ <strong className="text-emerald-700">16 km</strong> (Choice <strong>E</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Οι 5 ημερήσιες αποστάσεις αυξάνουν ανά 2 km, άρα η μεσαία ημέρα (Τετάρτη) είναι ο μέσος όρος: <Frac num="70" den="5" /> ＝ <strong>14 km</strong>.</div>
-          <div>2. Δευτέρα: 10 km, Τρίτη: 12 km, Τετάρτη: 14 km, Πέμπτη: <strong className="text-emerald-700">16 km</strong>, Παρασκευή: 18 km.</div>
-          <div>3. Έλεγχος: 10 ＋ 12 ＋ 14 ＋ 16 ＋ 18 ＝ 70 km (Επιλογή <strong>Ε</strong>).</div>
+          <div>1. Έστω x km η απόσταση της Δευτέρας: x ＋ (x ＋ 2) ＋ (x ＋ 4) ＋ (x ＋ 6) ＋ (x ＋ 8) ＝ 70.</div>
+          <div>2. Προκύπτει 5x ＋ 20 ＝ 70 ➔ x ＝ 10.</div>
+          <div>3. Η απόσταση της Πέμπτης είναι x ＋ 6 ＝ <strong className="text-emerald-700">16 km</strong> (Επιλογή <strong>Ε</strong>).</div>
         </div>
       )
     },
@@ -1141,15 +1100,15 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '144',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Lions ＝ 1 － <Frac num="2" den="3" /> ＝ <Frac num="1" den="3" /> of all animals; Tigers ＝ 1 － <Frac num="3" den="4" /> ＝ <Frac num="1" den="4" /> of all animals.</div>
-          <div>2. Animals that are not jaguars are all lions and tigers: <Frac num="1" den="3" /> ＋ <Frac num="1" den="4" /> ＝ <Frac num="7" den="12" /> of all animals.</div>
-          <div>3. Since <Frac num="7" den="12" /> of the total is 84, total animals ＝ 84 · <Frac num="12" den="7" /> ＝ 12 · 12 ＝ <strong className="text-emerald-700">144</strong> (Choice <strong>D</strong>).</div>
+          <div>1. Let y be the total number of animals: <Frac num="1" den="3" />y are lions and <Frac num="1" den="4" />y are tigers.</div>
+          <div>2. The 84 animals that are not jaguars are lions or tigers: <Frac num="1" den="3" />y ＋ <Frac num="1" den="4" />y ＝ <Frac num="7" den="12" />y ＝ 84.</div>
+          <div>3. Solving gives y ＝ <strong className="text-emerald-700">144</strong> (Choice <strong>D</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Λιοντάρια ＝ 1 － <Frac num="2" den="3" /> ＝ <Frac num="1" den="3" /> των ζώων· Τίγρεις ＝ 1 － <Frac num="3" den="4" /> ＝ <Frac num="1" den="4" /> των ζώων.</div>
-          <div>2. Τα ζώα που δεν είναι τζάγκουαρ είναι τα λιοντάρια και οι τίγρεις: <Frac num="1" den="3" /> ＋ <Frac num="1" den="4" /> ＝ <Frac num="7" den="12" /> του συνόλου.</div>
-          <div>3. Αφού τα <Frac num="7" den="12" /> ισούνται με 84, το σύνολο είναι 84 · <Frac num="12" den="7" /> ＝ 12 · 12 ＝ <strong className="text-emerald-700">144</strong> (Επιλογή <strong>Δ</strong>).</div>
+          <div>1. Έστω y το σύνολο των ζώων: τα <Frac num="1" den="3" />y είναι λιοντάρια και τα <Frac num="1" den="4" />y είναι τίγρεις.</div>
+          <div>2. Τα 84 ζώα που δεν είναι τζάγκουαρ είναι λιοντάρια ή τίγρεις: <Frac num="1" den="3" />y ＋ <Frac num="1" den="4" />y ＝ <Frac num="7" den="12" />y ＝ 84.</div>
+          <div>3. Λύνοντας ως προς y προκύπτει y ＝ <strong className="text-emerald-700">144</strong> (Επιλογή <strong>Δ</strong>).</div>
         </div>
       )
     },
@@ -1171,16 +1130,16 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '12',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Two-digit numbers with equal digits divisible by 3: 33, 66, 99 ➔ <strong>3</strong> numbers.</div>
-          <div>2. Three-digit numbers with equal digits: every repdigit 111, 222, ..., 999 has digit sum divisible by 3 ➔ <strong>9</strong> numbers.</div>
-          <div>3. Four-digit numbers up to 2026 with equal digits are 1111 and 2222; neither is divisible by 3.</div>
+          <div>1. Two-digit numbers with equal digits divisible by 3: 33, 66, 99 (<strong>3</strong>).</div>
+          <div>2. All nine 3-digit numbers with equal digits (111 to 999) are divisible by 3 (<strong>9</strong>).</div>
+          <div>3. Four-digit numbers less than 2026 with equal digits: 1111, 2222 (neither is divisible by 3).</div>
           <div>4. Total ＝ 3 ＋ 9 ＝ <strong className="text-emerald-700">12</strong> (Choice <strong>C</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Διψήφιοι με ίδια ψηφία που διαιρούνται με το 3: 33, 66, 99 ➔ <strong>3</strong> αριθμοί.</div>
-          <div>2. Τριψήφιοι με ίδια ψηφία: όλοι οι 111, 222, ..., 999 έχουν άθροισμα ψηφίων πολλαπλάσιο του 3 ➔ <strong>9</strong> αριθμοί.</div>
-          <div>3. Τετραψήφιοι έως 2026 με ίδια ψηφία είναι οι 1111 και 2222, κανένας δεν διαιρείται με το 3.</div>
+          <div>1. Διψήφιοι με ίδια ψηφία που διαιρούνται με το 3: 33, 66, 99 (<strong>3</strong>).</div>
+          <div>2. Και οι εννέα τριψήφιοι με ίδια ψηφία (111 έως 999) διαιρούνται με το 3 (<strong>9</strong>).</div>
+          <div>3. Τετραψήφιοι μικρότεροι του 2026 με ίδια ψηφία: 1111, 2222 (κανένας δεν διαιρείται με το 3).</div>
           <div>4. Σύνολο ＝ 3 ＋ 9 ＝ <strong className="text-emerald-700">12</strong> (Επιλογή <strong>Γ</strong>).</div>
         </div>
       )
@@ -1202,16 +1161,46 @@ function getQuestionsJuniorKangaroo2026(locale) {
       ],
       correctRaw: '5',
       explain: isEn ? (
-        <div className="space-y-2 font-mono text-slate-900">
-          <div>1. On a circular bracelet, for n ＝ 3 or n ＝ 4, every bead is adjacent to two others, so consecutive numbers always touch.</div>
-          <div>2. For n ＝ 5, placing the beads in the cyclic order <strong>1 – 3 – 5 – 2 – 4</strong> ensures no two consecutive integers are next to each other (around the loop: 1 next to 4, 3 next to 1 and 5, 5 next to 3 and 2, 2 next to 5 and 4, 4 next to 2 and 1).</div>
+        <div className="space-y-3 font-mono text-slate-900">
+          <div>1. For n ＝ 3, bead 2 is next to both 1 and 3. For n ＝ 4, bead 2 has only two neighbours on the bracelet, so at least one of 1 or 3 is adjacent to it.</div>
+          <div>2. For n ＝ 5, bead 2 can sit between 4 and 5, followed around the bracelet by 1 next to 4 and 3 next to 5.</div>
           <div>3. Smallest value of n ＝ <strong className="text-emerald-700">5</strong> (Choice <strong>C</strong>).</div>
+          <svg viewBox="0 0 130 120" className="w-full max-w-[135px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2 font-sans">
+            <circle cx="65" cy="60" r="34" fill="none" stroke="#64748b" strokeWidth="2" strokeDasharray="3 2" />
+            {[
+              { n: '1', x: 65, y: 24 },
+              { n: '4', x: 99, y: 48 },
+              { n: '2', x: 86, y: 88 },
+              { n: '5', x: 44, y: 88 },
+              { n: '3', x: 31, y: 48 }
+            ].map((b) => (
+              <g key={b.n}>
+                <circle cx={b.x} cy={b.y} r="11" fill="#e0f2fe" stroke="#0f172a" strokeWidth="1.6" />
+                <text x={b.x} y={b.y + 4} textAnchor="middle" fontSize="11" fontWeight="900" fill="#0f172a">{b.n}</text>
+              </g>
+            ))}
+          </svg>
         </div>
       ) : (
-        <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Σε κυκλικό βραχιόλι, για n ＝ 3 ή n ＝ 4, πάντα κάποιοι διαδοχικοί αριθμοί βρίσκονται δίπλα.</div>
-          <div>2. Για n ＝ 5, η κυκλική διάταξη <strong>1 – 3 – 5 – 2 – 4</strong> εξασφαλίζει ότι κανένα ζεύγος διαδοχικών αριθμών δεν είναι γειτονικό.</div>
+        <div className="space-y-3 font-mono text-slate-900">
+          <div>1. Για n ＝ 3, η χάντρα 2 είναι δίπλα και στην 1 και στην 3. Για n ＝ 4, η χάντρα 2 έχει δύο γείτονες, οπότε τουλάχιστον μία από τις 1, 3 θα είναι δίπλα της.</div>
+          <div>2. Για n ＝ 5, η χάντρα 2 μπορεί να βρίσκεται ανάμεσα στις 4 και 5, και το βραχιόλι συμπληρώνεται με την 1 δίπλα στην 4 και την 3 δίπλα στην 5.</div>
           <div>3. Μικρότερη τιμή του n ＝ <strong className="text-emerald-700">5</strong> (Επιλογή <strong>Γ</strong>).</div>
+          <svg viewBox="0 0 130 120" className="w-full max-w-[135px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2 font-sans">
+            <circle cx="65" cy="60" r="34" fill="none" stroke="#64748b" strokeWidth="2" strokeDasharray="3 2" />
+            {[
+              { n: '1', x: 65, y: 24 },
+              { n: '4', x: 99, y: 48 },
+              { n: '2', x: 86, y: 88 },
+              { n: '5', x: 44, y: 88 },
+              { n: '3', x: 31, y: 48 }
+            ].map((b) => (
+              <g key={b.n}>
+                <circle cx={b.x} cy={b.y} r="11" fill="#e0f2fe" stroke="#0f172a" strokeWidth="1.6" />
+                <text x={b.x} y={b.y + 4} textAnchor="middle" fontSize="11" fontWeight="900" fill="#0f172a">{b.n}</text>
+              </g>
+            ))}
+          </svg>
         </div>
       )
     },
@@ -1230,16 +1219,18 @@ function getQuestionsJuniorKangaroo2026(locale) {
         { key: isEn ? 'D' : 'Δ', label: '21', raw: '21' },
         { key: 'E', label: '23', raw: '23' }
       ],
-      correctRaw: '21',
+      correctRaw: '15',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Each of the 5 children writes a distinct positive integer covering the five categories (square, cube, prime, odd, even).</div>
-          <div>2. With a non-trivial cube (8) and distinct small integers satisfying all conditions (for instance 1, 2, 3, 7, 8 ➔ 1 ＋ 2 ＋ 3 ＋ 7 ＋ 8 ＝ 21, or distinct choices summing to 21), the smallest total among the choices is <strong className="text-emerald-700">21</strong> (Choice <strong>D</strong>).</div>
+          <div>1. The smallest possible total of five distinct positive integers is 1 ＋ 2 ＋ 3 ＋ 4 ＋ 5 ＝ <strong>15</strong>.</div>
+          <div>2. Here <strong>1</strong> is a cube (1³), <strong>2</strong> is even, <strong>4</strong> is a square (2²), and <strong>3</strong> and <strong>5</strong> are odd and prime.</div>
+          <div>3. Smallest possible total ＝ <strong className="text-emerald-700">15</strong> (Choice <strong>A</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Τα 5 παιδιά γράφουν διαφορετικούς θετικούς ακέραιους που καλύπτουν τις πέντε ιδιότητες (τετράγωνο, κύβο, πρώτο, περιττό, άρτιο).</div>
-          <div>2. Με κύβο το 8 και διακριτούς αριθμούς που καλύπτουν τις ιδιότητες (π.χ. 1, 2, 3, 7, 8 με άθροισμα 21), το μικρότερο δυνατό άθροισμα από τις επιλογές είναι <strong className="text-emerald-700">21</strong> (Επιλογή <strong>Δ</strong>).</div>
+          <div>1. Το μικρότερο δυνατό άθροισμα πέντε διαφορετικών θετικών ακεραίων είναι 1 ＋ 2 ＋ 3 ＋ 4 ＋ 5 ＝ <strong>15</strong>.</div>
+          <div>2. Το <strong>1</strong> είναι κύβος (1³), το <strong>2</strong> είναι άρτιος, το <strong>4</strong> είναι τετράγωνο (2²) και τα <strong>3</strong> και <strong>5</strong> είναι περιττοί και πρώτοι.</div>
+          <div>3. Μικρότερο δυνατό άθροισμα ＝ <strong className="text-emerald-700">15</strong> (Επιλογή <strong>Α</strong>).</div>
         </div>
       )
     },
@@ -1261,17 +1252,15 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '75%',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Suppose initially there are <strong>80 apple trees</strong> and <strong>20 pear trees</strong> (total 100 trees).</div>
-          <div>2. No pear trees were killed, so 20 pear trees remain. Now apple trees make up 50% of the orchard, so <strong>20 apple trees</strong> remain.</div>
-          <div>3. Killed apple trees ＝ 80 － 20 ＝ <strong>60 apple trees</strong>.</div>
-          <div>4. Percentage of apple trees killed ＝ <Frac num="60" den="80" /> ＝ <Frac num="3" den="4" /> ＝ <strong className="text-emerald-700">75%</strong> (Choice <strong>E</strong>).</div>
+          <div>1. Suppose there were 100 trees originally: <strong>80 apple trees</strong> and <strong>20 pear trees</strong>.</div>
+          <div>2. Now 50% are apple trees and 50% are pear trees. Since pear trees remained 20, there are <strong>20 apple trees</strong> left.</div>
+          <div>3. Killed apple trees ＝ 80 － 20 ＝ 60 ➔ <Frac num="60" den="80" /> · 100% ＝ <strong className="text-emerald-700">75%</strong> (Choice <strong>E</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Έστω αρχικά <strong>80 μηλιές</strong> και <strong>20 αχλαδιές</strong> (σύνολο 100 δέντρα).</div>
-          <div>2. Καμία αχλαδιά δεν χάθηκε, οπότε μένουν 20 αχλαδιές. Τώρα οι μηλιές αποτελούν το 50%, άρα μένουν <strong>20 μηλιές</strong>.</div>
-          <div>3. Σκοτώθηκαν 80 － 20 ＝ <strong>60 μηλιές</strong>.</div>
-          <div>4. Ποσοστό μηλιών που σκοτώθηκαν ＝ <Frac num="60" den="80" /> ＝ <Frac num="3" den="4" /> ＝ <strong className="text-emerald-700">75%</strong> (Επιλογή <strong>Ε</strong>).</div>
+          <div>1. Έστω αρχικά 100 δέντρα: <strong>80 μηλιές</strong> και <strong>20 αχλαδιές</strong>.</div>
+          <div>2. Τώρα το 50% είναι μηλιές και το 50% αχλαδιές. Αφού οι αχλαδιές έμειναν 20, απομένουν <strong>20 μηλιές</strong>.</div>
+          <div>3. Σκοτώθηκαν 80 － 20 ＝ 60 μηλιές ➔ <Frac num="60" den="80" /> · 100% ＝ <strong className="text-emerald-700">75%</strong> (Επιλογή <strong>Ε</strong>).</div>
         </div>
       )
     },
@@ -1293,15 +1282,13 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '210',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Whenever Patricia replaces three numbers x, y, z with x ＋ y ＋ z, the sum of all numbers written on the board stays unchanged.</div>
-          <div>2. Initial sum of integers from 1 to 20 ＝ <Frac num="20 · 21" den="2" /> ＝ <strong>210</strong>.</div>
-          <div>3. Therefore, the sum of the final two numbers is also <strong className="text-emerald-700">210</strong> (Choice <strong>E</strong>).</div>
+          <div>1. Replacing three numbers with their sum does not change the total sum of all numbers on the board.</div>
+          <div>2. Sum of integers from 1 to 20 ＝ <Frac num="20 · 21" den="2" /> ＝ <strong className="text-emerald-700">210</strong> (Choice <strong>E</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Κάθε φορά που η Πατρίσια αντικαθιστά τρεις αριθμούς με το άθροισμά τους, το συνολικό άθροισμα των αριθμών στον πίνακα παραμένει σταθερό.</div>
-          <div>2. Αρχικό άθροισμα από το 1 έως το 20 ＝ <Frac num="20 · 21" den="2" /> ＝ <strong>210</strong>.</div>
-          <div>3. Συνεπώς, το άθροισμα των δύο τελευταίων αριθμών είναι <strong className="text-emerald-700">210</strong> (Επιλογή <strong>Ε</strong>).</div>
+          <div>1. Η αντικατάσταση τριών αριθμών με το άθροισμά τους δεν αλλάζει το συνολικό άθροισμα των αριθμών στον πίνακα.</div>
+          <div>2. Άθροισμα των ακεραίων από το 1 έως το 20 ＝ <Frac num="20 · 21" den="2" /> ＝ <strong className="text-emerald-700">210</strong> (Επιλογή <strong>Ε</strong>).</div>
         </div>
       )
     },
@@ -1323,17 +1310,15 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '4',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Suppose Will scored w goals. The other three must score three distinct integers greater than w summing to 20.</div>
-          <div>2. If w ＝ 5, the smallest three distinct integers greater than 5 are 6, 7, 8, whose sum is 6 ＋ 7 ＋ 8 ＝ 21 &gt; 20 (impossible).</div>
-          <div>3. If w ＝ 4, three distinct integers greater than 4 can be 5, 6, 9, which sum to 5 ＋ 6 ＋ 9 ＝ 20 (valid).</div>
-          <div>4. Largest possible number of goals for Will ＝ <strong className="text-emerald-700">4</strong> (Choice <strong>C</strong>).</div>
+          <div>1. The other three players score distinct integers greater than Will’s score and sum to 20.</div>
+          <div>2. Their minimum cannot be 6 or more since 6 ＋ 7 ＋ 8 ＝ 21 &gt; 20, whereas 5 is possible (e.g., 5, 6, 9 or 5, 7, 8).</div>
+          <div>3. Thus, the largest number of goals Will could have scored is <strong className="text-emerald-700">4</strong> (Choice <strong>C</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Έστω w τα γκολ του Γουίλ. Οι άλλοι τρεις έχουν τρεις διαφορετικούς ακέραιους μεγαλύτερους από w με άθροισμα 20.</div>
-          <div>2. Αν w ＝ 5, οι μικρότεροι διαφορετικοί ακέραιοι μεγαλύτεροι του 5 είναι 6, 7, 8 με άθροισμα 6 ＋ 7 ＋ 8 ＝ 21 &gt; 20 (αδύνατο).</div>
-          <div>3. Αν w ＝ 4, μπορούμε να έχουμε π.χ. 5, 6 και 9 γκολ με άθροισμα 5 ＋ 6 ＋ 9 ＝ 20 (δυνατό).</div>
-          <div>4. Μέγιστος αριθμός γκολ για τον Γουίλ ＝ <strong className="text-emerald-700">4</strong> (Επιλογή <strong>Γ</strong>).</div>
+          <div>1. Οι άλλοι τρεις παίκτες έχουν διαφορετικούς ακέραιους μεγαλύτερους από τα γκολ του Γουίλ με άθροισμα 20.</div>
+          <div>2. Το μικρότερο από τα τρία δεν μπορεί να είναι ≥ 6 γιατί 6 ＋ 7 ＋ 8 ＝ 21 &gt; 20, ενώ το 5 είναι δυνατό (π.χ. 5, 6, 9).</div>
+          <div>3. Άρα ο μεγαλύτερος αριθμός γκολ του Γουίλ είναι <strong className="text-emerald-700">4</strong> (Επιλογή <strong>Γ</strong>).</div>
         </div>
       )
     },
@@ -1356,10 +1341,8 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: isEn ? '74.5' : '74,5',
       explain: isEn ? (
         <div className="space-y-3 font-mono text-slate-900">
-          <div>1. Sum of areas of the three squares: 3² ＋ 5² ＋ 7² ＝ 9 ＋ 25 ＋ 49 ＝ <strong>83 cm²</strong>.</div>
-          <div>2. The centre of the 3 cm square divides its width and height into <Frac num="3" den="2" /> cm, so the first overlap is a <Frac num="3" den="2" /> × <Frac num="3" den="2" /> square of area <Frac num="9" den="4" /> ＝ <strong>2.25 cm²</strong>.</div>
-          <div>3. The centre of the 5 cm square divides it into <Frac num="5" den="2" /> cm, so the second overlap is a <Frac num="5" den="2" /> × <Frac num="5" den="2" /> square of area <Frac num="25" den="4" /> ＝ <strong>6.25 cm²</strong> (the 3 cm and 7 cm squares do not overlap).</div>
-          <div>4. Total shaded area ＝ 83 － (2.25 ＋ 6.25) ＝ 83 － 8.5 ＝ <strong className="text-emerald-700">74.5 cm²</strong> (Choice <strong>B</strong>).</div>
+          <div>1. Because the top edges are parallel, each overlap is a square with side length half of the upper square: <strong>1.5 cm</strong> and <strong>2.5 cm</strong>.</div>
+          <div>2. Total shaded area ＝ 3² ＋ 5² ＋ 7² － 1.5² － 2.5² ＝ 9 ＋ 25 ＋ 49 － 2.25 － 6.25 ＝ <strong className="text-emerald-700">74.5 cm²</strong> (Choice <strong>B</strong>).</div>
           <svg viewBox="0 0 180 125" className="w-full max-w-[190px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2">
             <rect x="20" y="16" width="36" height="36" fill="none" stroke="#64748b" strokeWidth="1.5" />
             <rect x="38" y="34" width="60" height="60" fill="none" stroke="#64748b" strokeWidth="1.5" />
@@ -1371,10 +1354,8 @@ function getQuestionsJuniorKangaroo2026(locale) {
         </div>
       ) : (
         <div className="space-y-3 font-mono text-slate-900">
-          <div>1. Άθροισμα εμβαδών των τριών τετραγώνων: 3² ＋ 5² ＋ 7² ＝ 9 ＋ 25 ＋ 49 ＝ <strong>83 cm²</strong>.</div>
-          <div>2. Το κέντρο του τετραγώνου των 3 cm ορίζει επικάλυψη τετραγώνου πλευράς <Frac num="3" den="2" /> cm, δηλαδή εμβαδού <Frac num="9" den="4" /> ＝ <strong>2,25 cm²</strong>.</div>
-          <div>3. Το κέντρο του τετραγώνου των 5 cm ορίζει επικάλυψη τετραγώνου πλευράς <Frac num="5" den="2" /> cm, δηλαδή εμβαδού <Frac num="25" den="4" /> ＝ <strong>6,25 cm²</strong> (το 1ο και το 3ο τετράγωνο δεν επικαλύπτονται).</div>
-          <div>4. Συνολικό σκιασμένο εμβαδόν ＝ 83 － (2,25 ＋ 6,25) ＝ 83 － 8,5 ＝ <strong className="text-emerald-700">74,5 cm²</strong> (Επιλογή <strong>Β</strong>).</div>
+          <div>1. Επειδή οι επάνω πλευρές είναι παράλληλες, κάθε επικάλυψη είναι τετράγωνο με πλευρά ίση με το μισό του πάνω τετραγώνου: <strong>1,5 cm</strong> και <strong>2,5 cm</strong>.</div>
+          <div>2. Συνολικό σκιασμένο εμβαδόν ＝ 3² ＋ 5² ＋ 7² － 1,5² － 2,5² ＝ 9 ＋ 25 ＋ 49 － 2,25 － 6,25 ＝ <strong className="text-emerald-700">74,5 cm²</strong> (Επιλογή <strong>Β</strong>).</div>
           <svg viewBox="0 0 180 125" className="w-full max-w-[190px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2">
             <rect x="20" y="16" width="36" height="36" fill="none" stroke="#64748b" strokeWidth="1.5" />
             <rect x="38" y="34" width="60" height="60" fill="none" stroke="#64748b" strokeWidth="1.5" />
@@ -1405,17 +1386,15 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '6',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Every cell has a cell above it or to its left except the top-left cell, which must therefore contain <strong>1</strong>.</div>
-          <div>2. The remaining four numbers {2, 3, 4, 5} must be split into two increasing sequences: 2 numbers going right and 2 numbers going down.</div>
-          <div>3. Choosing which 2 of the 4 numbers go to the right gives <Frac num="4 · 3" den="2" /> ＝ <strong>6</strong> choices, and the remaining 2 automatically go in increasing order downward.</div>
-          <div>4. Total ways ＝ <strong className="text-emerald-700">6</strong> (Choice <strong>D</strong>).</div>
+          <div>1. The top-left cell is above two cells and to the left of two cells, so it must contain <strong>1</strong>.</div>
+          <div>2. The number <strong>2</strong> must go either immediately to the right of 1 or immediately below 1.</div>
+          <div>3. If 2 goes to the right, there are 3 choices (3, 4, 5) for the rightmost cell, fixing the remaining two below in increasing order (3 ways); similarly 3 ways when 2 goes below ➔ 3 ＋ 3 ＝ <strong className="text-emerald-700">6</strong> ways (Choice <strong>D</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Το πάνω αριστερό κελί δεν έχει κελί πάνω ή αριστερά του, άρα μπαίνει υποχρεωτικά το <strong>1</strong>.</div>
-          <div>2. Οι υπόλοιποι τέσσερις αριθμοί {2, 3, 4, 5} χωρίζονται σε δύο αύξουσες δυάδες: μία προς τα δεξιά και μία προς τα κάτω.</div>
-          <div>3. Το πλήθος επιλογών των 2 αριθμών που πάνε δεξιά είναι <Frac num="4 · 3" den="2" /> ＝ <strong>6</strong>, και οι υπόλοιποι 2 μπαίνουν με μοναδικό τρόπο αύξοντα προς τα κάτω.</div>
-          <div>4. Συνολικοί τρόποι ＝ <strong className="text-emerald-700">6</strong> (Επιλογή <strong>Δ</strong>).</div>
+          <div>1. Το πάνω αριστερό κελί βρίσκεται πάνω από δύο κελιά και αριστερά από δύο κελιά, άρα περιέχει αναγκαστικά το <strong>1</strong>.</div>
+          <div>2. Ο αριθμός <strong>2</strong> μπαίνει είτε αμέσως δεξιά από το 1 είτε αμέσως κάτω από το 1.</div>
+          <div>3. Αν το 2 μπει δεξιά, υπάρχουν 3 επιλογές (3, 4, 5) για το τέρμα δεξιά κελί και η διάταξη των άλλων δύο κάτω καθορίζεται μονοσήμαντα (3 τρόποι)· ομοίως 3 τρόποι αν το 2 μπει κάτω ➔ 3 ＋ 3 ＝ <strong className="text-emerald-700">6</strong> τρόποι (Επιλογή <strong>Δ</strong>).</div>
         </div>
       )
     },
@@ -1445,17 +1424,13 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: isEn ? 'Callie' : 'Κάλι',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Test each candidate among Dele, Billi, Callie, Eddie (knowing exactly one statement is true):</div>
-          <div>• If <strong>Callie</strong> ate the cake: Ali (false), Dele (false), <strong>Billi (true)</strong>, Callie (false), Eddie (false) ➔ exactly <strong>1</strong> truth-teller.</div>
-          <div>• Any other candidate produces 0 or 2 truth-tellers.</div>
-          <div>2. Therefore, <strong className="text-emerald-700">Callie</strong> ate the cake (Choice <strong>C</strong>).</div>
+          <div>1. If Callie tells the truth (she didn’t eat it), everyone else lies, meaning none of Dele, Billi, Eddie, or Ali ate the cake—contradiction.</div>
+          <div>2. Thus Callie is lying, so <strong className="text-emerald-700">Callie</strong> ate the cake and only Billi tells the truth (Choice <strong>C</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Ελέγχουμε ποιος από τους Ντέλε, Μπίλι, Κάλι, Έντι έφαγε την τούρτα ώστε να λέει αλήθεια ακριβώς ένας:</div>
-          <div>• Αν έφαγε η <strong>Κάλι</strong>: Άλι (ψεύδος), Ντέλε (ψεύδος), <strong>Μπίλι (αλήθεια)</strong>, Κάλι (ψεύδος), Έντι (ψεύδος) ➔ ακριβώς <strong>1</strong> αλήθεια.</div>
-          <div>• Για οποιονδήποτε άλλον προκύπτουν 0 ή 2 αλήθειες.</div>
-          <div>2. Συνεπώς, την τούρτα έφαγε η <strong className="text-emerald-700">Κάλι</strong> (Επιλογή <strong>Γ</strong>).</div>
+          <div>1. Αν η Κάλι λέει αλήθεια (δεν έφαγε την τούρτα), όλοι οι άλλοι λένε ψέματα, οπότε κανείς από τους Ντέλε, Μπίλι, Έντι, Άλι δεν την έφαγε — άτοπο.</div>
+          <div>2. Άρα η Κάλι λέει ψέματα, επομένως την τούρτα έφαγε η <strong className="text-emerald-700">Κάλι</strong> και μόνο ο Μπίλι λέει αλήθεια (Επιλογή <strong>Γ</strong>).</div>
         </div>
       )
     },
@@ -1475,16 +1450,18 @@ function getQuestionsJuniorKangaroo2026(locale) {
         { key: isEn ? 'D' : 'Δ', label: '13', raw: '13' },
         { key: 'E', label: '17', raw: '17' }
       ],
-      correctRaw: '12',
+      correctRaw: '13',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Each exchange between an adjacent right-facing (→) and left-facing (←) kangaroo reduces the number of facing pairs (→ to the left of ←) by 1 until none remain.</div>
-          <div>2. In the line from left to right: 3 facing right, 1 facing left, 1 facing right, 3 facing left. Counting the swaps needed until no adjacent pair faces each other gives <strong className="text-emerald-700">12</strong> exchanges (Choice <strong>C</strong>).</div>
+          <div>1. The three left-facing kangaroos swap past right-facing kangaroos until all three reach the left end of the line.</div>
+          <div>2. The first left-facing kangaroo has 3 right-facing kangaroos to its left (<strong>3</strong> exchanges), while each of the two left-facing kangaroos at the right end has 5 right-facing kangaroos to its left (<strong>5</strong> exchanges each).</div>
+          <div>3. Total exchanges ＝ 3 ＋ 5 ＋ 5 ＝ <strong className="text-emerald-700">13</strong> (Choice <strong>D</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Κάθε εναλλαγή δύο γειτονικών καγκουρό που κοιτάζονται αντιμέτωπα (→ δίπλα σε ←) μειώνει κατά 1 το πλήθος των αντίστοιχων ζευγών, ώσπου να σταματήσουν οι εναλλαγές.</div>
-          <div>2. Μετρώντας τις εναλλαγές μέχρι να μην υπάρχει κανένα ζευγάρι που κοιτάζει το άλλο, προκύπτουν <strong className="text-emerald-700">12</strong> ανταλλαγές (Επιλογή <strong>Γ</strong>).</div>
+          <div>1. Τα τρία καγκουρό που κοιτούν αριστερά αλλάζουν θέσεις με όσα κοιτούν δεξιά μέχρι να βρεθούν και τα τρία στο αριστερό άκρο.</div>
+          <div>2. Το πρώτο καγκουρό που κοιτάζει αριστερά έχει 3 δεξιόστροφα αριστερά του (<strong>3</strong> ανταλλαγές), ενώ καθένα από τα δύο δεξιά καγκουρό που κοιτούν αριστερά έχει 5 δεξιόστροφα αριστερά του (<strong>5</strong> ανταλλαγές το καθένα).</div>
+          <div>3. Συνολικές ανταλλαγές ＝ 3 ＋ 5 ＋ 5 ＝ <strong className="text-emerald-700">13</strong> (Επιλογή <strong>Δ</strong>).</div>
         </div>
       )
     },
@@ -1506,15 +1483,15 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '9',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Since any 5 marbles include at least 1 red marble, there can be at most <strong>4 green marbles</strong> in total.</div>
-          <div>2. Since any 6 marbles include at least 1 green marble, there can be at most <strong>5 red marbles</strong> in total.</div>
-          <div>3. Largest possible total number of marbles ＝ 5 ＋ 4 ＝ <strong className="text-emerald-700">9</strong> (Choice <strong>C</strong>).</div>
+          <div>1. Since at least one red marble appears in every group of 5, there are at most <strong>4 green marbles</strong>.</div>
+          <div>2. Since at least one green marble appears in every group of 6, there are at most <strong>5 red marbles</strong>.</div>
+          <div>3. Largest total number of marbles ＝ 4 ＋ 5 ＝ <strong className="text-emerald-700">9</strong> (Choice <strong>C</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Επειδή σε κάθε επιλογή 5 βόλων υπάρχει τουλάχιστον 1 κόκκινος, η σακούλα έχει το πολύ <strong>4 πράσινους βόλους</strong>.</div>
-          <div>2. Επειδή σε κάθε επιλογή 6 βόλων υπάρχει τουλάχιστον 1 πράσινος, η σακούλα έχει το πολύ <strong>5 κόκκινους βόλους</strong>.</div>
-          <div>3. Μέγιστος αριθμός βόλων ＝ 5 ＋ 4 ＝ <strong className="text-emerald-700">9</strong> (Επιλογή <strong>Γ</strong>).</div>
+          <div>1. Επειδή σε κάθε πεντάδα βόλων υπάρχει τουλάχιστον ένας κόκκινος, η σακούλα έχει το πολύ <strong>4 πράσινους βόλους</strong>.</div>
+          <div>2. Επειδή σε κάθε εξάδα βόλων υπάρχει τουλάχιστον ένας πράσινος, η σακούλα έχει το πολύ <strong>5 κόκκινους βόλους</strong>.</div>
+          <div>3. Μέγιστος αριθμός βόλων ＝ 4 ＋ 5 ＝ <strong className="text-emerald-700">9</strong> (Επιλογή <strong>Γ</strong>).</div>
         </div>
       )
     },
@@ -1544,15 +1521,15 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: isEn ? 'Greta, Hattie, Freda' : 'Γκρέτα, Χάτι, Φρίντα',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Ball <strong>45</strong> is divisible by both 3 and 5, and Greta got it, so <strong>Greta went before Hattie</strong>.</div>
-          <div>2. Ball <strong>20</strong> is even and divisible by 5, and Hattie got it, so Hattie went before Freda (who only got 32 and 52).</div>
-          <div>3. Therefore, the order was <strong className="text-emerald-700">Greta, Hattie, Freda</strong> (Choice <strong>D</strong>).</div>
+          <div>1. Greta collected 24 (even and divisible by 3) and 45 (divisible by 5 and 3), so <strong>Greta went first</strong>.</div>
+          <div>2. Hattie collected 20 (even and divisible by 5), so <strong>Hattie went before Freda</strong>.</div>
+          <div>3. Order: <strong className="text-emerald-700">Greta, Hattie, Freda</strong> (Choice <strong>D</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Η μπάλα <strong>45</strong> διαιρείται και με το 3 και με το 5 και την πήρε η Γκρέτα, άρα η <strong>Γκρέτα πήγε πριν από τη Χάτι</strong>.</div>
-          <div>2. Η μπάλα <strong>20</strong> είναι άρτια και διαιρείται με το 5 και την πήρε η Χάτι, οπότε η Χάτι πήγε πριν από τη Φρίντα (που πήρε μόνο τις 32 και 52).</div>
-          <div>3. Συνεπώς, η σειρά ήταν <strong className="text-emerald-700">Γκρέτα, Χάτι, Φρίντα</strong> (Επιλογή <strong>Δ</strong>).</div>
+          <div>1. Η Γκρέτα πήρε το 24 (άρτιος και πολλαπλάσιο του 3) και το 45 (πολλαπλάσιο του 5 και του 3), άρα η <strong>Γκρέτα πήγε πρώτη</strong>.</div>
+          <div>2. Η Χάτι πήρε το 20 (άρτιος και πολλαπλάσιο του 5), οπότε η <strong>Χάτι πήγε πριν από τη Φρίντα</strong>.</div>
+          <div>3. Σειρά: <strong className="text-emerald-700">Γκρέτα, Χάτι, Φρίντα</strong> (Επιλογή <strong>Δ</strong>).</div>
         </div>
       )
     },
@@ -1575,21 +1552,20 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '7',
       explain: isEn ? (
         <div className="space-y-3 font-mono text-slate-900">
-          <div>1. A box above the bottom row is odd (O) if and only if the two boxes below it have opposite parity (O ＋ E ＝ O; O ＋ O ＝ E; E ＋ E ＝ E).</div>
-          <div>2. Starting with alternating parities on the bottom row (O, E, O, E), row 3 has three odd sums (O, O, O), while rows 2 and 1 have even sums (E).</div>
-          <div>3. Total odd numbers ＝ 4 ＋ 3 ＝ <strong className="text-emerald-700">7</strong> (Choice <strong>D</strong>).</div>
+          <div>1. A sum of two integers is odd only when one is odd and one is even.</div>
+          <div>2. There must be at least one even integer (e) in each of the bottom two rows and at least one in the top two rows, so at least 1 ＋ 1 ＋ 1 ＝ 3 even integers, giving at most 10 － 3 ＝ <strong className="text-emerald-700">7</strong> odd integers (Choice <strong>D</strong>).</div>
           <svg viewBox="0 0 180 96" className="w-full max-w-[190px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2 font-sans">
             {[
-              { row: ['E'], y: 4 },
-              { row: ['E', 'E'], y: 24 },
-              { row: ['O', 'O', 'O'], y: 44 },
-              { row: ['O', 'E', 'O', 'E'], y: 64 }
+              { row: ['e'], y: 4 },
+              { row: ['e', 'o'], y: 24 },
+              { row: ['o', 'e', 'o'], y: 44 },
+              { row: ['o', 'o', 'e', 'o'], y: 64 }
             ].map((r, ri) => {
               const sx = (180 - r.row.length * 32) / 2;
               return r.row.map((val, ci) => (
                 <g key={`${ri}-${ci}`}>
-                  <rect x={sx + ci * 32} y={r.y} width={32} height={20} fill={val === 'O' ? '#dcfce7' : '#f1f5f9'} stroke="#0f172a" strokeWidth="1.4" />
-                  <text x={sx + ci * 32 + 16} y={r.y + 14} textAnchor="middle" fontSize="10" fontWeight="900" fill={val === 'O' ? '#15803d' : '#475569'}>{val}</text>
+                  <rect x={sx + ci * 32} y={r.y} width={32} height={20} fill={val === 'o' ? '#dcfce7' : '#f1f5f9'} stroke="#0f172a" strokeWidth="1.4" />
+                  <text x={sx + ci * 32 + 16} y={r.y + 14} textAnchor="middle" fontSize="10" fontWeight="900" fill={val === 'o' ? '#15803d' : '#475569'}>{val}</text>
                 </g>
               ));
             })}
@@ -1597,15 +1573,14 @@ function getQuestionsJuniorKangaroo2026(locale) {
         </div>
       ) : (
         <div className="space-y-3 font-mono text-slate-900">
-          <div>1. Ένα κουτί πάνω από τη βάση είναι περιττό (Π) αν και μόνο αν τα δύο από κάτω του έχουν διαφορετική αρτιότητα (Π ＋ Ά ＝ Π, Π ＋ Π ＝ Ά, Ά ＋ Ά ＝ Ά).</div>
-          <div>2. Με εναλλασσόμενη αρτιότητα στη βάση (Π, Ά, Π, Ά), η 3η σειρά έχει τρεις περιττούς (Π, Π, Π), ενώ η 2η και η κορυφή έχουν άρτιους (Ά).</div>
-          <div>3. Μέγιστος αριθμός περιττών ＝ 4 ＋ 3 ＝ <strong className="text-emerald-700">7</strong> (Επιλογή <strong>Δ</strong>).</div>
+          <div>1. Για να προκύψει περιττός ακέραιος ως άθροισμα δύο ακεραίων, ο ένας πρέπει να είναι περιττός και ο άλλος άρτιος.</div>
+          <div>2. Υπάρχει τουλάχιστον ένας άρτιος (Ά) σε καθεμία από τις δύο κάτω σειρές και τουλάχιστον ένας στις δύο πάνω σειρές, άρα τουλάχιστον 1 ＋ 1 ＋ 1 ＝ 3 άρτιοι και το πολύ 10 － 3 ＝ <strong className="text-emerald-700">7</strong> περιττοί (Επιλογή <strong>Δ</strong>).</div>
           <svg viewBox="0 0 180 96" className="w-full max-w-[190px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2 font-sans">
             {[
               { row: ['Ά'], y: 4 },
-              { row: ['Ά', 'Ά'], y: 24 },
-              { row: ['Π', 'Π', 'Π'], y: 44 },
-              { row: ['Π', 'Ά', 'Π', 'Ά'], y: 64 }
+              { row: ['Ά', 'Π'], y: 24 },
+              { row: ['Π', 'Ά', 'Π'], y: 44 },
+              { row: ['Π', 'Π', 'Ά', 'Π'], y: 64 }
             ].map((r, ri) => {
               const sx = (180 - r.row.length * 32) / 2;
               return r.row.map((val, ci) => (
@@ -1638,17 +1613,15 @@ function getQuestionsJuniorKangaroo2026(locale) {
       correctRaw: '48',
       explain: isEn ? (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Top-left region: <strong>4</strong> choices.</div>
-          <div>2. Bottom-right region (shares border with top-left): <strong>3</strong> choices.</div>
-          <div>3. Right region (borders top-left and bottom-right): <strong>2</strong> choices; bottom-left region (borders top-left and bottom-right): <strong>2</strong> choices.</div>
-          <div>4. Total ways ＝ 4 · 3 · 2 · 2 ＝ <strong className="text-emerald-700">48</strong> (Choice <strong>E</strong>).</div>
+          <div>1. Label the regions P (top-left), Q (bottom-right), R (right), and S (bottom-left).</div>
+          <div>2. P has <strong>4</strong> choices; Q borders P so it has <strong>3</strong> choices; R borders both P and Q so it has <strong>2</strong> choices; S borders P and R (not Q) so it also has <strong>2</strong> choices.</div>
+          <div>3. Total ways ＝ 4 · 3 · 2 · 2 ＝ <strong className="text-emerald-700">48</strong> (Choice <strong>E</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2 font-mono text-slate-900">
-          <div>1. Πάνω αριστερή περιοχή: <strong>4</strong> επιλογές.</div>
-          <div>2. Κάτω δεξιά περιοχή (συνορεύει με την πάνω αριστερή): <strong>3</strong> επιλογές.</div>
-          <div>3. Δεξιά περιοχή (συνορεύει και με τις δύο): <strong>2</strong> επιλογές· κάτω αριστερή περιοχή (συνορεύει επίσης και με τις δύο): <strong>2</strong> επιλογές.</div>
-          <div>4. Συνολικοί τρόποι ＝ 4 · 3 · 2 · 2 ＝ <strong className="text-emerald-700">48</strong> (Επιλογή <strong>Ε</strong>).</div>
+          <div>1. Ονομάζουμε τις περιοχές P (πάνω αριστερά), Q (κάτω δεξιά), R (δεξιά) και S (κάτω αριστερά).</div>
+          <div>2. Η P έχει <strong>4</strong> επιλογές, η Q (συνορεύει με P) έχει <strong>3</strong> επιλογές, η R (συνορεύει με P και Q) έχει <strong>2</strong> επιλογές και η S (συνορεύει με P και R, όχι με Q) έχει επίσης <strong>2</strong> επιλογές.</div>
+          <div>3. Συνολικοί τρόποι ＝ 4 · 3 · 2 · 2 ＝ <strong className="text-emerald-700">48</strong> (Επιλογή <strong>Ε</strong>).</div>
         </div>
       )
     }
