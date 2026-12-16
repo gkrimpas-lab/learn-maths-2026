@@ -135,13 +135,13 @@ function renderQuestionSvg(svgType, locale) {
   const isEn = locale === 'en';
   const t = I18N[locale];
 
-  // Ερώτηση 2: Τρίφυλλο κομμάτι 1x3 και σχήματα Α, Β, Γ, Δ, Ε
+  // Ερώτηση 2: Τρίφυλλο κομμάτι 1x3 και τα ακριβή σχήματα Α, Β, Γ, Δ, Ε
   if (svgType === 'q2') {
     const labels = isEn ? ['A', 'B', 'C', 'D', 'E'] : ['Α', 'Β', 'Γ', 'Δ', 'Ε'];
     return (
       <div className="space-y-4 p-3 sm:p-4 bg-slate-50 rounded-2xl border border-slate-200">
         <div className="flex flex-col items-center">
-          <svg viewBox="0 0 110 36" className="w-full max-w-[120px] h-auto select-none mx-auto block" role="img" aria-label={isEn ? '1 by 3 block' : 'Κομμάτι 1 επί 3'}>
+          <svg viewBox="0 0 110 36" className="w-full max-w-[120px] h-auto select-none mx-auto block" role="img" aria-label={isEn ? '1 by 3 strip' : 'Κομμάτι 1 επί 3'}>
             {[0, 1, 2].map((i) => (
               <rect key={i} x={10 + i * 30} y={4} width={30} height={28} fill="#cbd5e1" stroke="#1e293b" strokeWidth="2.2" />
             ))}
@@ -149,24 +149,23 @@ function renderQuestionSvg(svgType, locale) {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-slate-200 items-end">
-          {/* A: 4x4 frame (12 squares) */}
+          {/* A: 4x4 hollow frame (12 squares) */}
           <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex flex-col items-center">
             <span className="text-xs font-black text-slate-800 mb-1 self-start">{labels[0]}</span>
-            <svg viewBox="0 0 92 92" className="w-full max-w-[84px] h-auto select-none">
+            <svg viewBox="0 0 92 92" className="w-full max-w-[82px] h-auto select-none">
               {[0, 1, 2, 3].map((r) =>
                 [0, 1, 2, 3].map((c) => {
-                  const isBorder = r === 0 || r === 3 || c === 0 || c === 3;
-                  if (!isBorder) return null;
+                  if (r !== 0 && r !== 3 && c !== 0 && c !== 3) return null;
                   return <rect key={`${r}-${c}`} x={6 + c * 20} y={6 + r * 20} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />;
                 })
               )}
             </svg>
           </div>
 
-          {/* B: 3x4 rectangle (12 squares) */}
+          {/* B: 3x4 filled rectangle (12 squares) */}
           <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex flex-col items-center">
             <span className="text-xs font-black text-slate-800 mb-1 self-start">{labels[1]}</span>
-            <svg viewBox="0 0 92 72" className="w-full max-w-[84px] h-auto select-none">
+            <svg viewBox="0 0 92 72" className="w-full max-w-[82px] h-auto select-none">
               {[0, 1, 2].map((r) =>
                 [0, 1, 2, 3].map((c) => (
                   <rect key={`${r}-${c}`} x={6 + c * 20} y={6 + r * 20} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
@@ -175,47 +174,49 @@ function renderQuestionSvg(svgType, locale) {
             </svg>
           </div>
 
-          {/* C: Two 1x3 arms on left + 1x3 bridge on right */}
+          {/* C: 4 top-left (cols 0-3), 4 bottom-left (cols 0-3), 1 center (col 3), 3 right-middle (cols 4-6) = 12 squares */}
           <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex flex-col items-center">
             <span className="text-xs font-black text-slate-800 mb-1 self-start">{labels[2]}</span>
-            <svg viewBox="0 0 132 72" className="w-full max-w-[116px] h-auto select-none">
-              {[0, 1, 2].map((c) => (
-                <rect key={`top-${c}`} x={6 + c * 20} y={6} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
+            <svg viewBox="0 0 152 72" className="w-full max-w-[126px] h-auto select-none">
+              {[0, 1, 2, 3].map((c) => (
+                <rect key={`ct-${c}`} x={6 + c * 20} y={6} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
               ))}
-              {[0, 1, 2].map((c) => (
-                <rect key={`bot-${c}`} x={6 + c * 20} y={46} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
+              {[3, 4, 5, 6].map((c) => (
+                <rect key={`cm-${c}`} x={6 + c * 20} y={26} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
               ))}
-              {[0, 1, 2].map((c) => (
-                <rect key={`mid-${c}`} x={66 + c * 20} y={26} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
+              {[0, 1, 2, 3].map((c) => (
+                <rect key={`cb-${c}`} x={6 + c * 20} y={46} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
               ))}
             </svg>
           </div>
 
-          {/* D: Base 1x6 + vertical stem of 2 on top + right tower of 3 */}
+          {/* D: Base of 7 (cols 0-6), col 3 has 2 above (rows 1,2), col 6 has 3 above (rows 0,1,2) -> wait: 7 + 2 + 3 = 12 squares */}
           <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex flex-col items-center">
             <span className="text-xs font-black text-slate-800 mb-1 self-start">{labels[3]}</span>
-            <svg viewBox="0 0 132 72" className="w-full max-w-[116px] h-auto select-none">
-              {[0, 1, 2, 3, 4, 5].map((c) => (
-                <rect key={`base-${c}`} x={6 + c * 20} y={46} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
+            <svg viewBox="0 0 152 92" className="w-full max-w-[126px] h-auto select-none">
+              {[0, 1, 2, 3, 4, 5, 6].map((c) => (
+                <rect key={`db-${c}`} x={6 + c * 20} y={66} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
               ))}
-              <rect x={46} y={26} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
-              <rect x={106} y={26} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
-              <rect x={106} y={6} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
+              <rect x={6 + 3 * 20} y={46} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
+              <rect x={6 + 3 * 20} y={26} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
+              <rect x={6 + 6 * 20} y={46} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
+              <rect x={6 + 6 * 20} y={26} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
+              <rect x={6 + 6 * 20} y={6} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
             </svg>
           </div>
 
-          {/* E: Symmetric double-fork variant */}
+          {/* E: Top prong cols 0-3 (4), middle cols 2-5 (4), bottom prong cols 0-3 (4) = 12 squares */}
           <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex flex-col items-center col-span-2 sm:col-span-1">
             <span className="text-xs font-black text-slate-800 mb-1 self-start">{labels[4]}</span>
-            <svg viewBox="0 0 132 72" className="w-full max-w-[116px] h-auto select-none">
-              {[0, 1, 2].map((c) => (
-                <rect key={`etop-${c}`} x={6 + c * 20} y={6} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
+            <svg viewBox="0 0 132 72" className="w-full max-w-[114px] h-auto select-none">
+              {[0, 1, 2, 3].map((c) => (
+                <rect key={`et-${c}`} x={6 + c * 20} y={6} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
               ))}
-              <rect x={46} y={26} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
-              <rect x={66} y={26} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
-              <rect x={86} y={26} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
-              {[0, 1, 2].map((c) => (
-                <rect key={`ebot-${c}`} x={6 + c * 20} y={46} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
+              {[2, 3, 4, 5].map((c) => (
+                <rect key={`em-${c}`} x={6 + c * 20} y={26} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
+              ))}
+              {[0, 1, 2, 3].map((c) => (
+                <rect key={`eb-${c}`} x={6 + c * 20} y={46} width={20} height={20} fill="#cbd5e1" stroke="#1e293b" strokeWidth="1.8" />
               ))}
             </svg>
           </div>
@@ -223,7 +224,6 @@ function renderQuestionSvg(svgType, locale) {
       </div>
     );
   }
-
   // Ερώτηση 3: Λίμνη με 10 νησιά και 12 γέφυρες από P σε Q
   if (svgType === 'q3') {
     const islands = [
@@ -570,7 +570,7 @@ function getQuestionsJuniorKangaroo2026(locale) {
       hasSvg: 'q2',
       promptText: isEn
         ? 'Sritha has four copies of this shape. Which of the following could she not make from her four copies?'
-        : 'Η Σρίθα έχει τέσσερα αντίγραφα αυτού του σχήματος. Ποιο από τα παρακάτω δεν μπορεί να φτιάξει από τα τέσσερα αντίγραφά της;',
+        : 'Η Σρίθα έχει τέσσερα αντίγραφα αυτού του σχήματος. Ποιο από τα παρακάτω σχήματα δεν μπορεί να φτιάξει από τα τέσσερα αντίγραφά της;',
       options: isEn
         ? [
             { key: 'A', label: 'A', raw: 'A' },
@@ -586,197 +586,233 @@ function getQuestionsJuniorKangaroo2026(locale) {
             { key: 'Δ', label: 'Δ', raw: 'Δ' },
             { key: 'E', label: 'Ε', raw: 'Ε' }
           ],
-      correctRaw: isEn ? 'A' : 'Α',
+      correctRaw: isEn ? 'E' : 'Ε',
       explain: isEn ? (
         <div className="space-y-3 font-mono text-slate-900">
-          <div>1. Each piece is a straight <strong>1×3</strong> strip of 3 squares (cannot bend).</div>
-          <div>2. In <strong>B, C, D, and E</strong>, all four 1×3 strips fit cleanly without overlap. In <strong>A</strong> (a 4×4 border of 12 squares), each side is 4 squares long, so a straight 1×3 strip cannot cover all four squares of a side and leaves a mismatch/gap (marked in red).</div>
-          <div>3. Therefore, she cannot make <strong className="text-emerald-700">A</strong> (Choice <strong>A</strong>).</div>
+          <div>1. In <strong>E</strong>, the two squares at the ends of the two left &ldquo;prongs&rdquo; and the two squares at the end of the right &ldquo;spike&rdquo; can only be filled with three horizontal 1×3 strips.</div>
+          <div>2. However, placing those three horizontal strips leaves three disconnected squares (marked with <strong>×</strong>), which cannot be covered by the fourth 1×3 strip.</div>
+          <div>3. The diagrams below show how <strong>A, B, C, and D</strong> can each be made with four 1×3 copies (different colors), while <strong>E</strong> cannot (Choice <strong>E</strong>).</div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2">
-            {/* A (Impossible - red highlight) */}
-            <div className="bg-rose-50/70 p-2 rounded-xl border border-rose-300 flex flex-col items-center">
-              <span className="text-[11px] font-black text-rose-800 self-start">A ✗</span>
-              <svg viewBox="0 0 88 88" className="w-full max-w-[82px] h-auto select-none mt-1">
+            {/* A ✓ */}
+            <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center">
+              <span className="text-[11px] font-black text-emerald-700 self-start">A ✓</span>
+              <svg viewBox="0 0 88 88" className="w-full max-w-[80px] h-auto select-none mt-1">
+                {/* Top 3 (cols 0,1,2 row 0) */}
                 <rect x="4" y="4" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
-                <rect x="64" y="4" width="20" height="20" fill="#fee2e2" stroke="#dc2626" strokeDasharray="3 2" strokeWidth="1.6" />
-                <rect x="64" y="24" width="20" height="60" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
-                <rect x="24" y="64" width="40" height="20" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
-                <rect x="4" y="64" width="20" height="20" fill="#fde047" stroke="#0f172a" strokeWidth="1.5" />
-                <rect x="4" y="24" width="20" height="40" fill="#fdba74" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="24" y1="4" x2="24" y2="24" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="44" y1="4" x2="44" y2="24" stroke="#0f172a" strokeWidth="1.2" />
+                {/* Right 3 (col 3 rows 0,1,2) */}
+                <rect x="64" y="4" width="20" height="60" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="64" y1="24" x2="84" y2="24" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="64" y1="44" x2="84" y2="44" stroke="#0f172a" strokeWidth="1.2" />
-                <line x1="64" y1="64" x2="84" y2="64" stroke="#0f172a" strokeWidth="1.2" />
+                {/* Bottom 3 (cols 1,2,3 row 3) */}
+                <rect x="24" y="64" width="60" height="20" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="44" y1="64" x2="44" y2="84" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="64" y1="64" x2="64" y2="84" stroke="#0f172a" strokeWidth="1.2" />
+                {/* Left 3 (col 0 rows 1,2,3) */}
+                <rect x="4" y="24" width="20" height="60" fill="#fde047" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="4" y1="44" x2="24" y2="44" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="4" y1="64" x2="24" y2="64" stroke="#0f172a" strokeWidth="1.2" />
               </svg>
             </div>
 
-            {/* B (4 horizontal 1x3 strips) */}
+            {/* B ✓ */}
             <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center">
               <span className="text-[11px] font-black text-emerald-700 self-start">B ✓</span>
-              <svg viewBox="0 0 88 68" className="w-full max-w-[82px] h-auto select-none mt-1">
+              <svg viewBox="0 0 88 68" className="w-full max-w-[80px] h-auto select-none mt-1">
                 {[
-                  { y: 4, fill: '#fca5a5' },
-                  { y: 24, fill: '#93c5fd' },
-                  { y: 44, fill: '#86efac' }
-                ].map((row, idx) => (
+                  { x: 4, fill: '#fca5a5' },
+                  { x: 24, fill: '#93c5fd' },
+                  { x: 44, fill: '#86efac' },
+                  { x: 64, fill: '#fde047' }
+                ].map((col, idx) => (
                   <g key={idx}>
-                    <rect x="4" y={row.y} width="60" height="20" fill={row.fill} stroke="#0f172a" strokeWidth="1.5" />
-                    <line x1="24" y1={row.y} x2="24" y2={row.y + 20} stroke="#0f172a" strokeWidth="1.2" />
-                    <line x1="44" y1={row.y} x2="44" y2={row.y + 20} stroke="#0f172a" strokeWidth="1.2" />
+                    <rect x={col.x} y="4" width="20" height="60" fill={col.fill} stroke="#0f172a" strokeWidth="1.5" />
+                    <line x1={col.x} y1="24" x2={col.x + 20} y2="24" stroke="#0f172a" strokeWidth="1.2" />
+                    <line x1={col.x} y1="44" x2={col.x + 20} y2="44" stroke="#0f172a" strokeWidth="1.2" />
                   </g>
                 ))}
+              </svg>
+            </div>
+
+            {/* C ✓ */}
+            <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center">
+              <span className="text-[11px] font-black text-emerald-700 self-start">C ✓</span>
+              <svg viewBox="0 0 148 68" className="w-full max-w-[116px] h-auto select-none mt-1">
+                {/* Top-left 3 (cols 0,1,2) */}
+                <rect x="4" y="4" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="24" y1="4" x2="24" y2="24" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="44" y1="4" x2="44" y2="24" stroke="#0f172a" strokeWidth="1.2" />
+                {/* Bottom-left 3 (cols 0,1,2) */}
+                <rect x="4" y="44" width="60" height="20" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="24" y1="44" x2="24" y2="64" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="44" y1="44" x2="44" y2="64" stroke="#0f172a" strokeWidth="1.2" />
+                {/* Vertical middle 3 (col 3 rows 0,1,2) */}
                 <rect x="64" y="4" width="20" height="60" fill="#fde047" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="64" y1="24" x2="84" y2="24" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="64" y1="44" x2="84" y2="44" stroke="#0f172a" strokeWidth="1.2" />
+                {/* Right-middle 3 (cols 4,5,6) */}
+                <rect x="84" y="24" width="60" height="20" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="104" y1="24" x2="104" y2="44" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="124" y1="24" x2="124" y2="44" stroke="#0f172a" strokeWidth="1.2" />
               </svg>
             </div>
 
-            {/* C */}
-            <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center">
-              <span className="text-[11px] font-black text-emerald-700 self-start">C ✓</span>
-              <svg viewBox="0 0 124 68" className="w-full max-w-[105px] h-auto select-none mt-1">
-                <rect x="4" y="4" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
-                <line x1="24" y1="4" x2="24" y2="24" stroke="#0f172a" strokeWidth="1.2" />
-                <line x1="44" y1="4" x2="44" y2="24" stroke="#0f172a" strokeWidth="1.2" />
-                <rect x="4" y="44" width="60" height="20" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
-                <line x1="24" y1="44" x2="24" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                <line x1="44" y1="44" x2="44" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                <rect x="60" y="24" width="60" height="20" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
-                <line x1="80" y1="24" x2="80" y2="44" stroke="#0f172a" strokeWidth="1.2" />
-                <line x1="100" y1="24" x2="100" y2="44" stroke="#0f172a" strokeWidth="1.2" />
-                <rect x="44" y="24" width="16" height="20" fill="#fde047" stroke="#0f172a" strokeWidth="1.5" />
-              </svg>
-            </div>
-
-            {/* D */}
+            {/* D ✓ */}
             <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center">
               <span className="text-[11px] font-black text-emerald-700 self-start">D ✓</span>
-              <svg viewBox="0 0 124 68" className="w-full max-w-[105px] h-auto select-none mt-1">
-                <rect x="4" y="44" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
-                <line x1="24" y1="44" x2="24" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                <line x1="44" y1="44" x2="44" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                <rect x="64" y="44" width="60" height="20" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
-                <line x1="84" y1="44" x2="84" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                <line x1="104" y1="44" x2="104" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                <rect x="104" y="4" width="20" height="40" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
-                <line x1="104" y1="24" x2="124" y2="24" stroke="#0f172a" strokeWidth="1.2" />
-                <rect x="44" y="24" width="20" height="20" fill="#fde047" stroke="#0f172a" strokeWidth="1.5" />
+              <svg viewBox="0 0 148 88" className="w-full max-w-[116px] h-auto select-none mt-1">
+                {/* Base left 3 (cols 0,1,2) */}
+                <rect x="4" y="64" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="24" y1="64" x2="24" y2="84" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="44" y1="64" x2="44" y2="84" stroke="#0f172a" strokeWidth="1.2" />
+                {/* Vertical middle 3 (col 3 rows 1,2,3) */}
+                <rect x="64" y="24" width="20" height="60" fill="#fde047" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="64" y1="44" x2="84" y2="44" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="64" y1="64" x2="84" y2="64" stroke="#0f172a" strokeWidth="1.2" />
+                {/* Base right-ish 3 (cols 4,5,6 row 3) */}
+                <rect x="84" y="64" width="60" height="20" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="104" y1="64" x2="104" y2="84" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="124" y1="64" x2="124" y2="84" stroke="#0f172a" strokeWidth="1.2" />
+                {/* Vertical right 3 (col 6 rows 0,1,2) */}
+                <rect x="124" y="4" width="20" height="60" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="124" y1="24" x2="144" y2="24" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="124" y1="44" x2="144" y2="44" stroke="#0f172a" strokeWidth="1.2" />
               </svg>
             </div>
 
-            {/* E */}
-            <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center col-span-2 sm:col-span-1">
-              <span className="text-[11px] font-black text-emerald-700 self-start">E ✓</span>
-              <svg viewBox="0 0 124 68" className="w-full max-w-[105px] h-auto select-none mt-1">
+            {/* E ✗ */}
+            <div className="bg-rose-50/70 p-2 rounded-xl border border-rose-300 flex flex-col items-center col-span-2 sm:col-span-1">
+              <span className="text-[11px] font-black text-rose-800 self-start">E ✗</span>
+              <svg viewBox="0 0 128 68" className="w-full max-w-[106px] h-auto select-none mt-1 font-sans">
+                {/* Top-left 3 (cols 0,1,2) */}
                 <rect x="4" y="4" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="24" y1="4" x2="24" y2="24" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="44" y1="4" x2="44" y2="24" stroke="#0f172a" strokeWidth="1.2" />
-                <rect x="4" y="44" width="60" height="20" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
-                <line x1="24" y1="44" x2="24" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                <line x1="44" y1="44" x2="44" y2="64" stroke="#0f172a" strokeWidth="1.2" />
+                {/* Disconnected square top col 3 */}
+                <rect x="64" y="4" width="20" height="20" fill="#fee2e2" stroke="#0f172a" strokeWidth="1.5" />
+                <text x="74" y="18" textAnchor="middle" fontSize="12" fontWeight="900" fill="#dc2626">×</text>
+                {/* Disconnected square mid col 2 */}
+                <rect x="44" y="24" width="20" height="20" fill="#fee2e2" stroke="#0f172a" strokeWidth="1.5" />
+                <text x="54" y="38" textAnchor="middle" fontSize="12" fontWeight="900" fill="#dc2626">×</text>
+                {/* Right-middle 3 (cols 3,4,5) */}
                 <rect x="64" y="24" width="60" height="20" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="84" y1="24" x2="84" y2="44" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="104" y1="24" x2="104" y2="44" stroke="#0f172a" strokeWidth="1.2" />
+                {/* Bottom-left 3 (cols 0,1,2) */}
+                <rect x="4" y="44" width="60" height="20" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="24" y1="44" x2="24" y2="64" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="44" y1="44" x2="44" y2="64" stroke="#0f172a" strokeWidth="1.2" />
+                {/* Disconnected square bot col 3 */}
+                <rect x="64" y="44" width="20" height="20" fill="#fee2e2" stroke="#0f172a" strokeWidth="1.5" />
+                <text x="74" y="58" textAnchor="middle" fontSize="12" fontWeight="900" fill="#dc2626">×</text>
               </svg>
             </div>
           </div>
         </div>
       ) : (
         <div className="space-y-3 font-mono text-slate-900">
-          <div>1. Κάθε κομμάτι είναι ευθύγραμμη λωρίδα <strong>1×3</strong> τετραγώνων (δεν λυγίζει).</div>
-          <div>2. Στα <strong>Β, Γ, Δ και Ε</strong> τοποθετούνται και τα τέσσερα κομμάτια 1×3 με διαφορετικά χρώματα. Στο <strong>Α</strong> (πλαίσιο 4×4 με 12 τετραγωνάκια), κάθε πλευρά έχει μήκος 4 τετραγώνων, οπότε λωρίδα 1×3 δεν καλύπτει όλη την πλευρά και μένει σημείο που δεν ταιριάζει (σημειώνεται με κόκκινο).</div>
-          <div>3. Συνεπώς, δεν μπορεί να φτιάξει το <strong className="text-emerald-700">Α</strong> (Επιλογή <strong>Α</strong>).</div>
+          <div>1. Στο σχήμα <strong>Ε</strong>, τα δύο ακραία τετράγωνα στις δύο αριστερές «προεξοχές» και τα δύο ακραία τετράγωνα στη δεξιά «μύτη» μπορούν να καλυφθούν μόνο με τρία οριζόντια κομμάτια 1×3.</div>
+          <div>2. Όμως, τοποθετώντας αυτά τα τρία οριζόντια κομμάτια, απομένουν τρία τετράγωνα που δεν είναι ενωμένα μεταξύ τους (σημειωμένα με <strong>×</strong>) και άρα δεν μπορούν να καλυφθούν από το 4ο κομμάτι 1×3.</div>
+          <div>3. Τα παρακάτω σχήματα δείχνουν έναν τρόπο με τον οποίο φτιάχνεται καθένα από τα <strong>Α, Β, Γ, Δ</strong> με τέσσερα κομμάτια 1×3 (διαφορετικά χρώματα), ενώ το <strong>Ε</strong> δεν φτιάχνεται (Επιλογή <strong>Ε</strong>).</div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2">
-            {/* Α (Δεν ταιριάζει) */}
-            <div className="bg-rose-50/70 p-2 rounded-xl border border-rose-300 flex flex-col items-center">
-              <span className="text-[11px] font-black text-rose-800 self-start">Α ✗</span>
-              <svg viewBox="0 0 88 88" className="w-full max-w-[82px] h-auto select-none mt-1">
+            {/* Α ✓ */}
+            <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center">
+              <span className="text-[11px] font-black text-emerald-700 self-start">Α ✓</span>
+              <svg viewBox="0 0 88 88" className="w-full max-w-[80px] h-auto select-none mt-1">
                 <rect x="4" y="4" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
-                <rect x="64" y="4" width="20" height="20" fill="#fee2e2" stroke="#dc2626" strokeDasharray="3 2" strokeWidth="1.6" />
-                <rect x="64" y="24" width="20" height="60" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
-                <rect x="24" y="64" width="40" height="20" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
-                <rect x="4" y="64" width="20" height="20" fill="#fde047" stroke="#0f172a" strokeWidth="1.5" />
-                <rect x="4" y="24" width="20" height="40" fill="#fdba74" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="24" y1="4" x2="24" y2="24" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="44" y1="4" x2="44" y2="24" stroke="#0f172a" strokeWidth="1.2" />
+                <rect x="64" y="4" width="20" height="60" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="64" y1="24" x2="84" y2="24" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="64" y1="44" x2="84" y2="44" stroke="#0f172a" strokeWidth="1.2" />
-                <line x1="64" y1="64" x2="84" y2="64" stroke="#0f172a" strokeWidth="1.2" />
+                <rect x="24" y="64" width="60" height="20" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="44" y1="64" x2="44" y2="84" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="64" y1="64" x2="64" y2="84" stroke="#0f172a" strokeWidth="1.2" />
+                <rect x="4" y="24" width="20" height="60" fill="#fde047" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="4" y1="44" x2="24" y2="44" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="4" y1="64" x2="24" y2="64" stroke="#0f172a" strokeWidth="1.2" />
               </svg>
             </div>
 
-            {/* Β */}
+            {/* Β ✓ */}
             <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center">
               <span className="text-[11px] font-black text-emerald-700 self-start">Β ✓</span>
-              <svg viewBox="0 0 88 68" className="w-full max-w-[82px] h-auto select-none mt-1">
+              <svg viewBox="0 0 88 68" className="w-full max-w-[80px] h-auto select-none mt-1">
                 {[
-                  { y: 4, fill: '#fca5a5' },
-                  { y: 24, fill: '#93c5fd' },
-                  { y: 44, fill: '#86efac' }
-                ].map((row, idx) => (
+                  { x: 4, fill: '#fca5a5' },
+                  { x: 24, fill: '#93c5fd' },
+                  { x: 44, fill: '#86efac' },
+                  { x: 64, fill: '#fde047' }
+                ].map((col, idx) => (
                   <g key={idx}>
-                    <rect x="4" y={row.y} width="60" height="20" fill={row.fill} stroke="#0f172a" strokeWidth="1.5" />
-                    <line x1="24" y1={row.y} x2="24" y2={row.y + 20} stroke="#0f172a" strokeWidth="1.2" />
-                    <line x1="44" y1={row.y} x2="44" y2={row.y + 20} stroke="#0f172a" strokeWidth="1.2" />
+                    <rect x={col.x} y="4" width="20" height="60" fill={col.fill} stroke="#0f172a" strokeWidth="1.5" />
+                    <line x1={col.x} y1="24" x2={col.x + 20} y2="24" stroke="#0f172a" strokeWidth="1.2" />
+                    <line x1={col.x} y1="44" x2={col.x + 20} y2="44" stroke="#0f172a" strokeWidth="1.2" />
                   </g>
                 ))}
+              </svg>
+            </div>
+
+            {/* Γ ✓ */}
+            <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center">
+              <span className="text-[11px] font-black text-emerald-700 self-start">Γ ✓</span>
+              <svg viewBox="0 0 148 68" className="w-full max-w-[116px] h-auto select-none mt-1">
+                <rect x="4" y="4" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="24" y1="4" x2="24" y2="24" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="44" y1="4" x2="44" y2="24" stroke="#0f172a" strokeWidth="1.2" />
+                <rect x="4" y="44" width="60" height="20" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="24" y1="44" x2="24" y2="64" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="44" y1="44" x2="44" y2="64" stroke="#0f172a" strokeWidth="1.2" />
                 <rect x="64" y="4" width="20" height="60" fill="#fde047" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="64" y1="24" x2="84" y2="24" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="64" y1="44" x2="84" y2="44" stroke="#0f172a" strokeWidth="1.2" />
+                <rect x="84" y="24" width="60" height="20" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="104" y1="24" x2="104" y2="44" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="124" y1="24" x2="124" y2="44" stroke="#0f172a" strokeWidth="1.2" />
               </svg>
             </div>
 
-            {/* Γ */}
-            <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center">
-              <span className="text-[11px] font-black text-emerald-700 self-start">Γ ✓</span>
-              <svg viewBox="0 0 124 68" className="w-full max-w-[105px] h-auto select-none mt-1">
-                <rect x="4" y="4" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
-                <line x1="24" y1="4" x2="24" y2="24" stroke="#0f172a" strokeWidth="1.2" />
-                <line x1="44" y1="4" x2="44" y2="24" stroke="#0f172a" strokeWidth="1.2" />
-                <rect x="4" y="44" width="60" height="20" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
-                <line x1="24" y1="44" x2="24" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                <line x1="44" y1="44" x2="44" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                <rect x="60" y="24" width="60" height="20" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
-                <line x1="80" y1="24" x2="80" y2="44" stroke="#0f172a" strokeWidth="1.2" />
-                <line x1="100" y1="24" x2="100" y2="44" stroke="#0f172a" strokeWidth="1.2" />
-                <rect x="44" y="24" width="16" height="20" fill="#fde047" stroke="#0f172a" strokeWidth="1.5" />
-              </svg>
-            </div>
-
-            {/* Δ */}
+            {/* Δ ✓ */}
             <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center">
               <span className="text-[11px] font-black text-emerald-700 self-start">Δ ✓</span>
-              <svg viewBox="0 0 124 68" className="w-full max-w-[105px] h-auto select-none mt-1">
-                <rect x="4" y="44" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
-                <line x1="24" y1="44" x2="24" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                <line x1="44" y1="44" x2="44" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                <rect x="64" y="44" width="60" height="20" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
-                <line x1="84" y1="44" x2="84" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                <line x1="104" y1="44" x2="104" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                <rect x="104" y="4" width="20" height="40" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
-                <line x1="104" y1="24" x2="124" y2="24" stroke="#0f172a" strokeWidth="1.2" />
-                <rect x="44" y="24" width="20" height="20" fill="#fde047" stroke="#0f172a" strokeWidth="1.5" />
+              <svg viewBox="0 0 148 88" className="w-full max-w-[116px] h-auto select-none mt-1">
+                <rect x="4" y="64" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="24" y1="64" x2="24" y2="84" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="44" y1="64" x2="44" y2="84" stroke="#0f172a" strokeWidth="1.2" />
+                <rect x="64" y="24" width="20" height="60" fill="#fde047" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="64" y1="44" x2="84" y2="44" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="64" y1="64" x2="84" y2="64" stroke="#0f172a" strokeWidth="1.2" />
+                <rect x="84" y="64" width="60" height="20" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="104" y1="64" x2="104" y2="84" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="124" y1="64" x2="124" y2="84" stroke="#0f172a" strokeWidth="1.2" />
+                <rect x="124" y="4" width="20" height="60" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="124" y1="24" x2="144" y2="24" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="124" y1="44" x2="144" y2="44" stroke="#0f172a" strokeWidth="1.2" />
               </svg>
             </div>
 
-            {/* Ε */}
-            <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center col-span-2 sm:col-span-1">
-              <span className="text-[11px] font-black text-emerald-700 self-start">Ε ✓</span>
-              <svg viewBox="0 0 124 68" className="w-full max-w-[105px] h-auto select-none mt-1">
+            {/* Ε ✗ */}
+            <div className="bg-rose-50/70 p-2 rounded-xl border border-rose-300 flex flex-col items-center col-span-2 sm:col-span-1">
+              <span className="text-[11px] font-black text-rose-800 self-start">Ε ✗</span>
+              <svg viewBox="0 0 128 68" className="w-full max-w-[106px] h-auto select-none mt-1 font-sans">
                 <rect x="4" y="4" width="60" height="20" fill="#fca5a5" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="24" y1="4" x2="24" y2="24" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="44" y1="4" x2="44" y2="24" stroke="#0f172a" strokeWidth="1.2" />
-                <rect x="4" y="44" width="60" height="20" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
-                <line x1="24" y1="44" x2="24" y2="64" stroke="#0f172a" strokeWidth="1.2" />
-                <line x1="44" y1="44" x2="44" y2="64" stroke="#0f172a" strokeWidth="1.2" />
+                <rect x="64" y="4" width="20" height="20" fill="#fee2e2" stroke="#0f172a" strokeWidth="1.5" />
+                <text x="74" y="18" textAnchor="middle" fontSize="12" fontWeight="900" fill="#dc2626">×</text>
+                <rect x="44" y="24" width="20" height="20" fill="#fee2e2" stroke="#0f172a" strokeWidth="1.5" />
+                <text x="54" y="38" textAnchor="middle" fontSize="12" fontWeight="900" fill="#dc2626">×</text>
                 <rect x="64" y="24" width="60" height="20" fill="#86efac" stroke="#0f172a" strokeWidth="1.5" />
                 <line x1="84" y1="24" x2="84" y2="44" stroke="#0f172a" strokeWidth="1.2" />
                 <line x1="104" y1="24" x2="104" y2="44" stroke="#0f172a" strokeWidth="1.2" />
+                <rect x="4" y="44" width="60" height="20" fill="#93c5fd" stroke="#0f172a" strokeWidth="1.5" />
+                <line x1="24" y1="44" x2="24" y2="64" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="44" y1="44" x2="44" y2="64" stroke="#0f172a" strokeWidth="1.2" />
+                <rect x="64" y="44" width="20" height="20" fill="#fee2e2" stroke="#0f172a" strokeWidth="1.5" />
+                <text x="74" y="58" textAnchor="middle" fontSize="12" fontWeight="900" fill="#dc2626">×</text>
               </svg>
             </div>
           </div>
