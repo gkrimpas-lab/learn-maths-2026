@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
-import Layout from '../../components/Layout';
-import { LAYOUT } from '../../shared/layout-config';
+import Layout from '../../../components/Layout';
+import { LAYOUT } from '../../../shared/layout-config';
 
 // Βοηθητική συνάρτηση για άτονα κεφαλαία
 function toCleanUppercase(str) {
