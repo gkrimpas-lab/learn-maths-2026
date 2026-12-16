@@ -22,6 +22,17 @@ const NANDU_YEARS = [
   { year: 2021, slug: 'nandu-2021', highlight: false },
 ];
 
+const UK_KANGAROO_YEARS = [
+  { year: 2026, slug: 'junior-kangaroo/junior-kangaroo-2026', highlight: true },
+  { year: 2025, slug: 'junior-kangaroo/junior-kangaroo-2025', highlight: false },
+  { year: 2024, slug: 'junior-kangaroo/junior-kangaroo-2024', highlight: false },
+  { year: 2023, slug: 'junior-kangaroo/junior-kangaroo-2023', highlight: false },
+  { year: 2022, slug: 'junior-kangaroo/junior-kangaroo-2022', highlight: false },
+  { year: 2021, slug: 'junior-kangaroo/junior-kangaroo-2021', highlight: false },
+  { year: 2019, slug: 'junior-kangaroo/junior-kangaroo-2019', highlight: false },
+  { year: 2018, slug: 'junior-kangaroo/junior-kangaroo-2018', highlight: false },
+];
+
 const I18N = {
   el: {
     pageTitle: "Ενδεικτικά Θέματα Προτύπων 2026 & Τεστ Προσομοίωσης - LearnMaths.gr",
@@ -59,6 +70,13 @@ const I18N = {
     nanduDesc: "Διαδραστικά τεστ από τα θέματα της Ολυμπιάδας Μαθηματικών Ñandú (2021–2026) με και τα 3 επίπεδα ανά έτος σε ξεχωριστό αρχείο για καλλιέργεια μαθηματικής σκέψης.",
     nanduQuickYearsLabel: "Άμεση πρόσβαση ανά έτος (και τα 3 επίπεδα):",
     nanduBtn: "🇦🇷 Έτη Ñandú (2021–2026)",
+
+    // Card 4: Junior Kangaroo (UK)
+    kangarooBadge: "ΗΝΩΜΕΝΟ ΒΑΣΙΛΕΙΟ • UK MATHS TRUST (2018–2026)",
+    kangarooTitle: "Junior Kangaroo UK (UK Maths Trust)",
+    kangarooDesc: "Προβλήματα λογικής και μαθηματικής σκέψης από τον διαγωνισμό Junior Kangaroo του UK Maths Trust (2018–2026, εκτός 2020) για ενίσχυση της στρατηγικής επίλυσης προβλημάτων.",
+    kangarooQuickYearsLabel: "Άμεση πρόσβαση ανά έτος (2018–2026, εκτός 2020):",
+    kangarooBtn: "🇬🇧 Junior Kangaroo 2026",
 
     // Section 2: PDF Downloads
     sec2Title: "Επίσημα Θέματα Προτύπων σε PDF (Δωρεάν Λήψη)",
@@ -144,6 +162,13 @@ const I18N = {
     nanduDesc: "Interactive practice tests from the Ñandú Mathematics Olympiad (2021–2026), organized with all 3 levels per year in dedicated yearly files to build strong problem-solving skills.",
     nanduQuickYearsLabel: "Direct access by year (all 3 levels):",
     nanduBtn: "🇦🇷 Ñandú Years (2021–2026)",
+
+    // Card 4: Junior Kangaroo (UK)
+    kangarooBadge: "UNITED KINGDOM • UK MATHS TRUST (2018–2026)",
+    kangarooTitle: "Junior Kangaroo UK (UK Maths Trust)",
+    kangarooDesc: "Problem-solving and logical reasoning sets from the UK Maths Trust Junior Kangaroo competition (2018–2026, excluding 2020) to strengthen structured problem solving.",
+    kangarooQuickYearsLabel: "Direct access by year (2018–2026, excl. 2020):",
+    kangarooBtn: "🇬🇧 Junior Kangaroo 2026",
 
     // Section 2: PDF Downloads
     sec2Title: "Download Official Exam Papers in PDF (Free)",
@@ -244,6 +269,12 @@ export default function ProtipaHubPage() {
             "position": 4,
             "name": locale === 'en' ? "Ñandú Mathematics Olympiad (2021–2026)" : "Ολυμπιάδα Μαθηματικών Ñandú (2021–2026)",
             "url": `${baseUrl}/protipa/nandu-2026`
+          },
+          {
+            "@type": "ListItem",
+            "position": 5,
+            "name": locale === 'en' ? "Junior Kangaroo UK (2018–2026)" : "Junior Kangaroo UK (2018–2026)",
+            "url": `${baseUrl}/protipa/junior-kangaroo/junior-kangaroo-2026`
           }
         ]
       }
@@ -407,7 +438,7 @@ export default function ProtipaHubPage() {
 
           </div>
 
-          {/* ΔΕΥΤΕΡΗ ΓΡΑΜΜΗ: ΔΙΕΘΝΕΙΣ ΟΛΥΜΠΙΑΔΕΣ (ÑANDÚ ΑΡΓΕΝΤΙΝΗΣ + ΜΕΛΛΟΝΤΙΚΗ ΧΩΡΑ) */}
+          {/* ΔΕΥΤΕΡΗ ΓΡΑΜΜΗ: ΔΙΕΘΝΕΙΣ ΟΛΥΜΠΙΑΔΕΣ (ÑANDÚ ΑΡΓΕΝΤΙΝΗΣ + JUNIOR KANGAROO UK) */}
           <div className="pt-2 space-y-3">
             <div>
               <h3 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
@@ -468,6 +499,58 @@ export default function ProtipaHubPage() {
                   className="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 px-4 rounded-2xl text-xs sm:text-sm transition shadow-sm flex items-center justify-center gap-2 active:scale-95 touch-manipulation cursor-pointer"
                 >
                   <span>{t.nanduBtn}</span>
+                  <span aria-hidden="true">➔</span>
+                </Link>
+              </article>
+
+              {/* ΚΑΡΤΑ 4: JUNIOR KANGAROO UK (2018–2026, ΕΚΤΟΣ 2020) */}
+              <article className="bg-white border-2 border-rose-200 hover:border-rose-400 rounded-3xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-5">
+                <div className="space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-800 flex items-center justify-center text-2xl font-black shadow-xs">
+                    <span aria-hidden="true">🇬🇧</span>
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-black uppercase tracking-wider text-rose-700 block mb-1">
+                      {t.kangarooBadge}
+                    </span>
+                    <h4 className="text-lg sm:text-xl font-black text-slate-900">
+                      {t.kangarooTitle}
+                    </h4>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    {t.kangarooDesc}
+                  </p>
+
+                  {/* Άμεσα Links ανά Έτος (2026, 2025, 2024, 2023, 2022, 2021, 2019, 2018) */}
+                  <div className="pt-1">
+                    <span className="text-[11px] font-bold text-slate-500 block mb-2">
+                      {t.kangarooQuickYearsLabel}
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {UK_KANGAROO_YEARS.map((item) => (
+                        <Link
+                          key={item.year}
+                          href={`/protipa/${item.slug}`}
+                          locale={locale}
+                          className={`px-2.5 py-1 rounded-xl text-xs font-black transition ${
+                            item.highlight
+                              ? 'bg-rose-400 hover:bg-rose-500 text-slate-950 shadow-xs'
+                              : 'bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-900'
+                          }`}
+                        >
+                          {item.highlight ? `🔥 ${item.year}` : item.year}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <Link
+                  href="/protipa/junior-kangaroo/junior-kangaroo-2026"
+                  locale={locale}
+                  className="w-full bg-rose-600 hover:bg-rose-700 text-white font-black py-3 px-4 rounded-2xl text-xs sm:text-sm transition shadow-sm flex items-center justify-center gap-2 active:scale-95 touch-manipulation cursor-pointer"
+                >
+                  <span>{t.kangarooBtn}</span>
                   <span aria-hidden="true">➔</span>
                 </Link>
               </article>
