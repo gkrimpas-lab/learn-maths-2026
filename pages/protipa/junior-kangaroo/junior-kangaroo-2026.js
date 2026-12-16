@@ -1203,14 +1203,14 @@ function getQuestionsJuniorKangaroo2026(locale) {
         </div>
       )
     },
-    {
+        {
       id: 13,
       officialNumber: 13,
       group: sec1,
       points: 5,
       promptText: isEn
-        ? 'Beads numbered 1 to n, where n &gt; 1, are threaded onto a bracelet. What is the smallest value of n for which this can be done in such a way that no two consecutive numbers are next to each other?'
-        : 'Χάντρες αριθμημένες από το 1 έως το n, όπου n &gt; 1, περνιούνται σε ένα βραχιόλι. Ποια είναι η μικρότερη τιμή του n για την οποία μπορεί να γίνει αυτό με τέτοιο τρόπο ώστε κανένας δύο διαδοχικοί αριθμοί να μην βρίσκονται δίπλα-δίπλα;',
+        ? 'Beads numbered 1 to n, where n > 1, are threaded onto a bracelet. What is the smallest value of n for which this can be done in such a way that no two consecutive numbers are next to each other?'
+        : 'Χάντρες αριθμημένες από το 1 έως το n, όπου n > 1, περνιούνται σε ένα βραχιόλι. Ποια είναι η μικρότερη τιμή του n για την οποία μπορεί να γίνει αυτό με τέτοιο τρόπο ώστε κανένας αριθμός να μην βρίσκεται δίπλα στον αμέσως επόμενό του;',
       options: [
         { key: 'A', label: '3', raw: '3' },
         { key: 'B', label: '4', raw: '4' },
@@ -1242,8 +1242,8 @@ function getQuestionsJuniorKangaroo2026(locale) {
         </div>
       ) : (
         <div className="space-y-3 font-mono text-slate-900">
-          <div>1. Για n ＝ 3, η χάντρα 2 είναι δίπλα και στην 1 και στην 3. Για n ＝ 4, η χάντρα 2 έχει δύο γείτονες, οπότε τουλάχιστον μία από τις 1, 3 θα είναι δίπλα της.</div>
-          <div>2. Για n ＝ 5, η χάντρα 2 μπορεί να βρίσκεται ανάμεσα στις 4 και 5, και το βραχιόλι συμπληρώνεται με την 1 δίπλα στην 4 και την 3 δίπλα στην 5.</div>
+          <div>1. Για n ＝ 3, η χάντρα 2 βρίσκεται δίπλα και στην 1 και στην 3. Για n ＝ 4, η χάντρα 2 έχει δύο γειτονικές χάντρες στο βραχιόλι, οπότε τουλάχιστον μία από τις 1 ή 3 θα είναι δίπλα της.</div>
+          <div>2. Για n ＝ 5, η χάντρα 2 μπορεί να μπει ανάμεσα στις 4 και 5, και το βραχιόλι συμπληρώνεται με την 1 δίπλα στην 4 και την 3 δίπλα στην 5.</div>
           <div>3. Μικρότερη τιμή του n ＝ <strong className="text-emerald-700">5</strong> (Επιλογή <strong>Γ</strong>).</div>
           <svg viewBox="0 0 130 120" className="w-full max-w-[135px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2 font-sans">
             <circle cx="65" cy="60" r="34" fill="none" stroke="#64748b" strokeWidth="2" strokeDasharray="3 2" />
@@ -1511,16 +1511,64 @@ function getQuestionsJuniorKangaroo2026(locale) {
       ],
       correctRaw: '13',
       explain: isEn ? (
-        <div className="space-y-2 font-mono text-slate-900">
+        <div className="space-y-3 font-mono text-slate-900">
           <div>1. The three left-facing kangaroos swap past right-facing kangaroos until all three reach the left end of the line.</div>
           <div>2. The first left-facing kangaroo has 3 right-facing kangaroos to its left (<strong>3</strong> exchanges), while each of the two left-facing kangaroos at the right end has 5 right-facing kangaroos to its left (<strong>5</strong> exchanges each).</div>
           <div>3. Total exchanges ＝ 3 ＋ 5 ＋ 5 ＝ <strong className="text-emerald-700">13</strong> (Choice <strong>D</strong>).</div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+            <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex flex-col items-center">
+              <span className="text-[11px] font-black text-slate-700 self-start mb-1">Start (3R, 1L, 1R, 3L)</span>
+              <svg viewBox="0 0 460 56" className="w-full h-auto select-none">
+                {['right', 'right', 'right', 'left', 'right', 'left', 'left', 'left'].map((d, idx) => (
+                  <g key={idx} transform={`translate(${6 + idx * 56}, 4)`}>
+                    {renderKangarooSilhouette(d, `sol-start-${idx}`)}
+                  </g>
+                ))}
+              </svg>
+            </div>
+
+            <div className="bg-emerald-50/60 p-2.5 rounded-xl border border-emerald-300 flex flex-col items-center">
+              <span className="text-[11px] font-black text-emerald-800 self-start mb-1">End after 13 swaps (3L, 5R)</span>
+              <svg viewBox="0 0 460 56" className="w-full h-auto select-none">
+                {['left', 'left', 'left', 'right', 'right', 'right', 'right', 'right'].map((d, idx) => (
+                  <g key={idx} transform={`translate(${6 + idx * 56}, 4)`}>
+                    {renderKangarooSilhouette(d, `sol-end-${idx}`)}
+                  </g>
+                ))}
+              </svg>
+            </div>
+          </div>
         </div>
       ) : (
-        <div className="space-y-2 font-mono text-slate-900">
+        <div className="space-y-3 font-mono text-slate-900">
           <div>1. Τα τρία καγκουρό που κοιτούν αριστερά αλλάζουν θέσεις με όσα κοιτούν δεξιά μέχρι να βρεθούν και τα τρία στο αριστερό άκρο.</div>
           <div>2. Το πρώτο καγκουρό που κοιτάζει αριστερά έχει 3 δεξιόστροφα αριστερά του (<strong>3</strong> ανταλλαγές), ενώ καθένα από τα δύο δεξιά καγκουρό που κοιτούν αριστερά έχει 5 δεξιόστροφα αριστερά του (<strong>5</strong> ανταλλαγές το καθένα).</div>
           <div>3. Συνολικές ανταλλαγές ＝ 3 ＋ 5 ＋ 5 ＝ <strong className="text-emerald-700">13</strong> (Επιλογή <strong>Δ</strong>).</div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+            <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex flex-col items-center">
+              <span className="text-[11px] font-black text-slate-700 self-start mb-1">Αρχική διάταξη</span>
+              <svg viewBox="0 0 460 56" className="w-full h-auto select-none">
+                {['right', 'right', 'right', 'left', 'right', 'left', 'left', 'left'].map((d, idx) => (
+                  <g key={idx} transform={`translate(${6 + idx * 56}, 4)`}>
+                    {renderKangarooSilhouette(d, `sol-start-el-${idx}`)}
+                  </g>
+                ))}
+              </svg>
+            </div>
+
+            <div className="bg-emerald-50/60 p-2.5 rounded-xl border border-emerald-300 flex flex-col items-center">
+              <span className="text-[11px] font-black text-emerald-800 self-start mb-1">Τελική διάταξη (13 ανταλλαγές)</span>
+              <svg viewBox="0 0 460 56" className="w-full h-auto select-none">
+                {['left', 'left', 'left', 'right', 'right', 'right', 'right', 'right'].map((d, idx) => (
+                  <g key={idx} transform={`translate(${6 + idx * 56}, 4)`}>
+                    {renderKangarooSilhouette(d, `sol-end-el-${idx}`)}
+                  </g>
+                ))}
+              </svg>
+            </div>
+          </div>
         </div>
       )
     },
@@ -1671,16 +1719,78 @@ function getQuestionsJuniorKangaroo2026(locale) {
       ],
       correctRaw: '48',
       explain: isEn ? (
-        <div className="space-y-2 font-mono text-slate-900">
+        <div className="space-y-3 font-mono text-slate-900">
           <div>1. Label the regions P (top-left), Q (bottom-right), R (right), and S (bottom-left).</div>
           <div>2. P has <strong>4</strong> choices; Q borders P so it has <strong>3</strong> choices; R borders both P and Q so it has <strong>2</strong> choices; S borders P and R (not Q) so it also has <strong>2</strong> choices.</div>
           <div>3. Total ways ＝ 4 · 3 · 2 · 2 ＝ <strong className="text-emerald-700">48</strong> (Choice <strong>E</strong>).</div>
+
+          <svg viewBox="0 0 220 155" className="w-full max-w-[210px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2 font-sans">
+            <path
+              d="M 24 88 C 16 62, 28 24, 62 18 C 92 14, 118 20, 148 16 L 122 48 C 122 72, 134 94, 112 106 C 92 114, 72 96, 52 104 Z"
+              fill="#fca5a5"
+              stroke="#0f172a"
+              strokeWidth="2"
+            />
+            <path
+              d="M 148 16 C 176 26, 202 36, 198 66 C 194 94, 184 114, 152 114 L 118 104 C 134 92, 122 72, 122 48 Z"
+              fill="#86efac"
+              stroke="#0f172a"
+              strokeWidth="2"
+            />
+            <path
+              d="M 24 88 L 52 104 C 58 118, 56 132, 46 138 C 28 134, 20 112, 24 88 Z"
+              fill="#fde047"
+              stroke="#0f172a"
+              strokeWidth="2"
+            />
+            <path
+              d="M 52 104 C 72 96, 92 114, 112 106 L 118 104 L 152 114 C 132 132, 92 144, 46 138 C 56 132, 58 118, 52 104 Z"
+              fill="#93c5fd"
+              stroke="#0f172a"
+              strokeWidth="2"
+            />
+            <text x="74" y="60" textAnchor="middle" fontSize="13" fontWeight="900" fill="#0f172a">P (4)</text>
+            <text x="158" y="68" textAnchor="middle" fontSize="13" fontWeight="900" fill="#0f172a">R (2)</text>
+            <text x="38" y="116" textAnchor="middle" fontSize="11" fontWeight="900" fill="#0f172a">S (2)</text>
+            <text x="104" y="124" textAnchor="middle" fontSize="13" fontWeight="900" fill="#0f172a">Q (3)</text>
+          </svg>
         </div>
       ) : (
-        <div className="space-y-2 font-mono text-slate-900">
+        <div className="space-y-3 font-mono text-slate-900">
           <div>1. Ονομάζουμε τις περιοχές P (πάνω αριστερά), Q (κάτω δεξιά), R (δεξιά) και S (κάτω αριστερά).</div>
           <div>2. Η P έχει <strong>4</strong> επιλογές, η Q (συνορεύει με P) έχει <strong>3</strong> επιλογές, η R (συνορεύει με P και Q) έχει <strong>2</strong> επιλογές και η S (συνορεύει με P και R, όχι με Q) έχει επίσης <strong>2</strong> επιλογές.</div>
           <div>3. Συνολικοί τρόποι ＝ 4 · 3 · 2 · 2 ＝ <strong className="text-emerald-700">48</strong> (Επιλογή <strong>Ε</strong>).</div>
+
+          <svg viewBox="0 0 220 155" className="w-full max-w-[210px] h-auto select-none mx-auto block bg-white rounded-xl border border-slate-200 p-2 font-sans">
+            <path
+              d="M 24 88 C 16 62, 28 24, 62 18 C 92 14, 118 20, 148 16 L 122 48 C 122 72, 134 94, 112 106 C 92 114, 72 96, 52 104 Z"
+              fill="#fca5a5"
+              stroke="#0f172a"
+              strokeWidth="2"
+            />
+            <path
+              d="M 148 16 C 176 26, 202 36, 198 66 C 194 94, 184 114, 152 114 L 118 104 C 134 92, 122 72, 122 48 Z"
+              fill="#86efac"
+              stroke="#0f172a"
+              strokeWidth="2"
+            />
+            <path
+              d="M 24 88 L 52 104 C 58 118, 56 132, 46 138 C 28 134, 20 112, 24 88 Z"
+              fill="#fde047"
+              stroke="#0f172a"
+              strokeWidth="2"
+            />
+            <path
+              d="M 52 104 C 72 96, 92 114, 112 106 L 118 104 L 152 114 C 132 132, 92 144, 46 138 C 56 132, 58 118, 52 104 Z"
+              fill="#93c5fd"
+              stroke="#0f172a"
+              strokeWidth="2"
+            />
+            <text x="74" y="60" textAnchor="middle" fontSize="13" fontWeight="900" fill="#0f172a">P (4)</text>
+            <text x="158" y="68" textAnchor="middle" fontSize="13" fontWeight="900" fill="#0f172a">R (2)</text>
+            <text x="38" y="116" textAnchor="middle" fontSize="11" fontWeight="900" fill="#0f172a">S (2)</text>
+            <text x="104" y="124" textAnchor="middle" fontSize="13" fontWeight="900" fill="#0f172a">Q (3)</text>
+          </svg>
         </div>
       )
     }
