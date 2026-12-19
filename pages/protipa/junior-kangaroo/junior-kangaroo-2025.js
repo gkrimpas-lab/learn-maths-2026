@@ -3028,7 +3028,7 @@ function getQuestionsJuniorKangaroo2025(locale) {
             <br />• <strong>72</strong>: 12 × 2 × 3 (2 calculations) ＋ <strong>58</strong> (even) — possible.
             <br />• <strong>108</strong>: 12 × 3 × 3 (2 calculations) ＋ <strong>58</strong> (even) — possible.
           </div>
-          <div>5. However, <strong>36</strong> ＝ 12 × 3 requires <strong>1</strong> calculation. It cannot be left unchanged by the remaining <strong>59</strong> (odd) calculations, so <strong className="text-emerald-700">36</strong> could not be Joey’s answer (Choice <strong>B</strong>).</div>
+          <div>5. However, <strong>36</strong> ＝ 12 × 3 requires <strong>1</strong> calculation. It cannot be left unchanged by the remaining <strong>59</strong> (odd) calculations, so <strong className="text-emerald-700">36</strong> could not be Joey’s answer (Choice <strong>C</strong>).</div>
         </div>
       ) : (
         <div className="space-y-2.5 font-mono text-slate-900">
@@ -3041,7 +3041,7 @@ function getQuestionsJuniorKangaroo2025(locale) {
             <br />• <strong>72</strong>: 12 × 2 × 3 (2 πράξεις) ＋ <strong>58</strong> (άρτιες) — εφικτό.
             <br />• <strong>108</strong>: 12 × 3 × 3 (2 πράξεις) ＋ <strong>58</strong> (άρτιες) — εφικτό.
           </div>
-          <div>5. Αντίθετα, το <strong>36</strong> ＝ 12 × 3 προκύπτει με <strong>1</strong> πράξη. Δεν μπορεί να μείνει αμετάβλητο με τις υπόλοιπες <strong>59</strong> (περιττές) πράξεις, οπότε το <strong className="text-emerald-700">36</strong> δεν μπορεί να είναι η απάντηση του Τζόι (Επιλογή <strong>Β</strong>).</div>
+          <div>5. Αντίθετα, το <strong>36</strong> ＝ 12 × 3 προκύπτει με <strong>1</strong> πράξη. Δεν μπορεί να μείνει αμετάβλητο με τις υπόλοιπες <strong>59</strong> (περιττές) πράξεις, οπότε το <strong className="text-emerald-700">36</strong> δεν μπορεί να είναι η απάντηση του Τζόι (Επιλογή <strong>Γ</strong>).</div>
         </div>
       )
 
