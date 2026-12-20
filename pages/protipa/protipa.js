@@ -26,11 +26,11 @@ const UK_KANGAROO_YEARS = [
   { year: 2026, slug: 'junior-kangaroo/junior-kangaroo-2026', highlight: true },
   { year: 2025, slug: 'junior-kangaroo/junior-kangaroo-2025', highlight: false },
   { year: 2024, slug: 'junior-kangaroo/junior-kangaroo-2024', highlight: false },
-  { year: 2023, slug: 'junior-kangaroo/junior-kangaroo-2023', highlight: false },
-  { year: 2022, slug: 'junior-kangaroo/junior-kangaroo-2022', highlight: false },
-  { year: 2021, slug: 'junior-kangaroo/junior-kangaroo-2021', highlight: false },
-  { year: 2019, slug: 'junior-kangaroo/junior-kangaroo-2019', highlight: false },
-  { year: 2018, slug: 'junior-kangaroo/junior-kangaroo-2018', highlight: false },
+  //{ year: 2023, slug: 'junior-kangaroo/junior-kangaroo-2023', highlight: false },
+  //{ year: 2022, slug: 'junior-kangaroo/junior-kangaroo-2022', highlight: false },
+  //{ year: 2021, slug: 'junior-kangaroo/junior-kangaroo-2021', highlight: false },
+  //{ year: 2019, slug: 'junior-kangaroo/junior-kangaroo-2019', highlight: false },
+  //{ year: 2018, slug: 'junior-kangaroo/junior-kangaroo-2018', highlight: false },
 ];
 
 const I18N = {
